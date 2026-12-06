@@ -47,24 +47,24 @@ def load_ftp_config():
 @contextmanager
 def connection():
     cfg = load_ftp_config()
-    host = os.environ.get("OMA_FTP_HOST") or cfg.get("host", "ftp.pianodivino.com")
-    user = os.environ.get("OMA_FTP_USER") or cfg.get("user", "6775332@aruba.it")
-    password = os.environ.get("OMA_FTP_PASSWORD") or cfg.get("password", "")
-    port = int(os.environ.get("OMA_FTP_PORT", "21"))
+    default_host = 'ftplnx02.aruba.it' if cfg.get('host') == 'ftp.pianodivino.com' else cfg.get('host', 'ftplnx02.aruba.it')
+    host = os.environ.get('OMA_FTP_HOST') or default_host
+    user = os.environ.get('OMA_FTP_USER') or cfg.get('user', '6775332@aruba.it')
+    password = os.environ.get('OMA_FTP_PASSWORD') or cfg.get('password', '')
+    port = int(os.environ.get('OMA_FTP_PORT', '21'))
 
     if not password:
-        raise ValueError("FTP credentials missing. Set OMA_FTP_PASSWORD or provide config file.")
+        raise ValueError('FTP credentials missing. Set OMA_FTP_PASSWORD or provide config file.')
 
-    # PURE FTPS: enforce explicit TLS. No plain FTP fallback.
-    # Aruba hosting uses valid Actalis Organization CA with SAN ftplnx02.aruba.it on shared virtual host ftp.pianodivino.com.
+    # PURE FTPS: Full TLS certificate chain AND hostname verification. No plain fallback.
     ctx = ssl.create_default_context()
-    if os.environ.get("OMA_FTP_VERIFY_HOSTNAME", "0") != "1":
-        ctx.check_hostname = False
-        ctx.verify_mode = ssl.CERT_REQUIRED  # Certificate chain must still be completely valid and signed by trusted CA
+    ctx.check_hostname = True
+    ctx.verify_mode = ssl.CERT_REQUIRED
+
     ftp = ftplib.FTP_TLS(context=ctx, timeout=60)
     ftp.connect(host, port)
     ftp.login(user, password)
-    ftp.prot_p()  # Enforce TLS encryption for data channel
+    ftp.prot_p()
     try:
         yield ftp
     finally:
@@ -72,8 +72,6 @@ def connection():
             ftp.quit()
         except Exception:
             ftp.close()
-
-
 def media_root(db_path):
     env_spool = os.environ.get("OMA_MEDIA_SPOOL")
     if env_spool:

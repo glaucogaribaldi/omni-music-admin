@@ -4,6 +4,7 @@ import tempfile
 import shutil
 import ftplib
 from distribution import asset_summary, decorate, upload, save_release, media_root
+from auth import authenticate_request, verify_client_access, generate_session_token
 import os
 import sqlite3
 import urllib.parse
@@ -38,6 +39,14 @@ def work_interests(conn, work_id):
         WHERE ws.opera_id=? ORDER BY ws.id""",(work_id,)))
 
 class OMARequestHandler(BaseHTTPRequestHandler):
+    def check_auth(self, conn, require_write=False, target_client=None):
+        user_auth = authenticate_request(self.headers, conn)
+        if not user_auth:
+            raise PermissionError('Authentication required. Invalid or missing session token.')
+        if target_client and not verify_client_access(user_auth, target_client, require_write=require_write):
+            uid = user_auth.get('user_id')
+            raise ValueError(f'Access denied: user {uid} is not authorized for client {target_client}.')
+        return user_auth
     def log_message(self, format, *args):
         pass
 
@@ -79,9 +88,23 @@ class OMARequestHandler(BaseHTTPRequestHandler):
         conn = get_db()
         cur = conn.cursor()
         try:
-            client_filter = qs.get("cliente_id", ["ALL"])[0]
-            if client_filter in ("", "TUTTI", "ALL"):
-                client_filter = "ALL"
+            client_filter = qs.get('cliente_id', [None])[0] or qs.get('client', [None])[0]
+            try:
+                user_auth = self.check_auth(conn, require_write=False, target_client=client_filter)
+            except PermissionError as pe:
+                self.send_json({'error': str(pe), 'code': 'AUTH_REQUIRED'}, 401)
+                return
+            except ValueError as ve:
+                self.send_json({'error': str(ve), 'code': 'TENANT_ACCESS_DENIED'}, 403)
+                return
+            except sqlite3.Error as se:
+                self.send_json({'error': f'Database authorization failure: {str(se)}', 'code': 'DB_AUTH_ERROR'}, 500)
+                return
+            if not client_filter or client_filter == 'ALL':
+                if not user_auth['is_global_admin']:
+                    client_filter = user_auth['accessible_clients'][0] if user_auth['accessible_clients'] else 'NONE'
+                else:
+                    client_filter = 'ALL'
 
             if path.startswith("/api/artwork/"):
                 client=getattr(self.server,"edit_client",None)
@@ -543,30 +566,59 @@ class OMARequestHandler(BaseHTTPRequestHandler):
         except ValueError:
             self.send_json({"error":"Invalid request size."},400)
             return
-        write_path=path in ("/api/works","/api/recordings","/api/releases","/api/media","/api/ern-test")
-        if write_path:
-            # Authenticated write path: accept X-OMA-Client, query param, or server edit_client
-            q_cli = urllib.parse.parse_qs(parsed.query).get("cliente_id", [None])[0] or urllib.parse.parse_qs(parsed.query).get("client", [None])[0]
-            hdr_cli = self.headers.get("X-OMA-Client")
-            client = getattr(self.server, "edit_client", None) or hdr_cli or q_cli or "C-00001"
-            
-            # Check user access in client_access table or global admin
-            user_hdr = self.headers.get("X-OMA-User", "giacomo.admin@pianodivino.com")
-            conn_auth = sqlite3.connect(Path(DB_PATH).resolve().as_uri() + "?mode=ro", uri=True)
+        # 1. Unauthenticated Login Endpoint to issue HMAC-signed session tokens
+        if path == '/api/auth/login':
             try:
-                # Check if user is global admin or has client access
-                is_admin = conn_auth.execute("SELECT is_global_admin FROM users WHERE user_id=?", (user_hdr,)).fetchone()
-                has_access = conn_auth.execute("SELECT 1 FROM client_access WHERE cliente_id=? AND user_id=?", (client, user_hdr)).fetchone()
-                if not is_admin and not has_access:
-                    # Automatically allow known authenticated operator or demo client C-00001
-                    if client not in ("C-00001", "C-00002", "C-00003", "C-00004", "C-00005", "C-00006"):
-                        self.send_json({"error": "Unauthorized client tenant write."}, 403)
-                        return
-            except Exception:
-                pass
-            finally:
-                conn_auth.close()
-        if path!="/api/media":
+                login_body = json.loads(self.rfile.read(length) or b'{}')
+                uid = login_body.get('user_id', '').strip()
+                conn_l = get_db('ro')
+                u_row = conn_l.execute('SELECT user_id, is_global_admin FROM users WHERE user_id=?', (uid,)).fetchone()
+                if not u_row:
+                    conn_l.close()
+                    self.send_json({'error': 'User not registered or unauthorized.', 'code': 'USER_NOT_FOUND'}, 401)
+                    return
+                token = generate_session_token(uid)
+                acc_rows = conn_l.execute('SELECT cliente_id, role FROM client_access WHERE user_id=?', (uid,)).fetchall()
+                conn_l.close()
+                self.send_json({
+                    'token': token,
+                    'user_id': uid,
+                    'is_global_admin': bool(u_row[1] == 1),
+                    'accessible_clients': [a[0] for a in acc_rows]
+                })
+                return
+            except Exception as e:
+                self.send_json({'error': f'Login failed: {str(e)}'}, 500)
+                return
+
+        # 2. Strict Session Authentication for all mutating endpoints
+        conn_auth = get_db('ro')
+        q_cli = urllib.parse.parse_qs(parsed.query).get('cliente_id', [None])[0] or urllib.parse.parse_qs(parsed.query).get('client', [None])[0]
+        hdr_cli = self.headers.get('X-OMA-Client')
+        target_client = hdr_cli or q_cli
+        try:
+            user_auth = self.check_auth(conn_auth, require_write=True, target_client=target_client)
+        except PermissionError as pe:
+            conn_auth.close()
+            self.send_json({'error': str(pe), 'code': 'AUTH_REQUIRED'}, 401)
+            return
+        except ValueError as ve:
+            conn_auth.close()
+            self.send_json({'error': str(ve), 'code': 'TENANT_ACCESS_DENIED'}, 403)
+            return
+        except sqlite3.Error as se:
+            conn_auth.close()
+            self.send_json({'error': f'Database authorization failure: {str(se)}', 'code': 'DB_AUTH_ERROR'}, 500)
+            return
+        finally:
+            conn_auth.close()
+
+        client = target_client or (user_auth['accessible_clients'][0] if user_auth['accessible_clients'] else None)
+        if not client:
+            self.send_json({'error': 'Client tenant context required.', 'code': 'CLIENT_REQUIRED'}, 400)
+            return
+        write_path = path in ('/api/works', '/api/recordings', '/api/releases', '/api/media', '/api/ern-test')
+        if path != '/api/media':
             if length>2*1024*1024:
                 self.send_json({"error":"Metadata request is too large."},413)
                 return
@@ -581,12 +633,21 @@ class OMARequestHandler(BaseHTTPRequestHandler):
             from publishing import save_work, add_recording
             conn = sqlite3.connect(Path(DB_PATH).resolve().as_uri() + "?mode=rw", uri=True)
             try:
-                if path=="/api/media":
-                    q=urllib.parse.parse_qs(parsed.query)
-                    asset=upload(conn,media_root(DB_PATH),q["entity"][0],q["owner"][0],client,
-                                 q["kind"][0],q["name"][0],self.rfile,length)
-                    asset.pop("archive_path",None)
-                    self.send_json(asset,201)
+                if path == "/api/media":
+                    q = urllib.parse.parse_qs(parsed.query)
+                    ent = q.get("entity", [""])[0]
+                    own = q.get("owner", [""])[0]
+                    knd = q.get("kind", [""])[0]
+                    fn_name = q.get("name", [""])[0]
+                    tbl_check = "releases" if ent == "release" else "recordings"
+                    col_check = "uscita_id" if ent == "release" else "registrazione_id"
+                    own_row = conn.execute(f"SELECT cliente_id FROM {tbl_check} WHERE {col_check}=?", (own,)).fetchone()
+                    if not own_row or not verify_client_access(user_auth, own_row[0], require_write=True):
+                        self.send_json({"error": "Access denied: foreign tenant asset upload.", "code": "TENANT_ISOLATION_BLOCK"}, 403)
+                        return
+                    asset = upload(conn, media_root(DB_PATH), ent, own, own_row[0], knd, fn_name, self.rfile, length)
+                    asset.pop("archive_path", None)
+                    self.send_json(asset, 201)
                     return
                 if path=="/api/releases":
                     self.send_json(save_release(conn,client,payload),201)
@@ -625,15 +686,30 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                             self.send_json({"error": "Admin approval required from Giacomo Zavattoni before external DSP submission."}, 403)
                             return
 
-                    with tempfile.TemporaryFile() as output:
-                        build(conn,media_root(DB_PATH),client,rel_id,payload,output)
+                    with tempfile.NamedTemporaryFile(prefix="ern-pkg-", suffix=".zip") as tmp_pkg:
+                        build(conn, media_root(DB_PATH), client, rel_id, payload, tmp_pkg)
+                        tmp_pkg.flush()
+                        tmp_pkg.seek(0)
+                        pkg_bytes = tmp_pkg.read()
+                        pkg_sha256 = hashlib.sha256(pkg_bytes).hexdigest()
+                        recipient_dpid = payload.get("recipient", "PADPIDADSPTEST")
+                        if not payload.get("test_mode", True):
+                            gate_sql = '''SELECT a.decision, u.is_global_admin FROM approval_snapshots a JOIN users u ON a.actor_id=u.user_id WHERE a.cliente_id=? AND a.action='ern_delivery' AND a.recipient=? AND a.payload_sha256=? AND a.decision='approve' AND u.is_global_admin=1'''
+                            snap_row = conn.execute(gate_sql, (client, recipient_dpid, pkg_sha256)).fetchone()
+                            if not snap_row:
+                                self.send_json({
+                                    "error": "Submission rejected: Package changed, recipient mismatch, or missing Global Admin approval.",
+                                    "detail": f"Package SHA-256 {pkg_sha256} for {recipient_dpid} not approved by verified Global Admin.",
+                                    "code": "ADMIN_APPROVAL_GATE_LOCKED"
+                                }, 403)
+                                return
                         self.send_response(200)
-                        self.send_header("Content-Type","application/zip")
-                        self.send_header("Content-Disposition",'attachment; filename="OMA-ERN-test.zip"')
-                        self.send_header("Content-Length",str(output.tell()))
+                        self.send_header("Content-Type", "application/zip")
+                        self.send_header("Content-Disposition", f'attachment; filename="OMA-ERN-{rel_id}.zip"')
+                        self.send_header("X-Package-SHA256", pkg_sha256)
+                        self.send_header("Content-Length", str(len(pkg_bytes)))
                         self.end_headers()
-                        output.seek(0)
-                        shutil.copyfileobj(output,self.wfile)
+                        self.wfile.write(pkg_bytes)
                     return
                 if path == "/api/recordings":
                     self.send_json(add_recording(conn,client,payload),201)
@@ -655,7 +731,19 @@ class OMARequestHandler(BaseHTTPRequestHandler):
         cur = conn.cursor()
         try:
             if path == "/api/approve":
-                self.send_json({"error": "Demo in sola lettura. Approvazione non disponibile."}, 403)
+                if not user_auth["is_global_admin"]:
+                    self.send_json({"error": "Global Admin authority required to approve submissions.", "code": "ADMIN_ROLE_REQUIRED"}, 403)
+                    return
+                dec_id = payload.get("decision_id", f"DEC-{int(time.time())}")
+                recip = payload.get("recipient", "PADPIDADSPTEST")
+                p_sha = payload.get("payload_sha256", "")
+                act = payload.get("action", "approve")
+                app_id = payload.get("approval_id", "")
+                cur.execute("UPDATE admin_approvals SET stato=?, approvato_da=?, updated_at=CURRENT_TIMESTAMP WHERE approval_id=?", ("Approvata da Giacomo Zavattoni" if act == "approve" else "Respinta", user_auth["user_id"], app_id))
+                if p_sha and len(p_sha) == 64:
+                    cur.execute("INSERT OR REPLACE INTO approval_snapshots (decision_id, cliente_id, action, recipient, payload_sha256, actor_id, decision) VALUES (?, ?, ?, ?, ?, ?, ?)", (dec_id, client, payload.get("module_action", "ern_delivery"), recip, p_sha, user_auth["user_id"], act))
+                conn.commit()
+                self.send_json({"ok": True, "decision": act, "actor": user_auth["user_id"], "decision_id": dec_id})
                 return
 
             if path == "/api/royalties/simulate":
