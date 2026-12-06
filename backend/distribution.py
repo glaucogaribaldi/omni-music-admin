@@ -94,7 +94,8 @@ def upload(db, root, entity, owner, client, kind, name, stream, length):
             os.fsync(temp.fileno())
             props, thumb = inspect_artwork(temp.name) if kind=="artwork" else (inspect_audio(temp.name),None)
             with db:
-                db.execute("BEGIN IMMEDIATE")
+                if not db.in_transaction:
+                    db.execute("BEGIN IMMEDIATE")
                 previous = current(db,entity,owner,client,kind)
                 if previous and previous["sha256"]==digest.hexdigest():
                     return previous
