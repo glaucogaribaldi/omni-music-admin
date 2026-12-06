@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
 import json
+import tempfile
+import shutil
+import ftplib
+from distribution import asset_summary, decorate, upload, save_release, media_root
 import os
 import sqlite3
 import urllib.parse
@@ -76,6 +80,23 @@ class OMARequestHandler(BaseHTTPRequestHandler):
             client_filter = qs.get("cliente_id", ["ALL"])[0]
             if client_filter in ("", "TUTTI", "ALL"):
                 client_filter = "ALL"
+
+            if path.startswith("/api/artwork/"):
+                client=getattr(self.server,"edit_client",None)
+                row=None
+                if client:
+                    row=cur.execute("""SELECT thumbnail FROM asset_details JOIN media_files USING(file_id)
+                        WHERE file_id=? AND cliente_id=? AND kind='artwork'""",(path.split("/")[-1],client)).fetchone()
+                if not row:
+                    self.send_error(404)
+                    return
+                self.send_response(200)
+                self.send_header("Content-Type","image/jpeg")
+                self.send_header("Cache-Control","private, max-age=86400")
+                self.send_header("Content-Length",str(len(row[0])))
+                self.end_headers()
+                self.wfile.write(row[0])
+                return
 
             if path == "/api/overview":
                 where_cli = "" if client_filter == "ALL" else "WHERE cliente_id = ?"
@@ -177,6 +198,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     LIMIT ? OFFSET ?
                 """
                 rows = rows_to_list(cur.execute(sql, params + [limit, offset]).fetchall())
+                decorate(conn,"recording",rows)
                 self.send_json({"total": total, "limit": limit, "offset": offset, "items": rows})
                 return
 
@@ -268,6 +290,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
 
                 self.send_json({
                     "recording": rec_d,
+                    "assets":asset_summary(conn,"recording",r_id,rec_d["cliente_id"]),
                     "opere_interpretate": works,
                     "presente_nelle_uscite": releases,
                     "split": {
@@ -390,6 +413,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     ORDER BY CASE WHEN u.uscita_id IN ('U-00001','U-01201','U-00901','U-01207') THEN 0 ELSE 1 END, u.uscita_id
                     LIMIT ? OFFSET ?
                 """, params + [limit, offset]).fetchall())
+                decorate(conn,"release",rows)
                 self.send_json({"total": total, "limit": limit, "offset": offset, "items": rows})
                 return
 
@@ -415,7 +439,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     WHERE tl.uscita_id = ?
                     ORDER BY tl.disco, tl.posizione
                 """, (ud["uscita_id"],)).fetchall())
-                self.send_json({"release": ud, "tracklist": tracks})
+                self.send_json({"release": ud, "tracklist": tracks,"assets":asset_summary(conn,"release",ud["uscita_id"],ud["cliente_id"])})
                 return
 
             if path == "/api/royalties":
@@ -510,30 +534,68 @@ class OMARequestHandler(BaseHTTPRequestHandler):
         path = parsed.path
         if path.startswith("/OMA/"):
             path = path[4:]
-        length = int(self.headers.get("Content-Length", "0"))
-        raw_body = self.rfile.read(length).decode("utf-8") if length > 0 else "{}"
         try:
-            payload = json.loads(raw_body)
-        except Exception:
-            payload = {}
-
-        if path in ("/api/works","/api/recordings"):
-            # A local, single-client staging editor. Production identity belongs at Brody's gateway.
-            client = getattr(self.server, "edit_client", None)
-            authority = f"127.0.0.1:{self.server.server_port}"
-            if not client or self.headers.get("Host") != authority or self.headers.get("Origin") != "http://" + authority:
-                self.send_json({"error":"Editing is available in the local staging workspace."},403)
+            length=int(self.headers.get("Content-Length","0"))
+            if length<0:
+                raise ValueError()
+        except ValueError:
+            self.send_json({"error":"Invalid request size."},400)
+            return
+        write_path=path in ("/api/works","/api/recordings","/api/releases","/api/media","/api/ern-test")
+        if write_path:
+            client=getattr(self.server,"edit_client",None)
+            authority=f"127.0.0.1:{self.server.server_port}"
+            if not client or self.headers.get("Host")!=authority or self.headers.get("Origin")!="http://"+authority:
+                self.send_json({"error":"Open the local staging editor."},403)
                 return
+        if path!="/api/media":
+            if length>2*1024*1024:
+                self.send_json({"error":"Metadata request is too large."},413)
+                return
+            try:
+                payload=json.loads(self.rfile.read(length) or b"{}")
+                if not isinstance(payload,dict):
+                    raise ValueError()
+            except (ValueError,UnicodeError):
+                self.send_json({"error":"Invalid JSON."},400)
+                return
+        if write_path:
             from publishing import save_work, add_recording
             conn = sqlite3.connect(Path(DB_PATH).resolve().as_uri() + "?mode=rw", uri=True)
             try:
+                if path=="/api/media":
+                    q=urllib.parse.parse_qs(parsed.query)
+                    asset=upload(conn,media_root(DB_PATH),q["entity"][0],q["owner"][0],client,
+                                 q["kind"][0],q["name"][0],self.rfile,length)
+                    asset.pop("archive_path",None)
+                    self.send_json(asset,201)
+                    return
+                if path=="/api/releases":
+                    self.send_json(save_release(conn,client,payload),201)
+                    return
+                if path=="/api/ern-test":
+                    from ern import build
+                    with tempfile.TemporaryFile() as output:
+                        build(conn,media_root(DB_PATH),client,payload["release_id"],payload,output)
+                        self.send_response(200)
+                        self.send_header("Content-Type","application/zip")
+                        self.send_header("Content-Disposition",'attachment; filename="OMA-ERN-test.zip"')
+                        self.send_header("Content-Length",str(output.tell()))
+                        self.end_headers()
+                        output.seek(0)
+                        shutil.copyfileobj(output,self.wfile)
+                    return
                 if path == "/api/recordings":
                     self.send_json(add_recording(conn,client,payload),201)
                     return
                 revision = save_work(conn,client,payload["work_id"],payload["title"],payload.get("iswc"),
                                      payload["expected_version"],payload["interests"])
                 self.send_json({"version":revision,"master":"Pending sync","client":"Pending sync"})
-            except (KeyError,TypeError,ValueError,PermissionError,sqlite3.IntegrityError):
+            except ValueError as exc:
+                self.send_json({"error":str(exc)},422)
+            except (OSError,ftplib.Error):
+                self.send_json({"error":"Media storage is unavailable. Retry the operation."},503)
+            except (KeyError,TypeError,sqlite3.IntegrityError):
                 self.send_json({"error":"Check party IDs, client, shares and revision before saving."},409)
             finally:
                 conn.close()
@@ -623,7 +685,7 @@ if __name__ == "__main__":
         if not os.environ.get("OMA_DB_PATH") or Path(DB_PATH).resolve() == Path(BASE_DIR,"data/oma.db").resolve():
             raise SystemExit("Select a separate staging database.")
         with get_db() as check:
-            if check.execute("PRAGMA user_version").fetchone()[0]!=2 or not check.execute("SELECT 1 FROM clients WHERE cliente_id=?",(edit_client,)).fetchone():
+            if check.execute("PRAGMA user_version").fetchone()[0]!=3 or not check.execute("SELECT 1 FROM clients WHERE cliente_id=?",(edit_client,)).fetchone():
                 raise SystemExit("Select a migrated database and a valid staging client.")
     host = "127.0.0.1" if edit_client else "0.0.0.0"
     srv = ThreadingHTTPServer((host, port), OMARequestHandler)

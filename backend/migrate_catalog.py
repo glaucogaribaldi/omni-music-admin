@@ -40,7 +40,7 @@ BRIDGES = {
 
 def migrate(conn):
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version not in (0, 1, 2):
+    if version not in (0, 1, 2, 3):
         raise ValueError(f"Versione schema sconosciuta: {version}")
     if version == 0:
         conn.execute("CREATE UNIQUE INDEX oma_catalog_client ON catalogs(cliente_id,catalogo_id)")
@@ -109,6 +109,11 @@ def migrate(conn):
                 conn.execute(statement)
                 statement = ""
         conn.execute("PRAGMA user_version=2")
+    if version < 3:
+        for statement in Path(__file__).with_name("distribution.sql").read_text().split(";"):
+            if statement.strip():
+                conn.execute(statement)
+        conn.execute("PRAGMA user_version=3")
     if conn.execute("PRAGMA foreign_key_check").fetchone():
         raise ValueError("Violazione dei collegamenti fra cataloghi, soggetti o repertori")
     if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":

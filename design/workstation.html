@@ -2,11 +2,189 @@
 <html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Catalog · OMA Workstation</title>
 <style>
 *{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;color:#172623;background:#f6f7f4;font:14px "Inter",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}button,input,select{font:inherit}button,select{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #289e86;outline-offset:2px}button{background:white;border:1px solid #c8d0ca;border-radius:4px;padding:8px 13px;color:#213b33}header{background:#152c28;color:white;padding:0 4vw;display:flex;align-items:center;gap:32px;min-height:60px}header b{font-size:25px;letter-spacing:-2px}header nav{display:flex;flex-wrap:wrap;gap:7px}header button{background:transparent;color:#c4d2cc;border:0;padding:20px 11px;border-radius:0}header button[aria-current=true]{color:white;box-shadow:inset 0 -3px #a5e87d}header small{margin-left:auto;color:#c6d4cc}.wrap{max-width:1600px;margin:auto;padding:28px 4vw}h1{font-size:36px;font-weight:625;letter-spacing:-1.6px;margin:0}h2{font-size:18px;margin:22px 0 12px}.title,.bar,.pager,.line{display:flex;gap:12px;align-items:center;justify-content:space-between}.tabs{display:flex;flex-wrap:wrap;gap:16px;border-bottom:1px solid #cbd4cc;margin:18px 0}.tabs button{border:0;background:transparent;border-radius:0;padding:10px 0;color:#4f625a}.tabs button[aria-current=true]{color:#193e32;box-shadow:inset 0 -3px #29684e;font-weight:650}.panel,dialog{background:white;border:1px solid #ced6cf;border-radius:7px}.bar{padding:16px;justify-content:flex-start;flex-wrap:wrap}.bar label,form label{display:grid;gap:5px;font-weight:600;font-size:12px;color:#475c53}.bar input,.bar select,form input,form select{height:36px;border:1px solid #becbc0;border-radius:4px;background:white;padding:0 9px;color:#1f332b}.wide{flex:1;min-width:190px}.grid{overflow:auto}.grid:focus{outline:2px solid #3c8069}table{width:100%;border-collapse:collapse;white-space:nowrap}th,td{text-align:left;padding:13px 15px;border-bottom:1px solid #e1e6e1}th{font-size:11px;text-transform:uppercase;letter-spacing:.065em;color:#576960;background:#f1f4ef}td{font-variant-numeric:tabular-nums}.link{border:0;padding:0;font-weight:620;color:#225f49;text-align:left}tbody tr:hover{background:#f8faf6}.primary{background:#235e43;color:#fff;border-color:#235e43}.pager{padding:12px 16px;color:#57685e;font-size:13px}button:disabled{opacity:.52;cursor:default}#status{color:#53675d}.pill{font-size:12px;background:#e8f0e2;padding:4px 8px;border-radius:3px}.mark{width:26px;height:26px;border-radius:3px;display:inline-grid;place-items:center;vertical-align:middle;margin-right:10px;background:#d9e7da;color:#365c45;font:600 10px monospace}dialog{padding:24px;width:min(760px,94vw);max-height:85vh;overflow:auto;box-shadow:0 16px 70px #12281f35}dialog::backdrop{background:#172d2473}dialog p{line-height:1.55}.fields{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.fields label{flex:1;min-width:88px}form label{margin:10px 0}form input{width:100%}.note{font-size:13px;color:#5a685f}.section{border-top:1px solid #dfe5dc;padding:10px 0}output{color:#8e3729;display:block;margin:10px 0}.list{padding-left:20px}.list li{padding:5px}#columns{display:flex;flex-wrap:wrap;gap:15px}#columns label{display:flex;align-items:center}.empty{padding:28px}body:has(dialog[open]){overflow:hidden}@media(max-width:730px){header{gap:12px;flex-wrap:wrap;padding:10px 4vw}header nav{order:3;width:100%;gap:0}header button{padding:8px}.wrap{padding-top:18px}.bar{align-items:end}.title{align-items:center}.pager{flex-wrap:wrap}h1{font-size:29px}}
-</style>
+.catalog-cover,.no-cover{width:44px;height:44px;vertical-align:middle;border-radius:4px;margin-right:12px;object-fit:cover}.no-cover{display:inline-grid;place-items:center;color:#74867b;background:#edf1eb}.asset-section{display:flex;gap:24px;padding:18px 0;border-block:1px solid #e0e6df;align-items:flex-start}.cover-frame{width:min(36vw,190px);aspect-ratio:1;flex:none;display:grid;place-items:center;background:#edf1eb;color:#58665c;border-radius:5px;overflow:hidden}.cover-frame img{width:100%;height:100%;object-fit:contain}.asset-section h2{margin:0 0 8px}.asset-section h2:not(:first-child){margin-top:16px}.picker{display:inline-block;position:relative;cursor:pointer;background:white;border:1px solid #becbc0;border-radius:4px;padding:8px 12px;font-weight:600}.picker:focus-within{outline:2px solid #289e86}.picker input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer}.asset-section>div:last-child{min-width:0}#ordered li{margin:8px 0}#ordered input{width:54px}#ordered button,#matches button{margin:3px;font-size:12px}.title>div{display:flex;gap:5px;flex-wrap:wrap;justify-content:end}@media(max-width:600px){.asset-section{gap:12px}.title{align-items:flex-start}.title>div{max-width:210px}}</style>
 <header><b>oma.</b><nav id="nav" aria-label="Workspace"></nav><small id="mode">Omni Music Admin</small></header>
-<main class="wrap"><div class="title"><h1 id="heading">Catalog</h1><div><button id="newRec">New recording</button> <button id="new" class="primary">New work</button></div></div><nav id="tabs" class="tabs" aria-label="Catalog sections"></nav><section class="panel"><div class="bar"><label class="wide">Search<input type="search" id="search" placeholder="Search title or identifier"></label><label>Client<select id="client"><option value="ALL">All clients</option></select></label><label id="filterLabel">Filter<select id="filter"></select></label><label class="productFilter">Delivery<select id="delivery"><option value="">All statuses</option><option>Draft</option><option>Delivered</option></select></label><label class="productFilter">Release from<input type="date" id="from"></label><button id="colbtn">Columns</button></div><div class="grid" tabindex="0" aria-label="Results"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><div class="pager"><span id="status" role="status"></span><div><button id="prev">Previous</button> <button id="next">Next</button></div></div></section></main>
+<main class="wrap"><div class="title"><h1 id="heading">Catalog</h1><div><button id="newRelease" class="primary">New release</button> <button id="newRec">New recording</button> <button id="new">New work</button></div></div><nav id="tabs" class="tabs" aria-label="Catalog sections"></nav><section class="panel"><div class="bar"><label class="wide">Search<input type="search" id="search" placeholder="Search title or identifier"></label><label>Client<select id="client"><option value="ALL">All clients</option></select></label><label id="filterLabel">Filter<select id="filter"></select></label><label class="productFilter">Delivery<select id="delivery"><option value="">All statuses</option><option>Draft</option><option>Delivered</option></select></label><label class="productFilter">Release from<input type="date" id="from"></label><button id="colbtn">Columns</button></div><div class="grid" tabindex="0" aria-label="Results"><table><thead id="head"></thead><tbody id="rows"></tbody></table></div><div class="pager"><span id="status" role="status"></span><div><button id="prev">Previous</button> <button id="next">Next</button></div></div></section></main>
 <dialog id="detail"><div class="line"><h2 id="dt"></h2><button id="close" aria-label="Close dialog">Close</button></div><div id="body"></div></dialog>
 <script>
+const demoMedia = new Map();
+
+function demoCover(title, index) {
+  const palette = [['#172b32','#e9a963'],['#513642','#edcaad'],['#234442','#d0df70'],['#38314c','#d7b8fd']];
+  const [ink, paper] = palette[index % palette.length];
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 320;
+  const g = canvas.getContext('2d');
+  g.fillStyle = ink;
+  g.fillRect(0,0,320,320);
+  g.strokeStyle = paper;
+  g.lineWidth = 4;
+  for (let n=0; n<17; n++) {
+    g.beginPath();
+    g.ellipse(70+n*9,134+n,100-n*3,87,0.2*index+n*.035,0,Math.PI*2);
+    g.stroke();
+  }
+  g.fillStyle = paper;
+  g.font = 'bold 25px sans-serif';
+  g.fillText(title.toUpperCase(),14,279,294);
+  g.font = '12px monospace';
+  g.fillText('OMA  /  STUDIO SERIES',15,302);
+  return canvas.toDataURL('image/jpeg',.9);
+}
+
+function coverUrl(row) {
+  if (row.demo_cover) return row.demo_cover;
+  if (row.artwork_id) return 'api/artwork/'+encodeURIComponent(row.artwork_id);
+  return '';
+}
+
+function catalogCover(row) {
+  const url=coverUrl(row);
+  return url ? '<img class="catalog-cover" alt="" src="'+esc(url)+'">' :
+    '<span class="no-cover" aria-label="No artwork">♪</span>';
+}
+
+function assetPanel(entity, row, assets) {
+  const art=assets.artwork;
+  const url=art?.url || coverUrl({...row,artwork_id:art?.file_id || row.artwork_id});
+  const audio=assets.audio;
+  const editable=sample || editClient===row.cliente_id;
+  return '<section class="asset-section"><div class="cover-frame">'+(url?'<img alt="Cover artwork" src="'+esc(url)+'">':'<span>No artwork</span>')+'</div><div><h2>Artwork</h2>'+
+    (art?'<p>'+esc(art.name)+' · '+esc(art.properties?.width||'—')+' × '+esc(art.properties?.height||'—')+'</p>':'')+
+    (editable?'<label class="picker">Choose JPEG<input type="file" data-upload="artwork" accept="image/jpeg,.jpg,.jpeg"></label>':'')+
+    (entity==='recording'?'<h2>Audio master</h2><p>'+ (audio?esc(audio.name)+' · '+esc(audio.properties?.codec||audio.properties?.status||'Pending inspection'):'No audio uploaded.')+'</p>'+
+      (editable?'<label class="picker">Choose audio file<input type="file" data-upload="audio"></label>':''):'')+
+    '<output aria-live="polite" id="assetStatus"></output></div></section>';
+}
+
+async function jsonPost(endpoint,payload) {
+  const r=await fetch('api/'+endpoint,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+  if (!r.ok) {
+    const err=await r.json().catch(()=>({}));
+    throw Error(err.error || 'The request could not be completed.');
+  }
+  return r;
+}
+
+function bindAssets(entity,row,assets,tracks=[]) {
+  const owner=row[entity==='release'?'uscita_id':'registrazione_id'];
+  const feedback=$('assetStatus');
+  $('body').querySelectorAll('[data-upload]').forEach(input=>{
+    input.onchange=async()=>{
+      const file=input.files[0];
+      if (!file) return;
+      const kind=input.dataset.upload;
+      feedback.textContent='Uploading '+file.name+'…';
+      input.disabled=true;
+      try {
+        if (sample) {
+          const values=demoMedia.get(owner)||{};
+          if (kind==='artwork') {
+            const img=await createImageBitmap(file);
+            const bytes=new Uint8Array(await file.slice(0,3).arrayBuffer());
+            if (bytes[0]!==255 || bytes[1]!==216 || bytes[2]!==255) throw Error('Select a JPEG image.');
+            if (values.artwork?.url) URL.revokeObjectURL(values.artwork.url);
+            row.demo_cover=URL.createObjectURL(file);
+            values.artwork={name:file.name,url:row.demo_cover,properties:{width:img.width,height:img.height}};
+            img.close();
+          } else values.audio={name:file.name,properties:{status:'Local preview'}};
+          demoMedia.set(owner,values);
+        } else {
+          const query=new URLSearchParams({entity,owner,kind,name:file.name});
+          const r=await fetch('api/media?'+query,{method:'POST',body:file});
+          const result=await r.json();
+          if (!r.ok) throw Error(result.error||'Upload failed.');
+          if (kind==='artwork') row.artwork_id=result.file_id;
+        }
+        await load();
+        await details(row);
+        if ($('assetStatus')) $('assetStatus').textContent=sample?'Updated in this preview.':'Original received · queued for archive.';
+      } catch(error) {
+        feedback.textContent=error.message;
+        input.disabled=false;
+      }
+    };
+  });
+  if ($('editRelease')) $('editRelease').onclick=()=>releaseEditor(row,tracks,assets.distribution || {});
+  if ($('ernTest')) $('ernTest').onclick=()=>packageForm(row);
+}
+
+function packageForm(row) {
+  modal('Prepare DDEX test package','<form id="packageForm"><p>ERN 4.3.2 · Subscription streaming · WAV PCM 16/24-bit or FLAC and JPEG artwork.</p><div class="fields"><label>Sender DPID<input name="sender" required placeholder="PADPIDA…"></label><label>Recipient DPID<input name="recipient" required placeholder="PADPIDA…"></label></div><div class="fields"><label>Test territory<input name="territory" required minlength="2" maxlength="2" placeholder="IT"></label><label>Deal start date<input name="start" type="date" required></label></div><output></output><button class="primary">Download test package</button></form>');
+  const form=$('packageForm');
+  form.elements.start.value=row.data_uscita||'';
+  form.onsubmit=async e=>{
+    e.preventDefault();
+    const out=form.querySelector('output');
+    if (!editClient) {out.textContent='Open the staging editor to build a package from uploaded originals.';return}
+    const button=form.querySelector('button');
+    button.disabled=true;
+    out.textContent='Preparing XML and verifying resources…';
+    try {
+      const r=await jsonPost('ern-test',{...Object.fromEntries(new FormData(form)),release_id:row.uscita_id});
+      const a=document.createElement('a');
+      a.href=URL.createObjectURL(await r.blob());
+      a.download='OMA-'+row.uscita_id+'-test.zip';
+      a.click();
+      setTimeout(()=>URL.revokeObjectURL(a.href),60000);
+      out.textContent='Test package prepared. No delivery has been sent.';
+    } catch (error) {out.textContent=error.message}
+    finally {button.disabled=false}
+  };
+}
+
+function releaseEditor(existing=null,tracks=[],distribution={}) {
+  modal(existing?'Edit release':'New release','<form id="releaseForm"><label>Release title<input name="title" required></label><div class="fields"><label>Release type<select name="type"><option>Album</option><option>EP</option><option>Single</option></select></label><label>Barcode<input name="barcode"></label><label>Release date<input type="date" name="date"></label></div><div class="fields"><label>Release artist<input name="artist"></label><label>Label<input name="label"></label><label>Genre<input name="genre"></label></div><h2>Tracklist</h2><label>Find recordings by title, ID or ISRC<input type="search" id="findTrack" autocomplete="off"></label><div id="matches"></div><ol id="ordered"></ol><output></output><button class="primary">Save release</button></form>');
+  const f=$('releaseForm');
+  const releaseId=existing?.uscita_id||crypto.randomUUID();
+  const ordered=tracks.map(t=>({recording:t.registrazione_id,title:t.titolo,disc:t.disco||1}));
+  for (const [k,v] of Object.entries({title:existing?.titolo,type:existing?value(existing,'formato'):'Album',barcode:existing?.upc_ean,date:existing?.data_uscita,label:existing?.etichetta,...distribution})) {
+    if (f.elements[k]) f.elements[k].value=v||'';
+  }
+  function draw(){
+    const list=$('ordered');
+    list.replaceChildren();
+    ordered.forEach((t,index)=>{
+      const li=document.createElement('li');
+      const name=document.createElement('span');name.textContent=t.title+' · '+t.recording;
+      const disc=document.createElement('input');disc.type='number';disc.min=1;disc.value=t.disc;disc.ariaLabel='Disc for '+t.title;
+      disc.oninput=()=>{t.disc=Number(disc.value)};
+      li.append(name,document.createTextNode(' Disc '),disc);
+      for(const [text,delta] of [['Move up',-1],['Move down',1],['Remove',0]]){
+        const b=document.createElement('button');b.type='button';b.textContent=text;
+        b.disabled=delta!==0 && !ordered[index+delta];
+        b.onclick=()=>{ordered.splice(index,1);if(delta)ordered.splice(index+delta,0,t);draw()};
+        li.append(b);
+      }
+      list.append(li);
+    });
+  }
+  draw();
+  let sequence=0;
+  $('findTrack').oninput=async e=>{
+    const term=e.target.value.trim(),ticket=++sequence,box=$('matches');box.replaceChildren();
+    if (!term) return;
+    try {
+      const matches=sample?fixture.Recordings.filter(r=>[r.titolo,r.isrc_normalized,r.registrazione_id].some(v=>v.toLowerCase().includes(term.toLowerCase())) && (!existing || r.cliente_id===existing.cliente_id)):
+        (await api('recordings',{q:term,cliente_id:editClient||$('client').value,limit:10})).items;
+      if(ticket!==sequence)return;
+      for(const r of matches.slice(0,10)){const b=document.createElement('button');b.type='button';b.textContent='Add '+r.titolo+' · '+r.isrc_normalized;
+        b.onclick=()=>{ordered.push({recording:r.registrazione_id,title:r.titolo,disc:ordered.at(-1)?.disc||1});draw()};box.append(b)}
+    }catch{box.textContent='Recording search is unavailable.'}
+  };
+  f.onsubmit=async e=>{
+    e.preventDefault();
+    if(!editClient){f.querySelector('output').textContent='Open the staging editor to save this release.';return}
+    try {
+      await jsonPost('releases',{...Object.fromEntries(new FormData(f)),release_id:releaseId,expected_version:existing?.version||0,tracks:ordered});
+      $('detail').close();navigate('Catalog','Products');$('search').value=releaseId;await load();
+      const saved=await api('releases/'+encodeURIComponent(releaseId),{cliente_id:editClient});
+      await details(saved.release);
+    } catch(error){f.querySelector('output').textContent=error.message}
+  };
+}
+
+</script><script>
 'use strict';
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -33,6 +211,14 @@ const fixture={Products:[],Recordings:[],Works:[]};
  fixture.Recordings.push({registrazione_id:'REC-'+n,titolo:title,isrc_normalized:'ZZTST2600'+n,artista_nome:i%2?'North Window':'Field Notes',versione:'Studio',cliente_id:client,num_uscite:1});
  fixture.Works.push({opera_id:'WRK-'+n,titolo:title,iswc_test:'',codice_collecting_test:'',num_incisioni:1,cliente_id:client});
 });
+if(sample){
+ fixture.Products.forEach((r,i)=>{
+   r.demo_cover=demoCover(r.titolo,i);
+   r.sampleTracks=(r.formato==='Album'?fixture.Recordings.filter(t=>t.cliente_id===r.cliente_id):[fixture.Recordings[i]]).map((t,j)=>({...t,disco:1,posizione:j+1}));
+   r.num_tracce=r.sampleTracks.length;
+ });
+ fixture.Recordings.forEach((r,i)=>{r.demo_cover=demoCover(r.titolo,i);r.num_uscite=fixture.Products.filter(p=>p.sampleTracks.some(t=>t.registrazione_id===r.registrazione_id)).length});
+}
 const tr={'Singolo':'Single','Consegnata (ERN 4.3)':'Delivered (ERN 4.3)','Compositore':'Composer','Beneficiario A':'Beneficiary A','Beneficiario B':'Beneficiary B'};
 function value(row,key){const x=row[key];if(x==null||x==='')return '—';if(tr[x])return tr[x];if(['stato','stato_agibilita_inps','stato_firma'].includes(key)){if(/attesa|pronta per approv/i.test(x))return 'Awaiting approval';if(/complet/i.test(x))return 'Completed';if(/attivo/i.test(x))return 'Reported active';if(/firma/i.test(x))return 'Awaiting signature';if(/apert|lavoraz|verifica/i.test(x))return 'In progress';return 'Under review'}if(key==='stato_ddex'){if(/bozza/i.test(x))return 'Draft';if(/approv/i.test(x))return 'Awaiting approval';if(/consegn/i.test(x))return 'Delivered';if(!['Delivered','Draft'].includes(x))return 'Under review'}return String(x)}
 let area='Catalog',tab='Products',offset=0,total=0,items=[],seq=0,editClient=null,columns={},timer;
@@ -48,28 +234,37 @@ async function load(){const ticket=++seq,p=config[tab],needle=$('search').value.
  else{const d=await api(p[0],{q:needle,cliente_id:client,filter,delivery:$('delivery').value,from:$('from').value,limit:size,offset});count=d.total;list=d.items}
  if(ticket!==seq)return;items=list;total=count;paint()
  }catch{if(ticket===seq){$('status').textContent='The catalog could not be loaded. Please try again.';$('prev').disabled=$('next').disabled=true}}}
-function paint(){const cols=visible();$('head').innerHTML='<tr>'+cols.map(([l])=>'<th scope="col">'+l+'</th>').join('')+'</tr>';$('rows').innerHTML=items.map((r,i)=>'<tr>'+cols.map(([,key],j)=>'<td>'+(j===0?'<button class="link" data-i="'+i+'">'+(tab==='Products'?'<span class="mark">'+esc(value(r,'formato').slice(0,2).toUpperCase())+'</span>':'')+esc(value(r,key))+'</button>':key==='stato_ddex'?'<span class="pill">'+esc(value(r,key))+'</span>':esc(value(r,key)))+'</td>').join('')+'</tr>').join('');$('rows').querySelectorAll('button').forEach(b=>b.onclick=()=>details(items[Number(b.dataset.i)]));$('status').textContent=total?(offset+1)+'–'+Math.min(offset+size,total)+' of '+total.toLocaleString('en-US')+' results':tab==='YouTube'?'No connected YouTube account in this workspace.':'No matching records.';$('prev').disabled=offset===0;$('next').disabled=offset+size>=total}
+function paint(){const cols=visible();$('head').innerHTML='<tr>'+cols.map(([l])=>'<th scope="col">'+l+'</th>').join('')+'</tr>';$('rows').innerHTML=items.map((r,i)=>'<tr>'+cols.map(([,key],j)=>'<td>'+(j===0?'<button class="link" data-i="'+i+'">'+(['Products','Recordings'].includes(tab)?catalogCover(r):'')+esc(value(r,key))+'</button>':key==='stato_ddex'?'<span class="pill">'+esc(value(r,key))+'</span>':esc(value(r,key)))+'</td>').join('')+'</tr>').join('');$('rows').querySelectorAll('button').forEach(b=>b.onclick=()=>details(items[Number(b.dataset.i)]));$('status').textContent=total?(offset+1)+'–'+Math.min(offset+size,total)+' of '+total.toLocaleString('en-US')+' results':tab==='YouTube'?'No connected YouTube account in this workspace.':'No matching records.';$('prev').disabled=offset===0;$('next').disabled=offset+size>=total}
 function modal(title,html){$('dt').textContent=title;$('body').innerHTML=html;if(!$('detail').open)$('detail').showModal()}
 function listing(name,rows,render){return '<section class="section"><h2>'+esc(name)+'</h2>'+(rows.length?'<ul class="list">'+rows.map(r=>'<li>'+render(r)+'</li>').join('')+'</ul>':'<p class="note">No records linked.</p>')+'</section>'}
 function related(section,row,id,label){return '<button class="link" data-target="'+section+'" data-id="'+esc(row[id])+'">'+esc(row[label])+'</button>'}
 function share(v){return v==null?'Unknown':(v/100).toFixed(2)+'% · '+String(v).padStart(5,'0')}
-async function details(r){const selected=tab,[endpoint,key,cols]=config[tab];let html='<p>'+cols.slice(1).map(([l,k])=>esc(l)+' <strong>'+esc(value(r,k))+'</strong>').join(' · ')+'</p>';try{
- if(['Products','Recordings','Works'].includes(selected)){let d=sample?{}:await api(endpoint+'/'+encodeURIComponent(r[key]),{cliente_id:$('client').value});if(selected==='Products')html+=listing('Tracklist',sample?fixture.Recordings.filter(x=>x.titolo===r.titolo):d.tracklist,x=>related('Recordings',x,'registrazione_id','titolo')+' · '+esc(x.isrc_normalized));if(selected==='Recordings'){html+=listing('Linked works',sample?fixture.Works.filter(x=>x.titolo===r.titolo):d.opere_interpretate,x=>related('Works',x,'opera_id','titolo')+' · '+esc(x.opera_id));html+=listing('Products',sample?fixture.Products.filter(x=>x.titolo===r.titolo):d.presente_nelle_uscite,x=>related('Products',x,'uscita_id','titolo'));html+=listing('Neighbouring rights',d.diritti_connessi||[],x=>esc(x.rapporto_id)+' · '+esc(x.soggetto_nome))}
+async function details(r){const selected=tab,[endpoint,key,cols]=config[tab];let media,tracklist;const summary=()=>'<p>'+cols.slice(1).map(([l,k])=>esc(l)+' <strong>'+esc(value(r,k))+'</strong>').join(' · ')+'</p>';let html=summary();try{
+ if(['Products','Recordings','Works'].includes(selected)){let d=sample?{}:await api(endpoint+'/'+encodeURIComponent(r[key]),{cliente_id:$('client').value});if(selected==='Products'||selected==='Recordings'){
+ const entity=selected==='Products'?'release':'recording';
+ media=sample?(demoMedia.get(r[key])||{}):(d.assets||{});
+ tracklist=selected==='Products'?(sample?r.sampleTracks:d.tracklist):[];
+ if(selected==='Products')r.num_tracce=tracklist.length;
+ html=assetPanel(entity,r,media)+summary();
+ if(entity==='release'&&(sample||editClient===r.cliente_id))html+='<button id="editRelease">Edit release</button> <button id="ernTest">Prepare DDEX test package</button>';
+ }
+ if(selected==='Products')html+=listing('Tracklist',tracklist,x=>'Disc '+esc(x.disco)+' · '+esc(x.posizione)+' &nbsp; '+related('Recordings',x,'registrazione_id','titolo')+' · '+esc(x.isrc_normalized));if(selected==='Recordings'){html+=listing('Linked works',sample?fixture.Works.filter(x=>x.titolo===r.titolo):d.opere_interpretate,x=>related('Works',x,'opera_id','titolo')+' · '+esc(x.opera_id));html+=listing('Products',sample?fixture.Products.filter(x=>x.sampleTracks.some(t=>t.registrazione_id===r.registrazione_id)):d.presente_nelle_uscite,x=>related('Products',x,'uscita_id','titolo'));html+=listing('Neighbouring rights',d.diritti_connessi||[],x=>esc(x.rapporto_id)+' · '+esc(x.soggetto_nome))}
  if(selected==='Works'){const shares=sample?[{party_name:'Field Notes',role:'C',basis:'ownership',pr:5000,mr:1667,sr:null}]:d.quote_editoriali;html+=listing('Publishing interests',shares,x=>esc(x.party_name||x.party_id)+' · '+esc(x.role)+' · '+esc(x.basis)+' '+esc(x.territory||'')+'<br>PR '+share(x.pr)+' &nbsp; MR '+share(x.mr)+' &nbsp; SR '+share(x.sr));html+=listing('Linked recordings',sample?fixture.Recordings.filter(x=>x.titolo===r.titolo):d.incisioni_collegate,x=>related('Recordings',x,'registrazione_id','titolo')+' · '+esc(x.isrc_normalized));html+='<p>Client register · '+esc(d.replicas?.client||'Unconnected')+'<br>Master register · '+esc(d.replicas?.master||'Unconnected')+'</p>';if(editClient===r.cliente_id){modal(value(r,cols[0][1]),html+'<button id="editwork">Edit work</button>');$('editwork').onclick=()=>createWork(r,shares);return}}}
- modal(value(r,cols[0][1]),html)
+ modal(value(r,cols[0][1]),html);if(media)bindAssets(selected==='Products'?'release':'recording',r,media,tracklist)
  }catch{modal('Record unavailable','<p>Close this window and try again.</p>')}}
 function createWork(existing=null, prior=[]){modal(existing?'Edit work':'New work','<form id="workForm"><label>Work title<input name="title" required maxlength="250"></label><label>ISWC (when assigned)<input name="iswc"></label><div id="interests"></div><button type="button" id="add">Add publishing interest</button><p class="note">Saving queues the client and master registers. Prepare a CWR file when creating a registration.</p><output></output><button class="primary">Save draft</button></form>');const f=$('workForm'),id=existing?.opera_id||crypto.randomUUID();f.elements.title.value=existing?.titolo||'';f.elements.iswc.value=existing?.iswc_test||'';$('add').onclick=()=>{const el=document.createElement('fieldset');el.className='section';el.innerHTML='<legend>Publishing interest</legend><div class="fields"><label>Party ID<input name="party" required></label><label>Role<select name="role"><option>C</option><option>A</option><option>CA</option><option>E</option><option>SE</option><option>AM</option></select></label><label>Share type<select name="basis"><option>ownership</option><option>collection</option></select></label><label>Territory code<input name="territory"></label></div><div class="fields">'+['PR','MR','SR'].map(k=>'<label>'+k+' share (%)<input type="number" step=".01" min="0" max="100" name="'+k+'"></label>').join('')+'</div><button type="button">Remove</button>';el.querySelector('button').onclick=()=>el.remove();$('interests').append(el)};for(const interest of prior){$('add').click();const field=$('interests').lastElementChild;for(const [key,val] of Object.entries({party:interest.party_id,role:interest.role,basis:interest.basis,territory:interest.territory,PR:interest.pr,MR:interest.mr,SR:interest.sr})){const input=field.querySelector('[name="'+key+'"]');if(key==='role'&&![...input.options].some(o=>o.value===val))input.add(new Option(val,val));input.value=['PR','MR','SR'].includes(key)?(val==null?'':(val/100).toFixed(2)):val||''}}f.onsubmit=async ev=>{ev.preventDefault();const interests=[...f.querySelectorAll('fieldset')].map(e=>{const val=n=>e.querySelector('[name="'+n+'"]').value;const cents=n=>val(n)===''?null:Math.round(Number(val(n))*100);return {party_id:val('party'),role:val('role'),basis:val('basis'),territory:val('territory'),pr:cents('PR'),mr:cents('MR'),sr:cents('SR')}});if(sample||!editClient){f.querySelector('output').textContent='Preview only. Open the local staging editor to save this draft.';return}try{const result=await fetch('api/works',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({work_id:id,title:f.elements.title.value,iswc:f.elements.iswc.value,expected_version:existing?.version||0,interests})});if(!result.ok)throw Error();$('detail').close();navigate('Publishing','Works');$('search').value=id;await load()}catch{f.querySelector('output').textContent='Could not save. Check the party IDs, rights and territory.'}}}
 $('body').addEventListener('click',async e=>{const b=e.target.closest('button[data-target]');if(!b)return;const t=b.dataset.target,id=b.dataset.id;try{const d=sample?null:await api(config[t][0]+'/'+encodeURIComponent(id),{cliente_id:$('client').value});const row=sample?fixture[t].find(x=>x[config[t][1]]===id):d[{Products:'release',Works:'work',Recordings:'recording'}[t]];navigate(t==='Works'?'Publishing':'Catalog',t);await details(row)}catch{modal('Record unavailable','<p>Close this window and try again.</p>')}});
+$('newRelease').onclick=()=>releaseEditor();
 $('newRec').onclick=()=>{
  modal('New recording','<form id="recordForm"><label>Recording title<input name="title" required></label><div class="fields"><label>ISRC<input name="isrc" required></label><label>Duration (seconds)<input name="duration" type="number" step="1" min="1" required></label></div><div class="fields"><label>Catalog ID<input name="catalog_id" required></label><label>Artist ID<input name="artist_id" required></label></div><label>Publishing work<select name="choice"><option value="existing">Link existing work(s)</option><option value="new">Create a new draft work</option></select></label><label id="workIds">Work IDs in performance order, separated by commas<input name="ids" required></label><output></output><button class="primary">Save recording</button></form>');
  const f=$('recordForm'),recording_id=crypto.randomUUID();
  f.elements.choice.onchange=()=>{const existing=f.elements.choice.value==='existing';$('workIds').hidden=!existing;f.elements.ids.required=existing};
  f.onsubmit=async ev=>{ev.preventDefault();if(!editClient){f.querySelector('output').textContent='Open the local staging editor to save this recording.';return}
  const p=Object.fromEntries(new FormData(f));p.recording_id=recording_id;p.duration=Number(p.duration);p.work_ids=p.choice==='new'?[]:p.ids.split(',').map(s=>s.trim());
- try{const response=await fetch('api/recordings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});if(!response.ok)throw Error();$('detail').close();navigate('Catalog','Recordings');$('search').value=p.isrc.replaceAll('-','');await load()}catch{f.querySelector('output').textContent='Check the ISRC, catalog, artist and work IDs.'}}
+ try{const response=await fetch('api/recordings',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(p)});if(!response.ok)throw Error();$('detail').close();navigate('Catalog','Recordings');$('search').value=p.isrc.replaceAll('-','');await load();const saved=await api('recordings/'+recording_id,{cliente_id:editClient});await details(saved.recording)}catch{f.querySelector('output').textContent='Check the ISRC, catalog, artist and work IDs.'}}
 };
 $('new').onclick=()=>createWork();$('close').onclick=()=>$('detail').close();$('colbtn').onclick=()=>{modal('Visible columns','<div id="columns">'+config[tab][2].map(([l,k],i)=>'<label><input type="checkbox" data-k="'+k+'" '+(visible().some(x=>x[1]===k)?'checked ':'')+(!i?'disabled':'')+'>'+l+'</label>').join('')+'</div>');$('columns').onchange=()=>{columns[tab]=[...$('columns').querySelectorAll('input:not(:checked)')].map(n=>n.dataset.k);paint()}};
 $('search').oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{offset=0;load()},180)};$('delivery').onchange=$('from').onchange=$('filter').onchange=$('client').onchange=()=>{offset=0;load()};$('prev').onclick=()=>{offset-=size;load()};$('next').onclick=()=>{offset+=size;load()};
-(async()=>{try{const overview=sample?{clients:[{cliente_id:'C-001'},{cliente_id:'C-002'}]}:await api('overview');editClient=overview.edit_client;for(const c of overview.clients){$('client').add(new Option(c.cliente_id,c.cliente_id))}if(editClient){$('client').value=editClient;$('client').disabled=true}$('mode').textContent=sample?'Design preview':editClient?'Local staging · '+editClient:'Read-only catalog'}catch{$('mode').textContent='Offline'}navigate('Catalog','Products')})();
+(async()=>{try{const overview=sample?{clients:[{cliente_id:'C-001'},{cliente_id:'C-002'}]}:await api('overview');editClient=overview.edit_client;for(const c of overview.clients){$('client').add(new Option(c.cliente_id,c.cliente_id))}if(editClient){$('client').value=editClient;$('client').disabled=true}$('mode').textContent=sample?'Design preview':editClient?'Local staging · '+editClient:'Read-only catalog'}catch{$('mode').textContent='Offline'}navigate('Catalog','Products');const id=new URLSearchParams(location.search).get('release');if(id&&!sample){try{const d=await api('releases/'+encodeURIComponent(id),{cliente_id:editClient||'ALL'});await details(d.release)}catch{modal('Release unavailable','<p>Open a release from the catalog.</p>')}}})();
 
 </script></html>
