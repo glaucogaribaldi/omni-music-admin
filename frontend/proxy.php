@@ -35,6 +35,9 @@ if (isset($_SERVER['HTTP_X_OMA_USER'])) {
 }
 if (isset($_SERVER['HTTP_X_OMA_TOKEN'])) {
     $headers[] = 'X-OMA-Token: ' . $_SERVER['HTTP_X_OMA_TOKEN'];
+    if (!isset($_SERVER['HTTP_AUTHORIZATION']) && !isset($_SERVER['REDIRECT_HTTP_AUTHORIZATION'])) {
+        $headers[] = 'Authorization: Bearer ' . $_SERVER['HTTP_X_OMA_TOKEN'];
+    }
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
