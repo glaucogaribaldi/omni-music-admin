@@ -22,7 +22,13 @@ import time
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parents[1]
-CONFIG_DIR = BASE_DIR / "config"
+def get_config_dir():
+    env_dir = os.environ.get("OMA_CONFIG_DIR")
+    if env_dir:
+        return Path(env_dir)
+    return BASE_DIR / "config"
+
+CONFIG_DIR = get_config_dir()
 SECRET_FILE = CONFIG_DIR / "session_hmac.key"
 
 
@@ -38,7 +44,7 @@ def get_secret_key():
         except Exception:
             pass
     # If not configured, generate an autonomous 256-bit key in config with 0600 permissions
-    CONFIG_DIR.mkdir(mode=0o700, parents=True, exist_ok=True)
+    get_config_dir().mkdir(mode=0o700, parents=True, exist_ok=True)
     generated = secrets.token_hex(32)
     SECRET_FILE.write_text(generated, encoding="utf-8")
     try:
@@ -110,7 +116,7 @@ def authenticate_credentials(user_id, credential_proof, conn):
         return None
 
     # 2. Look up stored PBKDF2-HMAC hash strictly in config/user_credentials.json
-    config_creds = CONFIG_DIR / "user_credentials.json"
+    config_creds = get_config_dir() / "user_credentials.json"
     if not config_creds.exists():
         return None
     try:

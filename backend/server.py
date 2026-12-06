@@ -19,8 +19,9 @@ default_db = stage_db_candidate if os.path.exists(stage_db_candidate) else os.pa
 DB_PATH = os.environ.get("OMA_DB_PATH", default_db)
 FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
 
-def get_db():
-    conn = sqlite3.connect(Path(DB_PATH).resolve().as_uri() + "?mode=ro", uri=True)
+def get_db(mode='ro'):
+    db_uri = Path(DB_PATH).resolve().as_uri() + (f"?mode={mode}" if mode in ('ro', 'rw', 'rwc') else "?mode=ro")
+    conn = sqlite3.connect(db_uri, uri=True)
     conn.execute("PRAGMA foreign_keys=ON")
     conn.row_factory = sqlite3.Row
     return conn
