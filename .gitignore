@@ -5,3 +5,6 @@ __pycache__/
 
 *.db-shm
 *.db-wal
+
+config/*.key
+config/*.json

@@ -571,24 +571,27 @@ class OMARequestHandler(BaseHTTPRequestHandler):
             try:
                 login_body = json.loads(self.rfile.read(length) or b'{}')
                 uid = login_body.get('user_id', '').strip()
+                credential_proof = login_body.get('password', '') or login_body.get('token', '') or login_body.get('credential', '')
+                if not uid or not credential_proof:
+                    self.send_json({'error': 'Missing user_id or credential proof.', 'code': 'CREDENTIALS_REQUIRED'}, 400)
+                    return
                 conn_l = get_db('ro')
-                u_row = conn_l.execute('SELECT user_id, is_global_admin FROM users WHERE user_id=?', (uid,)).fetchone()
-                if not u_row:
-                    conn_l.close()
-                    self.send_json({'error': 'User not registered or unauthorized.', 'code': 'USER_NOT_FOUND'}, 401)
+                from auth import authenticate_credentials
+                user_auth = authenticate_credentials(uid, credential_proof, conn_l)
+                conn_l.close()
+                if not user_auth:
+                    self.send_json({'error': 'Invalid credentials or user unauthorized.', 'code': 'INVALID_CREDENTIALS'}, 401)
                     return
                 token = generate_session_token(uid)
-                acc_rows = conn_l.execute('SELECT cliente_id, role FROM client_access WHERE user_id=?', (uid,)).fetchall()
-                conn_l.close()
                 self.send_json({
                     'token': token,
                     'user_id': uid,
-                    'is_global_admin': bool(u_row[1] == 1),
-                    'accessible_clients': [a[0] for a in acc_rows]
+                    'is_global_admin': user_auth['is_global_admin'],
+                    'accessible_clients': user_auth['accessible_clients']
                 })
                 return
             except Exception as e:
-                self.send_json({'error': f'Login failed: {str(e)}'}, 500)
+                self.send_json({'error': f'Authentication service error: {str(e)}'}, 500)
                 return
 
         # 2. Strict Session Authentication for all mutating endpoints
