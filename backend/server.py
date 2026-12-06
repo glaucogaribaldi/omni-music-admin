@@ -5,6 +5,7 @@ import shutil
 import ftplib
 from distribution import asset_summary, decorate, upload, save_release, media_root
 from auth import authenticate_request, verify_client_access, generate_session_token
+from cwr_engine import build_cwr_v22_payload, parse_cwr_ack, apply_ack_to_database, compute_cwr_share
 import os
 import sqlite3
 import urllib.parse
@@ -733,6 +734,52 @@ class OMARequestHandler(BaseHTTPRequestHandler):
         conn = get_db()
         cur = conn.cursor()
         try:
+            # Route: /api/cwr/generate (CWR .V22 generation)
+            if path == "/api/cwr/generate":
+                work_ids = payload.get("work_ids", [])
+                recipient = payload.get("recipient", "SIAE")
+                sender_ipi = payload.get("sender_ipi", "00123456789")
+                sender_name = payload.get("sender_name", "OMA EDIZIONI MUSICALI SRL")
+                is_test = payload.get("test_mode", True)
+                
+                cwr_pkg = build_cwr_v22_payload(conn, client, work_ids, sender_ipi, sender_name, recipient)
+                
+                # Cryptographic Admin Approval Gate for real external collecting submissions
+                if not is_test:
+                    gate_sql = '''SELECT a.decision, u.is_global_admin FROM approval_snapshots a JOIN users u ON a.actor_id=u.user_id WHERE a.cliente_id=? AND a.action='cwr_deposit' AND a.recipient=? AND a.payload_sha256=? AND a.decision='approve' AND u.is_global_admin=1'''
+                    snap_row = conn.execute(gate_sql, (client, recipient, cwr_pkg["payload_sha256"])).fetchone()
+                    if not snap_row:
+                        self.send_json({
+                            "error": "Submission rejected: CWR deposit requires explicit Global Admin approval matching payload SHA-256.",
+                            "detail": f"Payload SHA-256 {cwr_pkg['payload_sha256']} for {recipient} not approved by verified Global Admin.",
+                            "code": "ADMIN_APPROVAL_GATE_LOCKED"
+                        }, 403)
+                        return
+                        
+                self.send_response(200)
+                self.send_header("Content-Type", "text/plain; charset=ascii")
+                self.send_header("Content-Disposition", f'attachment; filename="{cwr_pkg["filename"]}"')
+                self.send_header("X-Payload-SHA256", cwr_pkg["payload_sha256"])
+                self.send_header("Content-Length", str(len(cwr_pkg["payload_bytes"])))
+                self.end_headers()
+                self.wfile.write(cwr_pkg["payload_bytes"])
+                return
+
+            # Route: /api/cwr/ack (Process ACK return file)
+            if path == "/api/cwr/ack":
+                ack_text = payload.get("ack_text", "")
+                if not ack_text:
+                    self.send_json({"error": "ACK text required"}, 400)
+                    return
+                ack_results = parse_cwr_ack(ack_text)
+                db_updates = apply_ack_to_database(conn, ack_results, client, approver=user_auth["user_id"])
+                self.send_json({
+                    "header": ack_results["header"],
+                    "summary": ack_results["summary"],
+                    "updates": db_updates
+                })
+                return
+
             if path == "/api/approve":
                 if not user_auth["is_global_admin"]:
                     self.send_json({"error": "Global Admin authority required to approve submissions.", "code": "ADMIN_ROLE_REQUIRED"}, 403)

@@ -1,3 +1,76 @@
+
+// Session & Authentication Helpers
+let activeToken = window.OMA_ACTIVE_TOKEN || localStorage.getItem("oma_token") || "";
+let currentUser = localStorage.getItem("oma_user") || "Guest";
+let isGlobalAdmin = localStorage.getItem("oma_is_admin") === "true";
+
+function updateAuthUI() {
+  const label = $("userBadgeLabel");
+  const role = $("userRoleBadge");
+  if (label && role) {
+    label.textContent = currentUser;
+    role.textContent = isGlobalAdmin ? "Global Admin" : (currentUser === "Guest" ? "Guest" : "Client Operator");
+    role.style.background = isGlobalAdmin ? "#e9a963" : (currentUser === "Guest" ? "#cbd4cc" : "#289e86");
+    role.style.color = isGlobalAdmin ? "#111412" : (currentUser === "Guest" ? "#333" : "#fff");
+  }
+}
+
+function openLoginModal() {
+  const dlg = $("loginDialog");
+  if (dlg) {
+    $("loginUserId").value = currentUser !== "Guest" ? currentUser : "";
+    $("loginPassword").value = "";
+    $("loginOutput").textContent = "";
+    dlg.showModal();
+  }
+}
+
+function setQuickLogin(uid, pwd) {
+  $("loginUserId").value = uid;
+  $("loginPassword").value = pwd;
+  $("loginOutput").textContent = "";
+}
+
+async function performLogin(userId, password) {
+  const out = $("loginOutput");
+  out.textContent = "Authenticating...";
+  try {
+    const res = await fetch("api/auth/login", {
+      method: "POST",
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({user_id: userId, password: password})
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      out.textContent = data.error || "Authentication failed.";
+      return;
+    }
+    activeToken = data.token;
+    currentUser = data.user_id;
+    isGlobalAdmin = data.is_global_admin;
+    window.OMA_ACTIVE_TOKEN = activeToken;
+    localStorage.setItem("oma_token", activeToken);
+    localStorage.setItem("oma_user", currentUser);
+    localStorage.setItem("oma_is_admin", String(isGlobalAdmin));
+    updateAuthUI();
+    $("loginDialog").close();
+    // Refresh clients selector for authorized accessible clients
+    const clientSel = $("client");
+    clientSel.replaceChildren();
+    if (isGlobalAdmin) {
+      clientSel.add(new Option("All clients", "ALL"));
+    }
+    for (const c of (data.accessible_clients || [])) {
+      clientSel.add(new Option(c, c));
+    }
+    editClient = data.accessible_clients && data.accessible_clients.length ? data.accessible_clients[0] : null;
+    if (editClient) clientSel.value = editClient;
+    await load();
+  } catch (err) {
+    out.textContent = "Sign in network failure.";
+  }
+}
+
 'use strict';
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -38,7 +111,7 @@ let area='Catalog',tab='Products',offset=0,total=0,items=[],seq=0,editClient=nul
 const size=25;
 function buttons(el,list,active,handler){el.replaceChildren();for(const name of list){const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-current',String(name===active));b.onclick=()=>handler(name);el.append(b)}}
 function navigate(a,t){area=a;tab=t;offset=0;$('overview').hidden=a!=='Overview';$('catalogPanel').hidden=a==='Overview';$('crumb').textContent=a.toUpperCase();$('description').textContent=({Overview:'Your catalog at a glance.',Catalog:'Manage your catalog and releases.',Publishing:'Explore your works and rights.',Royalties:'Review statements and allocations.',Operations:'Manage contracts, live events and approvals.'})[a];document.querySelectorAll('.productFilter').forEach(el=>el.hidden=t!=='Products');$('from').value=$('delivery').value='';$('heading').textContent=area;buttons($('nav'),Object.keys(sections),area,n=>navigate(n,sections[n][0]));if(a==='Overview'){showOverview();return}buttons($('tabs'),sections[area],tab,n=>navigate(area,n));$('search').value='';const options=t==='Works'?[['','All works'],['missing_iswc','Awaiting ISWC']]:t==='Recordings'?[['','All recordings'],['shared_master','Shared master'],['missing_iswc','Awaiting ISWC']]:t==='Products'?[['','All types'],['Album','Album'],['Single','Single'],['EP','EP']]:[];$('filterLabel').hidden=!options.length;$('filter').innerHTML=options.map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('');load()}
-async function api(path,params){const endpoint='/api/'+path+(params?'?'+new URLSearchParams(params):'');const url=window.OMA_USE_PHP_PROXY||['pianodivino.com','www.pianodivino.com'].includes(location.hostname)?'proxy.php?__ep='+encodeURIComponent(endpoint):window.OMA_API_BASE?window.OMA_API_BASE+endpoint:'.'+endpoint;const r=await fetch(url,{headers:{'Authorization':'Bearer '+(window.OMA_ACTIVE_TOKEN||''),'X-OMA-Client':$('client').value||'C-00001','X-OMA-User':'giacomo.admin@pianodivino.com'}});if(!r.ok)throw Error('Request failed');return r.json()}
+async function api(path,params){const endpoint='/api/'+path+(params?'?'+new URLSearchParams(params):'');const url=window.OMA_USE_PHP_PROXY||['pianodivino.com','www.pianodivino.com'].includes(location.hostname)?'proxy.php?__ep='+encodeURIComponent(endpoint):window.OMA_API_BASE?window.OMA_API_BASE+endpoint:'.'+endpoint;const r=await fetch(url,{headers:{'Authorization':'Bearer '+(activeToken||window.OMA_ACTIVE_TOKEN||''),'X-OMA-Client':$('client').value||'C-00001','X-OMA-User':'giacomo.admin@pianodivino.com'}});if(!r.ok)throw Error('Request failed');return r.json()}
 function visible(){return config[tab][2].filter(([,k])=>!(columns[tab]||[]).includes(k))}
 async function load(){const ticket=++seq,p=config[tab],needle=$('search').value.trim(),client=$('client').value,filter=$('filter').value;
  items=[];total=0;$('rows').replaceChildren();$('status').textContent='Loading…';$('head').innerHTML='<tr>'+visible().map(([l])=>'<th scope="col">'+l+'</th>').join('')+'</tr>';
@@ -101,3 +174,15 @@ async function showOverview() {
     if(!data.items.length)latest.textContent='No releases found.';
   }catch{box.innerHTML='<p class="note">Sign in to view your workspace.</p>';latest.textContent=''}
 }
+
+
+window.addEventListener("DOMContentLoaded", () => {
+  updateAuthUI();
+  const form = $("loginForm");
+  if (form) {
+    form.onsubmit = (e) => {
+      e.preventDefault();
+      performLogin($("loginUserId").value.trim(), $("loginPassword").value);
+    };
+  }
+});
