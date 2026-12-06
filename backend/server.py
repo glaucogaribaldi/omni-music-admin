@@ -3,15 +3,17 @@ import json
 import os
 import sqlite3
 import urllib.parse
+from pathlib import Path
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from decimal import Decimal, ROUND_HALF_UP
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-DB_PATH = os.path.join(BASE_DIR, "data", "oma.db")
+DB_PATH = os.environ.get("OMA_DB_PATH", os.path.join(BASE_DIR, "data", "oma.db"))
 FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
 
 def get_db():
-    conn = sqlite3.connect(DB_PATH)
+    conn = sqlite3.connect(Path(DB_PATH).resolve().as_uri() + "?mode=ro", uri=True)
+    conn.execute("PRAGMA foreign_keys=ON")
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -251,60 +253,16 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     SELECT * FROM royalty_allocations WHERE registrazione_id = ? ORDER BY riga_id, beneficiario
                 """, (r_id,)).fetchall())
 
-                # Diritti connessi (Produttore + 3 Interpreti AIE come richiesto dal test "Un ISRC con un produttore e tre interpreti presenta quattro rapporti")
-                art_num = int(rec_d["artista_id"].split("-")[1])
-                s_aie2 = f"S-{((art_num + 6 - 1) % 600) + 1:05d}"
-                s_aie3 = f"S-{((art_num + 12 - 1) % 600) + 1:05d}"
-                neighboring_rights = [
-                    {
-                        "rapporto_id": f"NR-PROD-{r_id}",
-                        "vista": "Produttore Fonografico (SCF)",
-                        "soggetto_id": rec_d["cliente_id"],
-                        "soggetto_nome": rec_d["etichetta"],
-                        "ruolo": "Produttore Fonografico Originario (100% ℗)",
-                        "mandato": f"MND-SCF-{rec_d['cliente_id']}",
-                        "territorio": "Italia & Mondo",
-                        "periodo": "2026–2028",
-                        "stato_pratica": "Dichiarato & Accettato SCF",
-                        "ricevuta": f"SCF-ACK-{r_id}"
-                    },
-                    {
-                        "rapporto_id": f"NR-AIE1-{r_id}",
-                        "vista": "Artisti Interpreti ed Esecutori (NUOVO IMAIE)",
-                        "soggetto_id": rec_d["artista_id"],
-                        "soggetto_nome": rec_d["artista_nome"],
-                        "ruolo": "Artista Primario (Voce / Lead)",
-                        "mandato": f"MND-AIE-{rec_d['artista_id']}",
-                        "territorio": "Mondo",
-                        "periodo": "2026–2028",
-                        "stato_pratica": "Repertorio Verificato",
-                        "ricevuta": f"IMAIE-ACK-{r_id}-1"
-                    },
-                    {
-                        "rapporto_id": f"NR-AIE2-{r_id}",
-                        "vista": "Artisti Interpreti ed Esecutori (NUOVO IMAIE)",
-                        "soggetto_id": s_aie2,
-                        "soggetto_nome": f"Artista Demo {s_aie2.split('-')[1]}",
-                        "ruolo": "Comprimario (Sintetizzatori & Programmazione)",
-                        "mandato": f"MND-AIE-{s_aie2}",
-                        "territorio": "Mondo",
-                        "periodo": "2026–2028",
-                        "stato_pratica": "Repertorio Verificato",
-                        "ricevuta": f"IMAIE-ACK-{r_id}-2"
-                    },
-                    {
-                        "rapporto_id": f"NR-AIE3-{r_id}",
-                        "vista": "Artisti Interpreti ed Esecutori (NUOVO IMAIE)",
-                        "soggetto_id": s_aie3,
-                        "soggetto_nome": f"Artista Demo {s_aie3.split('-')[1]}",
-                        "ruolo": "Esecutore Session (Basso & Percussioni)",
-                        "mandato": f"MND-AIE-{s_aie3}",
-                        "territorio": "Mondo",
-                        "periodo": "2026–2026 (In scadenza)",
-                        "stato_pratica": "Mandato in scadenza",
-                        "ricevuta": f"IMAIE-PEND-{r_id}-3"
-                    }
-                ]
+                neighboring_rights = []
+                if conn.execute("PRAGMA user_version").fetchone()[0] >= 1:
+                    neighboring_rights = rows_to_list(cur.execute("""
+                        SELECT nr.*, s.nome_fittizio AS soggetto_nome,
+                               nr.dal || COALESCE(' / ' || nr.al, '') AS periodo
+                        FROM neighboring_rights nr
+                        JOIN subjects s ON s.soggetto_id=nr.soggetto_id AND s.cliente_id=nr.cliente_id
+                        WHERE nr.registrazione_id=? AND nr.cliente_id=?
+                        ORDER BY nr.vista,nr.rapporto_id
+                    """, (r_id, rec_d["cliente_id"])).fetchall())
 
                 self.send_json({
                     "recording": rec_d,
@@ -451,7 +409,10 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                 where_cli = "" if client_filter == "ALL" else "WHERE rl.cliente_id = ?"
                 params = () if client_filter == "ALL" else (client_filter,)
 
-                imports = rows_to_list(cur.execute("SELECT * FROM royalty_imports ORDER BY created_at DESC").fetchall())
+                imports = rows_to_list(cur.execute(
+                    "SELECT i.* FROM royalty_imports i " + ("" if client_filter == "ALL" else
+                    "WHERE EXISTS (SELECT 1 FROM royalty_lines rl WHERE rl.import_id=i.import_id AND rl.cliente_id=?) ")
+                    + "ORDER BY i.created_at DESC", params).fetchall())
                 lines = rows_to_list(cur.execute(f"""
                     SELECT rl.*, r.titolo as registrazione_titolo, r.versione as registrazione_versione, r.artista_nome,
                            (SELECT GROUP_CONCAT(rw.opera_id, ', ') FROM recording_works rw WHERE rw.registrazione_id = rl.registrazione_id) as opere_ids
@@ -590,25 +551,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
         cur = conn.cursor()
         try:
             if path == "/api/approve":
-                approval_id = payload.get("approval_id", "")
-                action = payload.get("action", "approve")
-                row = cur.execute("SELECT * FROM admin_approvals WHERE approval_id = ?", (approval_id,)).fetchone()
-                if not row:
-                    self.send_json({"error": "Pratica non trovata"}, 404)
-                    return
-                new_state = "Approvata da Giacomo Zavattoni" if action == "approve" else "In attesa di approvazione Giacomo"
-                approver = "Giacomo Zavattoni (Global Admin)" if action == "approve" else ""
-                cur.execute("""
-                    UPDATE admin_approvals
-                    SET stato = ?, approvato_da = ?, updated_at = CURRENT_TIMESTAMP
-                    WHERE approval_id = ?
-                """, (new_state, approver, approval_id))
-                if row["modulo"] == "Royalties":
-                    imp_state = "Chiuso & Congelato (Approvato da Giacomo)" if action == "approve" else "Verificato (Pronto per chiusura Giacomo)"
-                    cur.execute("UPDATE royalty_imports SET stato = ? WHERE import_id = 'IMP-2026-06-DEMO'", (imp_state,))
-                conn.commit()
-                updated = dict(cur.execute("SELECT * FROM admin_approvals WHERE approval_id = ?", (approval_id,)).fetchone())
-                self.send_json({"ok": True, "approval": updated})
+                self.send_json({"error": "Demo in sola lettura. Approvazione non disponibile."}, 403)
                 return
 
             if path == "/api/royalties/simulate":

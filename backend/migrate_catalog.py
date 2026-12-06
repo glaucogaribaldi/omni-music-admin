@@ -1,0 +1,127 @@
+"""Produce a validated staging database from a consistent SQLite snapshot."""
+import argparse
+import os
+from pathlib import Path
+import sqlite3
+import tempfile
+
+
+def publish_new(target, build):
+    """Atomically publish a complete file, never replacing an existing target."""
+    target = Path(target)
+    if target.exists():
+        raise FileExistsError(target)
+    with tempfile.TemporaryDirectory(prefix=".oma-", dir=target.parent) as tmp:
+        path = Path(tmp) / "staging.sqlite"
+        build(path)
+        os.link(path, target)
+
+
+PARENTS = {
+    "subjects": ["FOREIGN KEY(cliente_id) REFERENCES clients(cliente_id)",
+                 "UNIQUE(cliente_id,soggetto_id)"],
+    "works": ["FOREIGN KEY(cliente_id) REFERENCES clients(cliente_id)", "UNIQUE(cliente_id,opera_id)"],
+    "releases": ["FOREIGN KEY(cliente_id) REFERENCES clients(cliente_id)", "UNIQUE(cliente_id,uscita_id)"],
+    "recordings": ["FOREIGN KEY(cliente_id,catalogo_id) REFERENCES catalogs(cliente_id,catalogo_id)",
+                   "FOREIGN KEY(cliente_id,artista_id) REFERENCES subjects(cliente_id,soggetto_id)",
+                   "UNIQUE(cliente_id,registrazione_id)", "UNIQUE(catalogo_id,isrc_normalized)"],
+    "work_codes": ["FOREIGN KEY(opera_id) REFERENCES works(opera_id)", "UNIQUE(opera_id,ente,codice,tipo)"],
+    "work_shares": ["CHECK(num_dem>=0 AND den_dem>0 AND num_dem<=den_dem AND drm_percento BETWEEN 0 AND 100)"],
+    "recording_works": ["UNIQUE(registrazione_id,opera_id,ordine)", "CHECK(ordine>0)"],
+    "tracklist": ["UNIQUE(uscita_id,disco,posizione)", "CHECK(disco>0 AND posizione>0)"],
+}
+# Anchor each relation to the tenant that owns both end points.
+BRIDGES = {
+    "work_shares": [("works", "opera_id"), ("subjects", "soggetto_id")],
+    "recording_works": [("recordings", "registrazione_id"), ("works", "opera_id")],
+    "tracklist": [("releases", "uscita_id"), ("recordings", "registrazione_id")],
+}
+
+
+def migrate(conn):
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    if version not in (0, 1):
+        raise ValueError(f"Versione schema sconosciuta: {version}")
+    if version == 0:
+        conn.execute("CREATE UNIQUE INDEX oma_catalog_client ON catalogs(cliente_id,catalogo_id)")
+        for table, constraints in PARENTS.items():
+            schema = conn.execute("SELECT sql FROM sqlite_master WHERE type='table' AND name=?",
+                                  (table,)).fetchone()[0]
+            idx = [r[0] for r in conn.execute(
+                "SELECT sql FROM sqlite_master WHERE type='index' AND tbl_name=? AND sql IS NOT NULL", (table,))]
+            fields = [r[1] for r in conn.execute(f'PRAGMA table_info({table})')]
+            projection = ["old." + col for col in fields]
+            additions = list(constraints)
+            if table in BRIDGES:
+                additions.insert(0, "cliente_id TEXT NOT NULL")
+                fields.append("cliente_id")
+                parent, key = BRIDGES[table][0]
+                projection.append(f"(SELECT cliente_id FROM {parent} WHERE {key}=old.{key})")
+                for parent, key in BRIDGES[table]:
+                    additions.append(f"FOREIGN KEY(cliente_id,{key}) REFERENCES {parent}(cliente_id,{key})")
+            definition = schema[schema.index("("):schema.rindex(")")]
+            conn.execute(f"CREATE TABLE stage_{table} {definition}," + ",".join(additions) + ")")
+            conn.execute(f"INSERT INTO stage_{table} ({','.join(fields)}) SELECT {','.join(projection)} FROM {table} AS old")
+            conn.execute(f"DROP TABLE {table}")
+            conn.execute(f"ALTER TABLE stage_{table} RENAME TO {table}")
+            for sql in idx:
+                conn.execute(sql)
+        conn.execute("""
+            CREATE TABLE neighboring_rights (
+                rapporto_id TEXT PRIMARY KEY NOT NULL,
+                cliente_id TEXT NOT NULL,
+                registrazione_id TEXT NOT NULL,
+                soggetto_id TEXT NOT NULL,
+                vista TEXT NOT NULL CHECK(vista IN ('Produttore','AIE')),
+                ruolo TEXT NOT NULL,
+                mandato TEXT,
+                territorio TEXT NOT NULL,
+                dal TEXT NOT NULL,
+                al TEXT CHECK(al IS NULL OR al>=dal),
+                stato_pratica TEXT NOT NULL DEFAULT 'Bozza',
+                ricevuta TEXT,
+                FOREIGN KEY(cliente_id, registrazione_id) REFERENCES recordings(cliente_id, registrazione_id),
+                FOREIGN KEY(cliente_id, soggetto_id) REFERENCES subjects(cliente_id, soggetto_id)
+            )
+        """)
+        conn.execute("CREATE INDEX oma_nr_recording ON neighboring_rights(registrazione_id)")
+        sql = Path(__file__).with_name("operations.sql").read_text(encoding="utf-8")
+        statement = ""
+        for line in sql.splitlines(keepends=True):
+            statement += line
+            if sqlite3.complete_statement(statement):
+                conn.execute(statement)
+                statement = ""
+        if statement.strip():
+            raise ValueError("Definizione SQL incompleta")
+        conn.execute("PRAGMA user_version=1")
+    if conn.execute("PRAGMA foreign_key_check").fetchone():
+        raise ValueError("Violazione dei collegamenti fra cataloghi, soggetti o repertori")
+    if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
+        raise ValueError("Integrità SQLite non verificata")
+
+
+def migrate_copy(source, target):
+    def build(path):
+        dst = sqlite3.connect(path)
+        try:
+            src = sqlite3.connect(Path(source).resolve().as_uri() + "?mode=ro", uri=True)
+            try:
+                src.backup(dst)
+            finally:
+                src.close()
+            dst.execute("PRAGMA journal_mode=DELETE")
+            dst.execute("BEGIN")
+            migrate(dst)
+            dst.commit()
+        finally:
+            dst.close()
+    publish_new(target, build)
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("target", type=Path)
+    args = parser.parse_args()
+    migrate_copy(args.source, args.target)

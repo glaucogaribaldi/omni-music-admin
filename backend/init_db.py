@@ -3,6 +3,10 @@ import json
 import sqlite3
 import os
 import hashlib
+import argparse
+from pathlib import Path
+from royalty_engine import post_master_line
+from migrate_catalog import migrate, publish_new
 from decimal import Decimal, ROUND_HALF_UP
 
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -14,10 +18,8 @@ def compute_cwr_5char(pct_decimal):
     cents = int((pct_decimal * Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
     return f"{cents:05d}"
 
-def init_database():
-    if os.path.exists(DB_PATH):
-        os.remove(DB_PATH)
-    conn = sqlite3.connect(DB_PATH)
+def _build_fixture(path):
+    conn = sqlite3.connect(path)
     conn.execute("PRAGMA journal_mode=WAL;")
     conn.execute("PRAGMA synchronous=NORMAL;")
     cur = conn.cursor()
@@ -332,17 +334,15 @@ def init_database():
 
     # 6. Registrazioni
     rec_rows = []
-    rec_map = {}
     for idx, row in enumerate(sheets["Registrazioni"][1:], start=1):
         r_id, cat_id, isrc, titolo, versione, art_id, dur = row[0], row[1], row[2], row[3], row[4], row[5], int(row[6])
-        cli_id = cat_to_client.get(cat_id, "C-00001")
+        cli_id = cat_to_client[cat_id]
         art_name = subj_names.get(art_id, art_id)
         etichetta = client_names.get(cli_id, "Etichetta Demo")
         isrc_norm = isrc.strip().upper().replace("-", "")
         p_line = f"℗ 2026 {etichetta}"
         stato_file = "Archiviato (/oma)"
         rec_rows.append((r_id, cat_id, cli_id, isrc, isrc_norm, titolo, versione, art_id, art_name, dur, etichetta, p_line, stato_file))
-        rec_map[isrc_norm] = (r_id, cat_id, cli_id)
     cur.executemany("""
         INSERT INTO recordings (registrazione_id, catalogo_id, cliente_id, isrc_original, isrc_normalized, titolo, versione, artista_id, artista_nome, durata_sec, etichetta, p_line, stato_file)
         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -375,7 +375,7 @@ def init_database():
     split_rows = []
     for row in sheets["Split master"][1:]:
         reg_id, cat_id, r_id, dom, ben, quota, dal = row[0], row[1], row[2], row[3], row[4], float(row[5]), row[6]
-        cli_id = cat_to_client.get(cat_id, "C-00001")
+        cli_id = cat_to_client[cat_id]
         tipo = "Eccezione Brano" if r_id else "Regola Generale Catalogo"
         split_rows.append((reg_id, cat_id, cli_id, r_id, tipo, dom, ben, quota, dal))
     cur.executemany("""
@@ -393,53 +393,7 @@ def init_database():
     """, (import_id, "Catalogo_Sintetico_Ricavi_ di_prova_2026-06.csv", file_hash, "DSP Aggregator Demo", "2026-06", "Verificato (Pronto per chiusura Giacomo)", "Giacomo Zavattoni (Global Admin)"))
 
     for row in sheets["Ricavi di prova"][1:]:
-        riga_id, cat_id, isrc, periodo, valuta = row[0], row[1], row[2], row[3], row[4]
-        netto = Decimal(str(row[5]))
-        atteso_a = Decimal(str(row[6]))
-        atteso_b = Decimal(str(row[7]))
-        isrc_norm = isrc.strip().upper().replace("-", "")
-
-        if isrc_norm in rec_map:
-            r_id, rec_cat_id, cli_id = rec_map[isrc_norm]
-            # Check specific exception rule on r_id first
-            cur.execute("""
-                SELECT regola_id, tipo_regola, beneficiario_test, quota_percento
-                FROM split_rules
-                WHERE catalogo_id = ? AND registrazione_id = ? AND dominio = 'Master DSP'
-                ORDER BY beneficiario_test
-            """, (cat_id, r_id))
-            rules = cur.fetchall()
-            if not rules:
-                # Inherit general catalog rule
-                cur.execute("""
-                    SELECT regola_id, tipo_regola, beneficiario_test, quota_percento
-                    FROM split_rules
-                    WHERE catalogo_id = ? AND (registrazione_id = '' OR registrazione_id IS NULL) AND dominio = 'Master DSP'
-                    ORDER BY beneficiario_test
-                """, (cat_id,))
-                rules = cur.fetchall()
-
-            regola_app_id = rules[0][0] if rules else "NONE"
-            tipo_regola_app = rules[0][1] if rules else "Nessuna"
-            calc_a = Decimal("0.00")
-            calc_b = Decimal("0.00")
-
-            for reg_id, t_reg, ben, quota in rules:
-                q_dec = Decimal(str(quota))
-                spettante = (netto * q_dec / Decimal("100")).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-                if "A" in ben:
-                    calc_a += spettante
-                elif "B" in ben:
-                    calc_b += spettante
-                cur.execute("""
-                    INSERT INTO royalty_allocations (riga_id, catalogo_id, cliente_id, registrazione_id, isrc_test, periodo, beneficiario, regola_id, tipo_regola, quota_percento, importo_spettante, valuta)
-                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """, (riga_id, cat_id, cli_id, r_id, isrc_norm, periodo, ben, reg_id, t_reg, float(q_dec), float(spettante), valuta))
-
-            cur.execute("""
-                INSERT INTO royalty_lines (riga_id, import_id, catalogo_id, cliente_id, registrazione_id, isrc_test, periodo, valuta, netto_ripartibile, regola_applicata_id, tipo_regola_applicata, atteso_A, atteso_B, calcolato_A, calcolato_B, stato)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            """, (riga_id, import_id, cat_id, cli_id, r_id, isrc_norm, periodo, valuta, float(netto), regola_app_id, tipo_regola_app, float(atteso_a), float(atteso_b), float(calc_a), float(calc_b), "Riconciliata"))
+        post_master_line(cur, row, import_id, cat_to_client)
 
     # 12. Contratti, Booking & Approvazioni Admin (Roadmap Fase 1)
     cur.executemany("""
@@ -497,6 +451,7 @@ def init_database():
     CREATE INDEX idx_alloc_rec ON royalty_allocations(registrazione_id);
     """)
 
+    migrate(conn)
     conn.commit()
 
     # Verification Summary
@@ -511,5 +466,12 @@ def init_database():
 
     conn.close()
 
+def init_database(target=None):
+    publish_new(target or DB_PATH, _build_fixture)
+
+
 if __name__ == "__main__":
-    init_database()
+    parser = argparse.ArgumentParser(description="Crea un nuovo database sintetico OMA")
+    parser.add_argument("--output", type=Path, default=Path(DB_PATH))
+    args = parser.parse_args()
+    init_database(args.output)

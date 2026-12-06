@@ -6,7 +6,7 @@ const state = {
   currentRecordingId: "R-00001",
   currentWorkId: "O-00001",
   currentReleaseId: "U-00001",
-  recFilter: "test_cases",
+  recFilter: "",
   recSearch: "",
   recVersion: "",
   isPlayingAudio: false,
@@ -169,7 +169,7 @@ async function renderRecordingsList(container) {
       '<div class="filter-bar">' +
         '<span style="font-size:11px;color:var(--text-muted);font-weight:600;text-transform:uppercase">Filtri operativi:</span>' +
         '<span class="chip ' + (state.recFilter==="test_cases" && !state.recVersion ? "active":"") + '" onclick="setRecFilter(\'test_cases\',\'\')">★ Casi Chiave Collaudo (R-00001, R-00007, R-09001, R-00100, R-00005)</span>' +
-        '<span class="chip ' + (state.recFilter==="" && !state.recVersion ? "active":"") + '" onclick="setRecFilter(\'\',\'\')">Tutte le registrazioni (' + data.total.toLocaleString("it-IT") + ')</span>' +
+        '<span class="chip ' + (state.recFilter==="" && !state.recVersion ? "active":"") + '" onclick="setRecFilter(\'\',\'\')">Tutte le registrazioni</span>' +
         '<span class="chip ' + (state.recFilter==="royalty_demo" ? "active":"") + '" onclick="setRecFilter(\'royalty_demo\',\'\')">💶 Con Ricavi di Prova (R-00001 & R-00007)</span>' +
         '<span class="chip ' + (state.recFilter==="shared_master" ? "active":"") + '" onclick="setRecFilter(\'shared_master\',\'\')">📀 Riutilizzo Master (Album + Singolo)</span>' +
         '<span class="chip ' + (state.recVersion==="Cover" ? "active":"") + '" onclick="setRecFilter(\'\',\'Cover\')">🔁 Cover (es. R-09001 → O-00001)</span>' +
@@ -304,7 +304,7 @@ async function openRecording(recId) {
       '<div class="player-deck">' +
         '<button class="play-btn" id="btnPlaySynth" onclick="toggleAudioPreview(\'' + r.isrc_original + '\', ' + r.durata_sec + ')" title="Riproduci anteprima audio master">▶</button>' +
         '<div style="flex:1">' +
-          '<div style="font-size:11px;font-family:var(--mono);color:var(--accent);margin-bottom:4px" id="playerStatusText">MASTER AUDIO READY · ' + esc(r.isrc_original) + '.wav</div>' +
+          '<div style="font-size:11px;font-family:var(--mono);color:var(--accent);margin-bottom:4px" id="playerStatusText">TONO DI PROVA · ' + esc(r.isrc_original) + '.wav</div>' +
           '<div class="waveform-bars"><span style="height:40%"></span><span style="height:85%"></span><span style="height:60%"></span><span style="height:95%"></span><span style="height:50%"></span><span style="height:75%"></span><span style="height:90%"></span><span style="height:45%"></span><span style="height:80%"></span><span style="height:65%"></span><span style="height:100%"></span><span style="height:55%"></span><span style="height:70%"></span><span style="height:85%"></span><span style="height:40%"></span><span style="height:75%"></span></div>' +
         '</div>' +
         '<span style="font-family:var(--mono);font-size:12px;color:var(--text-muted)">' + durMin + ":" + durSec + '</span>' +
@@ -329,8 +329,8 @@ async function openRecording(recId) {
       '</tbody></table></div>' +
     '</div>' +
     '<div class="card">' +
-      '<div class="card-header"><div><div class="card-title">🎙️ Diritti Connessi: Vista Produttore (SCF) & Artisti Interpreti ed Esecutori (NUOVO IMAIE)</div><div style="font-size:12px;color:var(--text-muted)">Prova di accettazione: 1 Produttore fonografico + 3 Interpreti AIE = 4 rapporti indipendenti sul medesimo ISRC.</div></div><span class="badge badge-sky">4 Rapporti Attivi</span></div>' +
-      '<div class="table-wrap"><table><thead><tr><th>ID Rapporto</th><th>Vista Operativa</th><th>Soggetto Mandante</th><th>Ruolo / Prestazione</th><th>Mandato</th><th>Periodo</th><th>Stato Pratica</th><th>Ricevuta Collecting</th></tr></thead><tbody>' + nrRowsHtml + '</tbody></table></div>' +
+      '<div class="card-header"><div><div class="card-title">🎙️ Diritti Connessi: Vista Produttore (SCF) & Artisti Interpreti ed Esecutori (NUOVO IMAIE)</div><div style="font-size:12px;color:var(--text-muted)">Mandati e pratiche registrati per questo master.</div></div><span class="badge badge-sky">' + d.diritti_connessi.length + ' rapporti registrati</span></div>' +
+      '<div class="table-wrap"><table><thead><tr><th>ID Rapporto</th><th>Vista Operativa</th><th>Soggetto Mandante</th><th>Ruolo / Prestazione</th><th>Mandato</th><th>Periodo</th><th>Stato Pratica</th><th>Ricevuta Collecting</th></tr></thead><tbody>' + (nrRowsHtml || '<tr><td colspan="8">Nessun mandato documentato per questa registrazione.</td></tr>') + '</tbody></table></div>' +
     '</div>';
   } catch (err) {
     container.innerHTML = '<div class="alert-box alert-rose"><h3 style="margin-bottom:6px">🔒 ' + esc(err.error || "Errore accesso registrazione") + '</h3><p>' + esc(err.detail || JSON.stringify(err)) + '</p><div style="margin-top:12px"><button class="btn btn-primary" onclick="document.getElementById(\'clientSelector\').value=\'ALL\'; onChangeClient(\'ALL\')">Passa a Vista Globale Giacomo (TUTTI I CLIENTI)</button> <button class="btn" onclick="navigate(\'recordings\')">Torna all\'elenco del cliente attivo</button></div></div>';
@@ -345,7 +345,7 @@ function toggleAudioPreview(isrc, duration) {
     state.audioCtx = null;
     state.isPlayingAudio = false;
     if (btn) btn.textContent = "▶";
-    if (status) status.textContent = "MASTER AUDIO READY · " + isrc + ".wav";
+    if (status) status.textContent = "TONO DI PROVA · " + isrc + ".wav";
     return;
   }
   try {
@@ -370,7 +370,7 @@ function toggleAudioPreview(isrc, duration) {
       if (state.isPlayingAudio) {
         state.isPlayingAudio = false;
         if (btn) btn.textContent = "▶";
-        if (status) status.textContent = "MASTER AUDIO READY · " + isrc + ".wav";
+        if (status) status.textContent = "TONO DI PROVA · " + isrc + ".wav";
       }
     }, 1400);
   } catch (e) {
@@ -557,7 +557,7 @@ async function renderRoyaltiesView(container) {
         '<td><strong>' + esc(l.registrazione_titolo) + '</strong></td>' +
         '<td><span class="mono-link" style="color:#c084fc" onclick="event.stopPropagation(); openWork(\'' + firstWork + '\')">🎼 ' + esc(l.opere_ids) + '</span></td>' +
         '<td style="font-family:var(--mono);font-weight:700">' + Number(l.netto_ripartibile).toFixed(2) + " " + esc(l.valuta) + '</td>' +
-        '<td><span class="badge ' + (l.tipo_regola_applicata.indexOf("Eccezione") !== -1 ? "badge-gold" : "badge-sky") + '">' + esc(l.regola_applicata_id) + " · " + esc(l.tipo_regola_applicata) + '</span></td>' +
+        '<td><span class="badge ' + ((l.tipo_regola_applicata || '').indexOf("Eccezione") !== -1 ? "badge-gold" : "badge-sky") + '">' + esc(l.regola_applicata_id) + " · " + esc(l.tipo_regola_applicata) + '</span></td>' +
         '<td style="font-family:var(--mono);color:#34d399;font-weight:700">' + Number(l.calcolato_A).toFixed(2) + ' € <span style="color:var(--text-dim);font-weight:400">(atteso: ' + Number(l.atteso_A).toFixed(2) + ' €)</span></td>' +
         '<td style="font-family:var(--mono);color:#38bdf8;font-weight:700">' + Number(l.calcolato_B).toFixed(2) + ' € <span style="color:var(--text-dim);font-weight:400">(atteso: ' + Number(l.atteso_B).toFixed(2) + ' €)</span></td>' +
         '<td><span class="badge badge-emerald">✓ ' + esc(l.stato) + '</span></td>' +
@@ -565,16 +565,15 @@ async function renderRoyaltiesView(container) {
     }).join("");
 
     container.innerHTML = '<div class="grid-4">' +
-      '<div class="stat-card"><div class="stat-label">Totale Ripartibile Importato</div><div class="stat-val">' + q.totale_importato_eur.toFixed(2) + ' €</div><div class="stat-sub">2 righe DSP da 100,00 € (L-00001 + L-00002)</div></div>' +
-      '<div class="stat-card" style="border-color:rgba(16,185,129,0.5)"><div class="stat-label">Totale Beneficiario A (80€ + 65€)</div><div class="stat-val" style="color:#34d399">145.00 €</div><div class="stat-sub">✓ Verificato: 80% R-00001 + 65% R-00007</div></div>' +
-      '<div class="stat-card" style="border-color:rgba(56,189,248,0.5)"><div class="stat-label">Totale Beneficiario B (20€ + 35€)</div><div class="stat-val" style="color:#38bdf8">55.00 €</div><div class="stat-sub">✓ Verificato: 20% R-00001 + 35% R-00007</div></div>' +
+      '<div class="stat-card"><div class="stat-label">Totale Ripartibile Importato</div><div class="stat-val">' + q.totale_importato_eur.toFixed(2) + ' €</div><div class="stat-sub">' + d.lines.length + ' righe del perimetro selezionato</div></div>' +
+      '<div class="stat-card"><div class="stat-label">Totale attribuito</div><div class="stat-val">' + q.totale_attribuito_eur.toFixed(2) + ' €</div></div>' +
       '<div class="stat-card"><div class="stat-label">Quadratura & Stato Periodo 2026-06</div><div class="stat-val" style="font-size:15px;margin-top:8px;color:#fbbf24">' + esc(q.stato_periodo) + '</div><div class="stat-sub">Sospesi: ' + q.totale_sospeso_eur.toFixed(2) + " € · Scarto: " + q.differenza_eur.toFixed(2) + ' €</div></div>' +
     '</div>' +
     '<div class="grid-2">' + benCardsHtml + '</div>' +
     '<div class="card">' +
       '<div class="card-header">' +
         '<div><div class="card-title">📊 Dettaglio Righe di Ricavo & Confronto Regola Catalogo vs Eccezione Brano</div><div style="font-size:12px;color:var(--text-muted)">Ogni centesimo risale al file sorgente (IMP-2026-06-DEMO), all\'indice riga, alla regola applicata e all\'ISRC amministrato.</div></div>' +
-        '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-sm" onclick="runRoyaltySimulation(\'reimport_idempotent\')">🔁 Prova Re-Import Idempotente</button><button class="btn btn-sm" onclick="runRoyaltySimulation(\'unknown_isrc_test\')">⚠️ Prova ISRC Ignoto (Sospeso)</button><button class="btn btn-sm btn-gold" onclick="approveStatementClosure()">🔒 Approva & Chiudi Rendiconto (Giacomo)</button></div>' +
+        '<div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn btn-sm" onclick="runRoyaltySimulation(\'reimport_idempotent\')">🔁 Prova Re-Import Idempotente</button><button class="btn btn-sm" onclick="runRoyaltySimulation(\'unknown_isrc_test\')">⚠️ Prova ISRC Ignoto (Sospeso)</button><button class="btn btn-sm btn-gold" disabled title="Demo in sola lettura">🔒 Approva & Chiudi Rendiconto (Giacomo)</button></div>' +
       '</div>' +
       '<div id="royaltySimOutput"></div>' +
       '<div class="table-wrap"><table><thead><tr><th>Riga ID</th><th>Lotto Import</th><th>Catalogo</th><th>Registrazione & ISRC</th><th>Titolo</th><th>Opera Collegata</th><th>Netto Ripartibile</th><th>Regola Applicata</th><th>Beneficiario A</th><th>Beneficiario B</th><th>Stato</th></tr></thead><tbody>' + linesHtml + '</tbody></table></div>' +
@@ -594,16 +593,6 @@ async function runRoyaltySimulation(mode) {
   box.innerHTML = '<div class="alert-box alert-emerald" style="margin-bottom:14px"><div style="font-weight:700;margin-bottom:4px">✓ Esito Test Collaudo (' + esc(res.mode) + '):</div><div>' + esc(res.message) + '</div></div>';
 }
 
-async function approveStatementClosure() {
-  await apiFetch("/api/approve", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ approval_id: "APR-0001", action: "approve" })
-  });
-  await refreshOverviewCounts();
-  await navigate("royalties");
-}
-
 async function renderOverview(container) {
   var ov = await apiFetch("/api/overview");
   var m = ov.metrics;
@@ -620,7 +609,7 @@ async function renderOverview(container) {
 }
 
 async function renderWorksList(container) {
-  var d = await apiFetch("/api/works?filter=test_cases&limit=50");
+  var d = await apiFetch("/api/works?limit=50");
   var rows = d.items.map(function(w) {
     return '<tr class="clickable-row" onclick="openWork(\'' + w.opera_id + '\')">' +
       '<td><span class="mono-link">' + esc(w.opera_id) + '</span></td>' +
@@ -662,9 +651,7 @@ async function renderGovernanceView(container) {
       '<td style="font-family:var(--mono)">' + esc(a.oggetto_id) + '</td>' +
       '<td><strong>' + esc(a.descrizione) + '</strong><div style="font-size:11px;color:var(--text-muted)">Destinatario: ' + esc(a.destinatario) + " · Snapshot: <code>" + esc(a.versione_snapshot) + '</code></div></td>' +
       '<td><span class="badge ' + (isApproved ? "badge-emerald" : "badge-gold") + '">' + esc(a.stato) + '</span></td>' +
-      '<td>' + (isApproved
-        ? '<button class="btn btn-sm" onclick="toggleApproval(\'' + a.approval_id + '\', \'reopen\')">Riapri in coda</button>'
-        : '<button class="btn btn-sm btn-gold" onclick="toggleApproval(\'' + a.approval_id + '\', \'approve\')">✓ Approva (Giacomo)</button>') + '</td>' +
+      '<td>Demo in sola lettura</td>' +
     '</tr>';
   }).join("");
   var taskRows = d.subagent_tasks.map(function(t) {
@@ -679,16 +666,6 @@ async function renderGovernanceView(container) {
   }).join("");
   container.innerHTML = '<div class="card"><div class="card-header"><div><div class="card-title">🛡️ Coda Approvazioni Admin Globale (Giacomo Zavattoni)</div><div style="font-size:12px;color:var(--text-muted)">Regola di governance: nessun invio esterno (DDEX, CWR, INPS, buste firma) e nessuna chiusura di rendiconto parte senza approvazione esplicita di Giacomo sull\'istantanea identificata.</div></div><span class="badge badge-gold">Admin Globale: Giacomo Zavattoni</span></div><div class="table-wrap"><table><thead><tr><th>ID Pratica</th><th>Cliente</th><th>Modulo</th><th>Oggetto</th><th>Dettaglio & Versione Snapshot</th><th>Stato</th><th>Decisione Giacomo</th></tr></thead><tbody>' + appRows + '</tbody></table></div></div>' +
   '<div class="card"><div class="card-header"><div class="card-title">🤖 Orchestrazione Sub-Agent OpenClaw per Area Operativa</div><span class="badge badge-emerald">5 Aree Presidiate H24</span></div><div class="table-wrap"><table><thead><tr><th>Task ID</th><th>Sub-Agent</th><th>Area di Competenza</th><th>Incarico</th><th>Stato</th><th>Risultato Verificato</th></tr></thead><tbody>' + taskRows + '</tbody></table></div></div>';
-}
-
-async function toggleApproval(id, action) {
-  await apiFetch("/api/approve", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ approval_id: id, action: action })
-  });
-  await refreshOverviewCounts();
-  await renderGovernanceView(document.getElementById("viewContainer"));
 }
 
 async function renderContractsAndLiveView(container) {

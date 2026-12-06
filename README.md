@@ -5,6 +5,16 @@
 
 ---
 
+## Stato della revisione
+
+La versione originale dimostra catalogo e riparti su dati sintetici. Le sezioni storiche sotto riportano le dichiarazioni della prima demo. Gli stati di archivio, consegna, firma, agibilità e monitoraggio del seed sono esempi. La lettura pubblica resta adatta esclusivamente a dati fittizi.
+
+- [Proposta GUI navigabile](design/workstation.html) — scaricare il file e aprirlo nel browser. Catalogo, opera, uscita e riga di royalty usano quattro master della fixture.
+- [Procedura OpenClaw](openclaw/skills/oma-verifica/SKILL.md) — incarichi, prove e criteri di verifica.
+- Per una copia aggiornata del database esistente: `python3 backend/migrate_catalog.py data/oma.db /tmp/oma-staging.sqlite`. Scegliere una destinazione nuova. Il comando usa la backup API SQLite e verifica i vincoli prima della pubblicazione della copia. Per creare un nuovo seed usare `python3 backend/init_db.py --output /tmp/oma-nuovo.sqlite`.
+- Test di regressione: `python3 -m unittest discover -s tests -v`. Per leggere la copia validata: `OMA_DB_PATH=/tmp/oma-staging.sqlite python3 backend/server.py`. Il backend della demo apre SQLite in sola lettura.
+- Importatore di staging: `python3 backend/import_statement.py /tmp/oma-staging.sqlite rendiconto.csv CAT-00001 Distributore account-test 2026-06`. CSV normalizzato con intestazione `isrc,netto_eur`, importi con punto decimale e competenza mensile. Il lotto conserva sorgente, posizione di riga e attribuzioni in centesimi. Prospetti multi-valuta, adattatori dei fornitori, storni post-chiusura e chiusure definitive richiedono il successivo ciclo di sviluppo.
+
 ## 🏛️ Architettura & Visione del Progetto
 
 **OMA (Omni Music Admin)** è la piattaforma di amministrazione musicale ideata per gestire l'intero ciclo di vita del repertorio discografico ed editoriale:
@@ -85,7 +95,7 @@ git clone https://github.com/glaucogaribaldi/omni-music-admin.git
 cd omni-music-admin
 
 # 2. Inizializzare il database da catalogo sintetico (se necessario ricrearlo)
-python3 backend/init_db.py
+# Il database sintetico è già incluso. Per una nuova copia usare --output.
 
 # 3. Avviare il server backend & static frontend
 OMA_PORT=8420 python3 backend/server.py
