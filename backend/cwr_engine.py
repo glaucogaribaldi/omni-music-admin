@@ -83,9 +83,13 @@ def build_cwr_v22_payload(conn, client_id, work_ids, sender_ipi, sender_name, re
     sender_name_padded = f"{sender_name[:45]:<45s}"
     siae_code = get_society_code("SIAE")
     sender_code_padded = f"{siae_code:<3s}"
-    sender_ipi_padded = f"{sender_ipi:<11s}"
-    hdr = f"HDR{sender_code_padded}{sender_ipi_padded}{sender_name_padded}02.20{creation_date}{creation_time}{creation_date}"
-    lines.append(f"{hdr:<80s}")
+    # Standard CISAC CWR 2.x HDR (89 chars):
+    # Idx 0..3: 'HDR' (3) | Idx 3..5: 'SO' (2) | Idx 5..14: Sender ID (9) | Idx 14..59: Sender Name (45)
+    # Idx 59..64: '02.20' (5) | Idx 64..72: Date (8) | Idx 72..78: Time (6) | Idx 78..86: TransDate (8) | Idx 86..89: '   ' (3)
+    sender_type = "SO"
+    sender_id_9 = sender_ipi.replace(" ", "").replace("-", "")[-9:].ljust(9)
+    hdr = f"HDR{sender_type}{sender_id_9}{sender_name_padded}02.20{creation_date}{creation_time}{creation_date}   "
+    lines.append(f"{hdr:<89s}")
 
     # 2. GRH (Group Header Record) - exactly 80 chars
     grh = f"GRH010000102.200000000000"

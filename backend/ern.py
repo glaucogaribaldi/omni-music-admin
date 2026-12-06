@@ -45,7 +45,7 @@ def build(db, spool, client, release, options, output):
     if not main_cover:
         raise ValueError("Upload release artwork.")
     now=datetime.now(timezone.utc)
-    root=ET.Element(f"{{{NS}}}NewReleaseMessage",{"AvsVersionId":"12","LanguageAndScriptCode":"en"})
+    root=ET.Element(f"{{{NS}}}NewReleaseMessage",{"{http://www.w3.org/2001/XMLSchema-instance}schemaLocation":f"{NS} {NS}/release-notification.xsd","AvsVersionId":"12","LanguageAndScriptCode":"en"})
     header=node(root,"MessageHeader")
     node(header,"MessageId",uuid.uuid4().hex)
     node(node(header,"MessageSender"),"PartyId",sender)
