@@ -20,9 +20,16 @@ def get_db():
 def rows_to_list(rows):
     return [dict(r) for r in rows]
 
-def compute_cwr_5char(pct_decimal):
-    cents = int((pct_decimal * Decimal("100")).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
-    return f"{cents:05d}"
+def work_interests(conn, work_id):
+    if conn.execute("PRAGMA user_version").fetchone()[0] >= 2:
+        return rows_to_list(conn.execute("SELECT * FROM cwr_master_register WHERE work_id=? AND party_id IS NOT NULL ORDER BY party_id,role,basis,territory", (work_id,)))
+    return rows_to_list(conn.execute("""
+        SELECT ws.soggetto_id AS party_id,s.nome_fittizio AS party_name,s.ipi_code AS ipi,
+               CASE ws.ruolo WHEN 'Compositore' THEN 'C' WHEN 'Autore del testo' THEN 'A' END AS role,
+               'ownership' AS basis,'' AS territory,CAST(ws.cwr_dem_5char AS INTEGER) AS pr,
+               CAST(ws.cwr_drm_5char AS INTEGER) AS mr,NULL AS sr
+        FROM work_shares ws JOIN subjects s ON s.soggetto_id=ws.soggetto_id
+        WHERE ws.opera_id=? ORDER BY ws.id""",(work_id,)))
 
 class OMARequestHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
@@ -107,6 +114,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
 
                 self.send_json({
                     "active_client": client_filter,
+                    "edit_client": getattr(self.server,"edit_client",None),
                     "admin_global": "Giacomo Zavattoni",
                     "metrics": {
                         "total_recordings": total_rec,
@@ -212,13 +220,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                         WHERE rw2.opera_id = ?
                         ORDER BY r2.registrazione_id
                     """, (w["opera_id"],)).fetchall())
-                    w["quote_editoriali"] = rows_to_list(cur.execute("""
-                        SELECT ws.*, s.nome_fittizio, s.ipi_code
-                        FROM work_shares ws
-                        LEFT JOIN subjects s ON ws.soggetto_id = s.soggetto_id
-                        WHERE ws.opera_id = ?
-                        ORDER BY ws.id
-                    """, (w["opera_id"],)).fetchall())
+                    w["quote_editoriali"] = work_interests(conn, w["opera_id"])
 
                 # Linked releases ("Presente nelle uscite")
                 releases = rows_to_list(cur.execute("""
@@ -330,13 +332,11 @@ class OMARequestHandler(BaseHTTPRequestHandler):
 
                 oid = wd["opera_id"]
                 codes = rows_to_list(cur.execute("SELECT * FROM work_codes WHERE opera_id = ?", (oid,)).fetchall())
-                shares = rows_to_list(cur.execute("""
-                    SELECT ws.*, s.nome_fittizio, s.ipi_code
-                    FROM work_shares ws
-                    LEFT JOIN subjects s ON ws.soggetto_id = s.soggetto_id
-                    WHERE ws.opera_id = ?
-                    ORDER BY ws.id
-                """, (oid,)).fetchall())
+                shares = work_interests(conn, oid)
+                replicas = {}
+                if conn.execute("PRAGMA user_version").fetchone()[0] >= 2:
+                    replicas = {r[0]: ("Synced" if r[1] == r[2] else "Pending sync") for r in
+                                cur.execute("SELECT scope,version,applied_version FROM cwr_replica_queue WHERE work_id=?",(oid,))}
                 recordings = rows_to_list(cur.execute("""
                     SELECT rw.ordine, rw.relazione, rw.fonte, rw.stato,
                            r.*
@@ -348,6 +348,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
 
                 self.send_json({
                     "work": wd,
+                    "replicas": replicas,
                     "codici_opera": codes,
                     "quote_editoriali": shares,
                     "incisioni_collegate": recordings
@@ -363,6 +364,18 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                 if client_filter != "ALL":
                     conds.append("u.cliente_id = ?")
                     params.append(client_filter)
+                start_date = qs.get("from", [""])[0]
+                delivery = qs.get("delivery", [""])[0]
+                if start_date:
+                    conds.append("u.data_uscita >= ?")
+                    params.append(start_date)
+                if delivery:
+                    conds.append("u.stato_ddex LIKE ?")
+                    params.append({"Delivered":"Consegnat%", "Draft":"Bozza%"}.get(delivery,delivery))
+                product_type = qs.get("filter", [""])[0]
+                if product_type:
+                    conds.append("u.formato = ?")
+                    params.append({"Single":"Singolo"}.get(product_type,product_type))
                 if q:
                     ql = f"%{q}%"
                     conds.append("(u.uscita_id LIKE ? OR u.titolo LIKE ? OR u.formato LIKE ? OR u.upc_ean LIKE ?)")
@@ -485,50 +498,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                 return
 
             if path == "/api/cwr-preview":
-                opera_id = qs.get("opera_id", ["O-00001"])[0]
-                fraction = qs.get("fraction", [""])[0]
-                if fraction and "/" in fraction:
-                    num, den = [ int(x) for x in fraction.split("/") ]
-                    exact = (Decimal(num) * Decimal("100")) / Decimal(den)
-                    rounded = exact.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
-                    cwr5 = compute_cwr_5char(rounded)
-                    diff = float(rounded - exact)
-                    self.send_json({
-                        "fraction": fraction,
-                        "exact_pct": float(exact),
-                        "rounded_pct": float(rounded),
-                        "cwr_5char": cwr5,
-                        "rounding_delta_pct": diff
-                    })
-                    return
-                w = cur.execute("SELECT * FROM works WHERE opera_id = ?", (opera_id,)).fetchone()
-                shares = rows_to_list(cur.execute("""
-                    SELECT ws.*, s.nome_fittizio, s.ipi_code
-                    FROM work_shares ws LEFT JOIN subjects s ON ws.soggetto_id = s.soggetto_id
-                    WHERE ws.opera_id = ?
-                """, (opera_id,)).fetchall())
-                # Generate fixed-width CWR 2.2 HDR / NWR / SPU / SWR preview lines
-                wd = dict(w) if w else {"opera_id": opera_id, "titolo": "Opera Demo", "iswc_test": ""}
-                cwr_lines = [
-                    f"HDR01000000000OMADEMO001OMA OMNI MUSIC ADMIN                         02.2020261205173000",
-                    f"GRH01NWR0000102.200000000000",
-                    f"NWR0000000100000000{wd['titolo'][:60]:<60s}  {wd['opera_id']:<14s}{(wd['iswc_test'] or '').replace('.','').replace('-',''):<11s}IT 00000000Y"
-                ]
-                for idx, sh in enumerate(shares, start=1):
-                    role_code = "C " if "Compositore" in sh["ruolo"] else "A "
-                    cwr_lines.append(
-                        f"SWR00000001{idx:08d}{sh['soggetto_id']:<9s}{(sh['nome_fittizio'] or '')[:45]:<45s} {role_code}000000000{sh['ipi_code'] or '00000000000':<11s}{sh['cwr_dem_5char']}{sh['cwr_drm_5char']}{sh['cwr_drm_5char']}N"
-                    )
-                    cwr_lines.append(
-                        f"SWT00000001{idx:08d}{sh['soggetto_id']:<9s}{sh['cwr_dem_5char']}{sh['cwr_drm_5char']}{sh['cwr_drm_5char']}I2136N001"
-                    )
-                cwr_lines.append("GRT0000100000001000000060000000000")
-                cwr_lines.append("TRL000010000000100000008")
-                self.send_json({
-                    "work": wd,
-                    "shares": shares,
-                    "cwr_fixed_width": "\n".join(cwr_lines)
-                })
+                self.send_json({"error":"Use the publishing register. Prepare recipient-specific CWR files only at filing time."},410)
                 return
 
             self.send_json({"error": "Endpoint non trovato", "path": path}, 404)
@@ -546,6 +516,28 @@ class OMARequestHandler(BaseHTTPRequestHandler):
             payload = json.loads(raw_body)
         except Exception:
             payload = {}
+
+        if path in ("/api/works","/api/recordings"):
+            # A local, single-client staging editor. Production identity belongs at Brody's gateway.
+            client = getattr(self.server, "edit_client", None)
+            authority = f"127.0.0.1:{self.server.server_port}"
+            if not client or self.headers.get("Host") != authority or self.headers.get("Origin") != "http://" + authority:
+                self.send_json({"error":"Editing is available in the local staging workspace."},403)
+                return
+            from publishing import save_work, add_recording
+            conn = sqlite3.connect(Path(DB_PATH).resolve().as_uri() + "?mode=rw", uri=True)
+            try:
+                if path == "/api/recordings":
+                    self.send_json(add_recording(conn,client,payload),201)
+                    return
+                revision = save_work(conn,client,payload["work_id"],payload["title"],payload.get("iswc"),
+                                     payload["expected_version"],payload["interests"])
+                self.send_json({"version":revision,"master":"Pending sync","client":"Pending sync"})
+            except (KeyError,TypeError,ValueError,PermissionError,sqlite3.IntegrityError):
+                self.send_json({"error":"Check party IDs, client, shares and revision before saving."},409)
+            finally:
+                conn.close()
+            return
 
         conn = get_db()
         cur = conn.cursor()
@@ -626,6 +618,15 @@ class OMARequestHandler(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     port = int(os.environ.get("OMA_PORT", "8420"))
-    srv = ThreadingHTTPServer(("0.0.0.0", port), OMARequestHandler)
-    print(f"OMA Backend Server listening on 0.0.0.0:{port}")
+    edit_client = os.environ.get("OMA_STAGING_CLIENT")
+    if edit_client:
+        if not os.environ.get("OMA_DB_PATH") or Path(DB_PATH).resolve() == Path(BASE_DIR,"data/oma.db").resolve():
+            raise SystemExit("Select a separate staging database.")
+        with get_db() as check:
+            if check.execute("PRAGMA user_version").fetchone()[0]!=2 or not check.execute("SELECT 1 FROM clients WHERE cliente_id=?",(edit_client,)).fetchone():
+                raise SystemExit("Select a migrated database and a valid staging client.")
+    host = "127.0.0.1" if edit_client else "0.0.0.0"
+    srv = ThreadingHTTPServer((host, port), OMARequestHandler)
+    srv.edit_client = edit_client
+    print(f"OMA Backend Server listening on {host}:{port}")
     srv.serve_forever()

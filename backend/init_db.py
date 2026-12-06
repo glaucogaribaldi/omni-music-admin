@@ -456,7 +456,7 @@ def _build_fixture(path):
 
     # Verification Summary
     print("=== OMA DATABASE INITIALIZED & VERIFIED ===")
-    for tbl in ["clients", "catalogs", "subjects", "works", "work_shares", "recordings", "recording_works", "releases", "tracklist", "split_rules", "royalty_lines", "royalty_allocations"]:
+    for tbl in ["clients", "catalogs", "subjects", "works", "cwr_interests", "recordings", "recording_works", "releases", "tracklist", "split_rules", "royalty_lines", "royalty_allocations"]:
         c = cur.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
         print(f"  {tbl:22s}: {c:6d} records")
 

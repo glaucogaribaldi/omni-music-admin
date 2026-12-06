@@ -40,7 +40,7 @@ BRIDGES = {
 
 def migrate(conn):
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version not in (0, 1):
+    if version not in (0, 1, 2):
         raise ValueError(f"Versione schema sconosciuta: {version}")
     if version == 0:
         conn.execute("CREATE UNIQUE INDEX oma_catalog_client ON catalogs(cliente_id,catalogo_id)")
@@ -95,6 +95,20 @@ def migrate(conn):
         if statement.strip():
             raise ValueError("Definizione SQL incompleta")
         conn.execute("PRAGMA user_version=1")
+    if version < 2:
+        invalid = conn.execute("""SELECT id FROM work_shares WHERE
+            cwr_dem_5char IS NULL OR cwr_drm_5char IS NULL OR
+            cwr_dem_5char NOT GLOB '[0-9][0-9][0-9][0-9][0-9]' OR
+            cwr_drm_5char NOT GLOB '[0-9][0-9][0-9][0-9][0-9]' LIMIT 1""").fetchone()
+        if invalid:
+            raise ValueError(f"Invalid CWR import at share {invalid[0]}")
+        statement = ""
+        for line in Path(__file__).with_name("cwr.sql").read_text().splitlines(True):
+            statement += line
+            if sqlite3.complete_statement(statement):
+                conn.execute(statement)
+                statement = ""
+        conn.execute("PRAGMA user_version=2")
     if conn.execute("PRAGMA foreign_key_check").fetchone():
         raise ValueError("Violazione dei collegamenti fra cataloghi, soggetti o repertori")
     if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":

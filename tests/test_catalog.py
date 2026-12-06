@@ -28,10 +28,11 @@ class CatalogChecks(unittest.TestCase):
     def test_snapshot_matches_all_original_fields(self):
         self.c.execute("ATTACH DATABASE ? AS old",(str(ROOT/"data/oma.db"),))
         for (t,) in self.c.execute("SELECT name FROM old.sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'"):
+            dest = "legacy_work_share_import" if t == "work_shares" else t
             cols = ",".join(r[1] for r in self.c.execute(f"PRAGMA old.table_info({t})"))
             self.assertEqual(self.c.execute(f"SELECT count(*) FROM old.{t}").fetchone(),
-                             self.c.execute(f"SELECT count(*) FROM main.{t}").fetchone())
-            self.assertIsNone(self.c.execute(f"SELECT {cols} FROM old.{t} EXCEPT SELECT {cols} FROM main.{t}").fetchone(), t)
+                             self.c.execute(f"SELECT count(*) FROM main.{dest}").fetchone())
+            self.assertIsNone(self.c.execute(f"SELECT {cols} FROM old.{t} EXCEPT SELECT {cols} FROM main.{dest}").fetchone(), t)
         self.assertIsNone(self.c.execute("PRAGMA foreign_key_check").fetchone())
         self.assertEqual(self.c.execute("PRAGMA integrity_check").fetchone()[0],"ok")
 

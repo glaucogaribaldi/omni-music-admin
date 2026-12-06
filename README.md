@@ -9,17 +9,17 @@
 
 La versione originale dimostra catalogo e riparti su dati sintetici. Le sezioni storiche sotto riportano le dichiarazioni della prima demo. Gli stati di archivio, consegna, firma, agibilità e monitoraggio del seed sono esempi. La lettura pubblica resta adatta esclusivamente a dati fittizi.
 
-- [Proposta GUI navigabile](design/workstation.html) — scaricare il file e aprirlo nel browser. Catalogo, opera, uscita e riga di royalty usano quattro master della fixture.
+- [Proposta GUI navigabile](design/workstation.html) — scaricare il file e aprirlo nel browser. Anteprima inglese con dati sintetici e navigazione da prodotto a registrazione e opera.
 - [Procedura OpenClaw](openclaw/skills/oma-verifica/SKILL.md) — incarichi, prove e criteri di verifica.
 - Per una copia aggiornata del database esistente: `python3 backend/migrate_catalog.py data/oma.db /tmp/oma-staging.sqlite`. Scegliere una destinazione nuova. Il comando usa la backup API SQLite e verifica i vincoli prima della pubblicazione della copia. Per creare un nuovo seed usare `python3 backend/init_db.py --output /tmp/oma-nuovo.sqlite`.
-- Test di regressione: `python3 -m unittest discover -s tests -v`. Per leggere la copia validata: `OMA_DB_PATH=/tmp/oma-staging.sqlite python3 backend/server.py`. Il backend della demo apre SQLite in sola lettura.
+- Test di regressione: `python3 -m unittest discover -s tests -v`. Per leggere la copia validata: `OMA_DB_PATH=/tmp/oma-staging.sqlite python3 backend/server.py`. La demo pubblica legge in sola lettura. Il salvataggio in staging è disponibile sulla copia migrata con OMA_STAGING_CLIENT. Consultare la procedura OpenClaw per la replica e il collaudo dei fogli privati.
 - Importatore di staging: `python3 backend/import_statement.py /tmp/oma-staging.sqlite rendiconto.csv CAT-00001 Distributore account-test 2026-06`. CSV normalizzato con intestazione `isrc,netto_eur`, importi con punto decimale e competenza mensile. Il lotto conserva sorgente, posizione di riga e attribuzioni in centesimi. Prospetti multi-valuta, adattatori dei fornitori, storni post-chiusura e chiusure definitive richiedono il successivo ciclo di sviluppo.
 
 ## 🏛️ Architettura & Visione del Progetto
 
 **OMA (Omni Music Admin)** è la piattaforma di amministrazione musicale ideata per gestire l'intero ciclo di vita del repertorio discografico ed editoriale:
 - **Registrazioni & Distribuzione Digitale:** Standard **DDEX ERN 4.3** / ERN 3.8.2 e DSR.
-- **Publishing & Depositi Editoriali:** Standard CISAC **Common Works Registration (CWR v2.2)** con quote DEM/DRM a 5 caratteri (es. `05000`, `01667`).
+- **Publishing & Depositi Editoriali:** Standard CISAC **Common Works Registration (CWR v2.2)** con quote PR, MR e SR per titolarità e incasso, in centesimi di punto percentuale e serializzazione a 5 caratteri (es. `05000`, `01667`).
 - **Diritti Connessi:** Doppia vista indipendente **Produttori Fonografici (SCF)** e **Artisti Interpreti ed Esecutori AIE (NUOVO IMAIE)**.
 - **Contratti & Live Booking:** Flussi di firma sequenziali (stile Documenso/DocuSign) e gestione pratiche di **agibilità INPS Spettacolo (ex ENPALS)**.
 - **Motore Deterministo Royalty & Split:** Riconciliazione al centesimo dal rendiconto fornitore al prospetto del beneficiario (e percorso a ritroso).
