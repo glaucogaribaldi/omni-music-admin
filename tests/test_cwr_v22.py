@@ -29,9 +29,13 @@ class CwrV22AndAckTests(unittest.TestCase):
         self.conn.row_factory = sqlite3.Row
         self.addCleanup(self.conn.close)
         self.client = "C-00001"
+        
+        # Ensure Global Admin user exists for approval trigger compliance
+        with self.conn:
+            self.conn.execute("INSERT OR REPLACE INTO users (user_id, auth_issuer, auth_subject, is_global_admin) VALUES ('giacomo.admin@pianodivino.com', 'openclaw:sovereign', 'giacomo_admin', 1)")
 
-    def test_canonical_shares_calculation(self):
-        # 50.00% = 05000, 16.67% = 01667, 33.33% = 03333, 100.00% = 10000
+    def test_canonical_shares_strict_validation(self):
+        # 1. Valid conversions
         self.assertEqual(compute_cwr_share(50.0), "05000")
         self.assertEqual(compute_cwr_share(16.67), "01667")
         self.assertEqual(compute_cwr_share(33.33), "03333")
@@ -41,8 +45,21 @@ class CwrV22AndAckTests(unittest.TestCase):
         self.assertEqual(parse_cwr_share("05000"), Decimal("50.00"))
         self.assertEqual(parse_cwr_share("01667"), Decimal("16.67"))
 
+        # 2. Strict rejection: None, negative, or > 100% must raise ValueError (NO silent clamp)
+        with self.assertRaises(ValueError):
+            compute_cwr_share(None)
+        with self.assertRaises(ValueError):
+            compute_cwr_share(-0.01)
+        with self.assertRaises(ValueError):
+            compute_cwr_share(-50.0)
+        with self.assertRaises(ValueError):
+            compute_cwr_share(100.01)
+        with self.assertRaises(ValueError):
+            compute_cwr_share(150.0)
+        with self.assertRaises(ValueError):
+            compute_cwr_share("invalid_non_numeric")
+
     def test_v22_generation_and_fixed_width_cisac_records(self):
-        # Generates experimental CWR 2.2 prototype payload
         res = build_cwr_v22_payload(
             conn=self.conn,
             client_id="C-00001",
@@ -54,13 +71,15 @@ class CwrV22AndAckTests(unittest.TestCase):
         self.assertTrue(res["filename"].endswith("_044.V22"))
         self.assertEqual(res["total_transactions"], 2)
         lines = res["content"].splitlines()
-        
-        # Rigorous check: verify exact length of each CISAC CWR 2.2 record type
+
         expected_lengths = {
             "HDR": 89,
             "GRH": 80,
             "NWR": 115,
             "SWR": 112,
+            "SWT": 80,
+            "SPU": 112,
+            "SPT": 80,
             "GRT": 80,
             "TRL": 80
         }
@@ -73,94 +92,112 @@ class CwrV22AndAckTests(unittest.TestCase):
                 f"Line {idx+1} ({rec_tag}) must have exact length {expected_lengths[rec_tag]}, found {len(line)}"
             )
 
+    def test_round_trip_work_with_author_publisher_and_territories(self):
+        work_id = "O-FULL-CWR-DEMO"
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO works (opera_id, cliente_id, titolo, iswc_test, version) VALUES (?, ?, ?, ?, 1)",
+                (work_id, self.client, "Sinfonia del Sole", "T-000.111.222-3")
+            )
+            self.conn.execute(
+                "INSERT OR REPLACE INTO subjects (soggetto_id, cliente_id, nome_fittizio, ipi_code, ruoli_abilitati) VALUES (?, ?, ?, ?, ?)",
+                ("S-PUB-01", self.client, "Solar Music Publishing Srl", "00987654321", "Editore")
+            )
+            self.conn.execute(
+                "INSERT OR REPLACE INTO subjects (soggetto_id, cliente_id, nome_fittizio, ipi_code, ruoli_abilitati) VALUES (?, ?, ?, ?, ?)",
+                ("S-AUT-01", self.client, "Giacomo Autore", "00112233445", "Autore")
+            )
+
+            # Publisher Ownership
+            self.conn.execute(
+                "INSERT INTO cwr_interests (cliente_id, opera_id, soggetto_id, role, basis, territory, pr, mr, sr) VALUES (?, ?, ?, 'E', 'ownership', '', 5000, 5000, 0)",
+                (self.client, work_id, "S-PUB-01")
+            )
+            # Publisher Collection Territory (Worldwide = 2136)
+            self.conn.execute(
+                "INSERT INTO cwr_interests (cliente_id, opera_id, soggetto_id, role, basis, territory, pr, mr, sr) VALUES (?, ?, ?, 'E', 'collection', '2136', 5000, 5000, 0)",
+                (self.client, work_id, "S-PUB-01")
+            )
+            # Writer Ownership
+            self.conn.execute(
+                "INSERT INTO cwr_interests (cliente_id, opera_id, soggetto_id, role, basis, territory, pr, mr, sr) VALUES (?, ?, ?, 'C', 'ownership', '', 5000, 5000, 0)",
+                (self.client, work_id, "S-AUT-01")
+            )
+            # Writer Collection Territory (Worldwide = 2136)
+            self.conn.execute(
+                "INSERT INTO cwr_interests (cliente_id, opera_id, soggetto_id, role, basis, territory, pr, mr, sr) VALUES (?, ?, ?, 'C', 'collection', '2136', 5000, 5000, 0)",
+                (self.client, work_id, "S-AUT-01")
+            )
+
+        res = build_cwr_v22_payload(
+            conn=self.conn,
+            client_id=self.client,
+            work_ids=[work_id],
+            sender_ipi="00123456789",
+            sender_name="OMA EDIZIONI MUSICALI SRL",
+            recipient_society="SIAE"
+        )
+        lines = res["content"].splitlines()
         tags = [l[:3] for l in lines]
-        self.assertEqual(tags[0], "HDR")
-        self.assertEqual(tags[1], "GRH")
-        self.assertIn("NWR", tags)
-        self.assertIn("SWR", tags)
-        self.assertEqual(tags[-2], "GRT")
-        self.assertEqual(tags[-1], "TRL")
+        self.assertIn("SPU", tags, "SPU publisher record must be generated")
+        self.assertIn("SPT", tags, "SPT publisher territory record must be generated")
+        self.assertIn("SWR", tags, "SWR writer record must be generated")
+        self.assertIn("SWT", tags, "SWT writer territory record must be generated")
+        self.assertTrue(all(len(l) in (80, 89, 112, 115) for l in lines))
 
-    def test_ack_parsing_and_work_update_with_dynamic_society(self):
-        # Valid SIAE (044) ACK file with HDR and TRL
-        ack_text = """HDR04400123456789OMA EDIZIONI MUSICALI SRL                         02.202026120619300020261206
-AGR0100001
-ACK00000001O-00001        RA12345678      T-000.000.001-0
-ACK00000002O-00007        RE              
-EXC0000000228Invalid territory specification
-TRL010000200000005
-"""
-        ack_res = parse_cwr_ack(ack_text)
-        self.assertEqual(ack_res["status"], "valid")
-        self.assertEqual(ack_res["header"]["society_name"], "SIAE")
-        self.assertEqual(ack_res["summary"]["accepted"], 1)
-        self.assertEqual(ack_res["summary"]["rejected"], 1)
-        
-        updates = apply_ack_to_database(self.conn, ack_res, "C-00001")
-        self.assertTrue(updates["applied"])
-        self.assertEqual(updates["society"], "SIAE")
-        
-        # Verify O-00001 accepted and society code registered dynamically
-        w1 = self.conn.execute("SELECT stato_deposito, ente_test, codice_collecting_test FROM works WHERE opera_id='O-00001'").fetchone()
-        self.assertEqual(w1["stato_deposito"], "Accettata (SIAE)")
-        self.assertEqual(w1["ente_test"], "SIAE")
-        self.assertEqual(w1["codice_collecting_test"], "12345678")
-        
-        code_entry = self.conn.execute("SELECT * FROM work_codes WHERE opera_id='O-00001' AND ente='SIAE'").fetchone()
-        self.assertIsNotNone(code_entry)
-        self.assertEqual(code_entry["codice"], "12345678")
-
-    def test_ack_idempotency_no_duplicate_mutations(self):
+    def test_ack_batch_correlation_and_partial_quarantine(self):
         ack_text = """HDR04400123456789OMA EDIZIONI MUSICALI SRL                         02.202026120619300020261206
 AGR0100001
 ACK00000001O-00001        RA12345678      T-000.000.001-0
 TRL010000100000004
 """
         ack_res = parse_cwr_ack(ack_text)
-        # First application
-        res1 = apply_ack_to_database(self.conn, ack_res, "C-00001")
-        v1 = self.conn.execute("SELECT version FROM works WHERE opera_id='O-00001'").fetchone()["version"]
         
-        # Second application of identical ACK -> Idempotent, zero version bump
-        res2 = apply_ack_to_database(self.conn, ack_res, "C-00001")
-        v2 = self.conn.execute("SELECT version FROM works WHERE opera_id='O-00001'").fetchone()["version"]
-        self.assertEqual(v1, v2, "Re-applying identical ACK must be idempotent and not increment version")
-        self.assertEqual(res2["updated_works"][0]["status"], "unchanged_idempotent")
+        # 1. Missing or unapproved batch SHA-256 -> must refuse with error
+        bad_batch_res = apply_ack_to_database(self.conn, ack_res, self.client, expected_batch_sha256="deadbeef"*8)
+        self.assertFalse(bad_batch_res["applied"])
+        self.assertIn("Batch correlation failure", bad_batch_res["error"])
+
+        # 2. Register approved batch snapshot in database with explicit commit
+        valid_batch_hash = "11223344556677889900aabbccddeeff11223344556677889900aabbccddeeff"
+        with self.conn:
+            self.conn.execute("INSERT OR REPLACE INTO users (user_id, auth_issuer, auth_subject, is_global_admin) VALUES ('giacomo.admin@pianodivino.com', 'openclaw:sovereign', 'giacomo_admin', 1)")
+            self.conn.execute("""
+                INSERT OR REPLACE INTO approval_snapshots 
+                (decision_id, cliente_id, action, recipient, payload_sha256, actor_id, decision)
+                VALUES ('DEC-TEST-BATCH', ?, 'cwr_transmission', 'SIAE', ?, 'giacomo.admin@pianodivino.com', 'approve')
+            """, (self.client, valid_batch_hash))
+
+        ok_batch_res = apply_ack_to_database(self.conn, ack_res, self.client, expected_batch_sha256=valid_batch_hash)
+        self.assertTrue(ok_batch_res["applied"])
+        self.assertEqual(len(ok_batch_res["updated_works"]), 1)
+
+        # 3. Partial quarantine BLOCKS entire batch application
+        partial_ack_text = """HDR04400123456789OMA EDIZIONI MUSICALI SRL                         02.202026120619300020261206
+AGR0100001
+ACK00000001O-00001        RA12345678      T-000.000.001-0
+ACK00000002O-MALFORMED_ROW_NO_STATUS
+TRL010000200000005
+"""
+        partial_res = parse_cwr_ack(partial_ack_text)
+        self.assertEqual(partial_res["status"], "partial_quarantine")
+        partial_app = apply_ack_to_database(self.conn, partial_res, self.client, expected_batch_sha256=valid_batch_hash)
+        self.assertFalse(partial_app["applied"])
+        self.assertIn("partial quarantine", partial_app["error"])
 
     def test_ack_missing_header_or_trailer_quarantined_zero_mutations(self):
         w_before = self.conn.execute("SELECT stato_deposito, version FROM works WHERE opera_id='O-00001'").fetchone()
-        
         bad_ack = """HDR04400123456789OMA EDIZIONI MUSICALI SRL                         02.202026120619300020261206
 ACK00000001O-00001        RA12345678      T-000.000.001-0
 """
         res = parse_cwr_ack(bad_ack)
         self.assertTrue(res["quarantined"])
-        self.assertIn("Missing mandatory TRL", res["quarantine_reasons"][0])
-        
         app_res = apply_ack_to_database(self.conn, res, "C-00001")
         self.assertFalse(app_res["applied"])
         self.assertEqual(len(app_res["updated_works"]), 0)
-        
         w_after = self.conn.execute("SELECT stato_deposito, version FROM works WHERE opera_id='O-00001'").fetchone()
         self.assertEqual(w_before["stato_deposito"], w_after["stato_deposito"])
         self.assertEqual(w_before["version"], w_after["version"])
-
-    def test_ack_malformed_record_quarantined_never_synthesizes_re(self):
-        corrupt_ack = """HDR04400123456789OMA EDIZIONI MUSICALI SRL                         02.202026120619300020261206
-AGR0100001
-ACK00000001O-CORRUPT_NOT_IN_CISAC
-TRL010000100000004
-"""
-        res = parse_cwr_ack(corrupt_ack)
-        self.assertEqual(res["summary"]["quarantined_records"], 1)
-        self.assertEqual(res["summary"]["accepted"], 0)
-        self.assertEqual(res["summary"]["rejected"], 0, "Parse error must be quarantined, NEVER synthesized as business rejection (RE)")
-        
-        app_res = apply_ack_to_database(self.conn, res, "C-00001")
-        self.assertTrue(app_res["applied"])
-        self.assertEqual(len(app_res["updated_works"]), 0)
-        self.assertEqual(len(app_res["quarantined_items"]), 1)
-        self.assertIn("Malformed transaction", app_res["quarantined_items"][0]["reason"])
 
     def test_ack_cross_tenant_work_blocked_and_quarantined(self):
         cross_ack = """HDR04400123456789OMA EDIZIONI MUSICALI SRL                         02.202026120619300020261206

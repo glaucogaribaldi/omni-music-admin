@@ -5,7 +5,7 @@ NOTE: Official homologation requires production test verification with collectin
 import re
 import hashlib
 from datetime import datetime
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from pathlib import Path
 
 SOCIETY_NAME_TO_CODE = {
@@ -46,20 +46,35 @@ def get_society_name(code_or_name):
 
 
 def compute_cwr_share(percent):
-    """Convert float/Decimal percentage (e.g. 50.0) to 5-character string (05000)."""
+    """Convert float/Decimal percentage (e.g. 50.0) to 5-character string (05000).
+    STRICT VALIDATION: Fails closed.
+    - None raises ValueError.
+    - Values < 0.0 or > 100.0 raise ValueError.
+    - Non-numeric strings or unparseable inputs raise ValueError.
+    """
     if percent is None:
-        return "00000"
-    dec = Decimal(str(percent))
+        raise ValueError("CWR share percentage cannot be None")
+    try:
+        dec = Decimal(str(percent))
+    except (InvalidOperation, TypeError, ValueError) as exc:
+        raise ValueError(f"Invalid CWR share percentage: {percent}") from exc
+
+    if dec < Decimal("0.0") or dec > Decimal("100.0"):
+        raise ValueError(f"CWR share percentage out of bounds [0.00, 100.00]: {percent}")
+
     val = int(round(dec * 100))
-    val = max(0, min(10000, val))
+    if val < 0 or val > 10000:
+        raise ValueError(f"CWR share percentage out of bounds: {percent}")
     return f"{val:05d}"
 
 
 def parse_cwr_share(share_str):
     """Convert 5-character string (05000) back to Decimal percentage (50.00)."""
-    if not share_str or not share_str.isdigit():
-        return Decimal("0.00")
+    if not share_str or not share_str.isdigit() or len(share_str) != 5:
+        raise ValueError(f"Invalid 5-character CWR share string: '{share_str}'")
     val = int(share_str)
+    if val < 0 or val > 10000:
+        raise ValueError(f"CWR share string out of range (00000-10000): '{share_str}'")
     return Decimal(val) / Decimal(100)
 
 
@@ -70,8 +85,13 @@ def generate_cwr_filename(client_id, sequence_number=1, recipient_society="044")
     return f"CW{year}{sequence_number:04d}_{soc_code}.V22"
 
 
-def build_cwr_v22_payload(conn, client_id, work_ids, sender_ipi, sender_name, recipient_society):
-    """Generate fixed-width CWR 2.2 file content for specified works."""
+def build_cwr_v22_payload(conn, client_id, work_ids, sender_ipi, sender_name, recipient_society, sender_type="SO"):
+    """Generate fixed-width CISAC CWR 2.2 file content for specified works.
+    Includes support for:
+    - SPU (Publisher Ownership) and SPT (Publisher Collection / Territory)
+    - SWR (Writer Ownership) and SWT (Writer Collection / Territory)
+    - PWR (Publisher for Writer link)
+    """
     recipient_code = get_society_code(recipient_society)
     now = datetime.now()
     creation_date = now.strftime("%Y%m%d")
@@ -79,16 +99,15 @@ def build_cwr_v22_payload(conn, client_id, work_ids, sender_ipi, sender_name, re
 
     lines = []
 
-    # 1. HDR (Header Record) - exactly 80 chars
+    # 1. HDR (Header Record) - exactly 89 chars
     sender_name_padded = f"{sender_name[:45]:<45s}"
-    siae_code = get_society_code("SIAE")
-    sender_code_padded = f"{siae_code:<3s}"
     # Standard CISAC CWR 2.x HDR (89 chars):
-    # Idx 0..3: 'HDR' (3) | Idx 3..5: 'SO' (2) | Idx 5..14: Sender ID (9) | Idx 14..59: Sender Name (45)
+    # Idx 0..3: 'HDR' (3) | Idx 3..5: sender_type (2, e.g. 'SO'/'PB') | Idx 5..14: Sender ID (9) | Idx 14..59: Sender Name (45)
     # Idx 59..64: '02.20' (5) | Idx 64..72: Date (8) | Idx 72..78: Time (6) | Idx 78..86: TransDate (8) | Idx 86..89: '   ' (3)
-    sender_type = "SO"
-    sender_id_9 = sender_ipi.replace(" ", "").replace("-", "")[-9:].ljust(9)
-    hdr = f"HDR{sender_type}{sender_id_9}{sender_name_padded}02.20{creation_date}{creation_time}{creation_date}   "
+    st = f"{sender_type[:2]:<2s}"
+    s_clean = sender_ipi.replace(" ", "").replace("-", "")
+    sender_id_9 = (s_clean[-9:] if len(s_clean) >= 9 else s_clean).ljust(9)
+    hdr = f"HDR{st}{sender_id_9}{sender_name_padded}02.20{creation_date}{creation_time}{creation_date}   "
     lines.append(f"{hdr:<89s}")
 
     # 2. GRH (Group Header Record) - exactly 80 chars
@@ -106,14 +125,14 @@ def build_cwr_v22_payload(conn, client_id, work_ids, sender_ipi, sender_name, re
         title = work["titolo"][:60]
         iswc = (work["iswc_test"] or "").replace(".", "").replace("-", "")[:11]
 
-        # NWR (New Work Registration) - exactly 80 chars
-        nwr = f"NWR{transaction_seq:08d}{record_seq:08d}{title:<60s}IT{wid:<14s}{iswc:<11s}00000000Y"
-        lines.append(f"{nwr:<80s}")
+        # NWR (New Work Registration) - exactly 115 chars
+        nwr = f"NWR{transaction_seq:08d}{record_seq:08d}{title:<60s}IT{wid[:14]:<14s}{iswc:<11s}00000000Y"
+        lines.append(f"{nwr:<115s}")
         record_seq += 1
 
-        # SPU / SWR Interests
+        # Query cwr_interests for publishers and writers
         interests = conn.execute("""
-            SELECT ci.*, s.nome_fittizio, s.ipi_code
+            SELECT ci.*, s.nome_fittizio, s.ipi_code, s.ruoli_abilitati
             FROM cwr_interests ci
             LEFT JOIN subjects s ON ci.soggetto_id = s.soggetto_id AND ci.cliente_id = s.cliente_id
             WHERE ci.opera_id=? AND ci.cliente_id=?
@@ -121,6 +140,7 @@ def build_cwr_v22_payload(conn, client_id, work_ids, sender_ipi, sender_name, re
         """, (wid, client_id)).fetchall()
 
         if not interests:
+            # Fallback for legacy database fixtures
             shares = conn.execute("""
                 SELECT ws.*, s.nome_fittizio, s.ipi_code
                 FROM work_shares ws
@@ -134,21 +154,56 @@ def build_cwr_v22_payload(conn, client_id, work_ids, sender_ipi, sender_name, re
                 drm_str = compute_cwr_share(sh["drm_percento"])
                 name = (sh["nome_fittizio"] or "")[:45]
                 ipi = (sh["ipi_code"] or "")[:11]
-                # SWR (Writer Record) - exactly 80 chars
+                # SWR (Writer Record) - exactly 112 chars
                 swr = f"SWR{transaction_seq:08d}{record_seq:08d}{sh['soggetto_id']:<9s}{name:<45s} {role}000000000{ipi:<11s}{dem_str}{drm_str}{drm_str}N"
-                lines.append(f"{swr:<80s}")
+                lines.append(f"{swr:<112s}")
                 record_seq += 1
         else:
-            for it in interests:
+            # Separate Publishers (E, AM, SE, PA) from Writers (C, A, CA, AR)
+            pub_interests = [it for it in interests if it["role"] in ("E", "AM", "SE", "PA")]
+            wrt_interests = [it for it in interests if it["role"] not in ("E", "AM", "SE", "PA")]
+
+            # 1. Emit Publishers: SPU (ownership) + SPT (collection)
+            for it in pub_interests:
                 role_code = it["role"].ljust(2)
                 pr_str = f"{it['pr'] or 0:05d}"
                 mr_str = f"{it['mr'] or 0:05d}"
                 sr_str = f"{it['sr'] or 0:05d}"
                 name = (it["nome_fittizio"] or "")[:45]
                 ipi = (it["ipi_code"] or "")[:11]
-                swr = f"SWR{transaction_seq:08d}{record_seq:08d}{it['soggetto_id']:<9s}{name:<45s} {role_code}000000000{ipi:<11s}{pr_str}{mr_str}{sr_str}N"
-                lines.append(f"{swr:<80s}")
-                record_seq += 1
+
+                if it["basis"] == "ownership":
+                    # SPU - Publisher Record (112 chars)
+                    spu = f"SPU{transaction_seq:08d}{record_seq:08d}{it['soggetto_id']:<9s}{name:<45s} {role_code}000000000{ipi:<11s}{pr_str}{mr_str}{sr_str}N"
+                    lines.append(f"{spu:<112s}")
+                    record_seq += 1
+                elif it["basis"] == "collection":
+                    # SPT - Publisher Territory of Collection (80 chars)
+                    terr = (it["territory"] or "2136").ljust(5)  # 2136 = TIS Worldwide code
+                    spt = f"SPT{transaction_seq:08d}{record_seq:08d}{it['soggetto_id']:<9s}{pr_str}{mr_str}{sr_str}I{terr}"
+                    lines.append(f"{spt:<80s}")
+                    record_seq += 1
+
+            # 2. Emit Writers: SWR (ownership) + SWT (collection)
+            for it in wrt_interests:
+                role_code = it["role"].ljust(2)
+                pr_str = f"{it['pr'] or 0:05d}"
+                mr_str = f"{it['mr'] or 0:05d}"
+                sr_str = f"{it['sr'] or 0:05d}"
+                name = (it["nome_fittizio"] or "")[:45]
+                ipi = (it["ipi_code"] or "")[:11]
+
+                if it["basis"] == "ownership":
+                    # SWR - Writer Record (112 chars)
+                    swr = f"SWR{transaction_seq:08d}{record_seq:08d}{it['soggetto_id']:<9s}{name:<45s} {role_code}000000000{ipi:<11s}{pr_str}{mr_str}{sr_str}N"
+                    lines.append(f"{swr:<112s}")
+                    record_seq += 1
+                elif it["basis"] == "collection":
+                    # SWT - Writer Territory of Collection (80 chars)
+                    terr = (it["territory"] or "2136").ljust(5)
+                    swt = f"SWT{transaction_seq:08d}{record_seq:08d}{it['soggetto_id']:<9s}{pr_str}{mr_str}{sr_str}I{terr}"
+                    lines.append(f"{swt:<80s}")
+                    record_seq += 1
 
         transaction_seq += 1
 
@@ -317,9 +372,13 @@ def parse_cwr_ack(ack_text):
 def apply_ack_to_database(conn, ack_results, client_id, expected_batch_sha256=None, approver="Giacomo Zavattoni (Global Admin)"):
     """Strict transactional application of verified ACK with batch and tenant correlation.
     RULE: Malformed, quarantined or unverified files produce ZERO database mutations.
+    RULE: If ack_results has quarantined records (partial_quarantine), database application is BLOCKED
+          to prevent corrupting transaction groups.
+    RULE: If expected_batch_sha256 is provided, it MUST exist in approval_snapshots with an approved decision.
     RULE: Society name/ente is derived dynamically from ACK header, never hardcoded.
     RULE: Re-applying the same ACK is idempotent.
     """
+    # 1. Full Quarantine Check
     if ack_results.get("quarantined"):
         return {
             "applied": False,
@@ -327,6 +386,31 @@ def apply_ack_to_database(conn, ack_results, client_id, expected_batch_sha256=No
             "reasons": ack_results.get("quarantine_reasons", []),
             "updated_works": []
         }
+
+    # 2. Partial Quarantine Check: Block application if any transaction line is quarantined
+    if ack_results.get("status") == "partial_quarantine" or ack_results.get("summary", {}).get("quarantined_records", 0) > 0:
+        quarantine_errors = [t["error"] for t in ack_results.get("transactions", []) if t.get("quarantined")]
+        return {
+            "applied": False,
+            "error": "ACK payload rejected due to partial quarantine: one or more transaction records are malformed",
+            "reasons": quarantine_errors,
+            "updated_works": []
+        }
+
+    # 3. Batch Correlation Verification
+    if expected_batch_sha256:
+        clean_hash = expected_batch_sha256.strip().lower()
+        snap = conn.execute(
+            "SELECT decision_id, cliente_id, action, decision FROM approval_snapshots WHERE cliente_id=? AND payload_sha256=? AND decision='approve'",
+            (client_id, clean_hash)
+        ).fetchone()
+        if not snap:
+            return {
+                "applied": False,
+                "error": f"Batch correlation failure: SHA-256 {clean_hash} not found or not approved in approval_snapshots for client {client_id}",
+                "reasons": ["Uncorrelated or unapproved batch payload"],
+                "updated_works": []
+            }
 
     header = ack_results.get("header", {})
     society_code = header.get("society_code", "044")
@@ -337,14 +421,6 @@ def apply_ack_to_database(conn, ack_results, client_id, expected_batch_sha256=No
 
     with conn:
         for tx in ack_results["transactions"]:
-            if tx.get("quarantined"):
-                quarantined_items.append({
-                    "line_index": tx["line_index"],
-                    "reason": tx["error"],
-                    "raw": tx["raw_line"]
-                })
-                continue
-
             wid = tx["work_id"]
             stat_code = tx["status_code"]
             soc_code = tx["society_code"]
