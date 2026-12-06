@@ -202,21 +202,40 @@ def parse_cwr_ack(ack_text):
                 "date": line[67:75].strip()
             }
         elif rec_type == "ACK":
-            # Parse ACK record matching CISAC CWR 2.x specification
-            # Fields: trans_seq (8), submitter_work_id (up to 15), status (RA/AS/NP/CO/RE), society_code (14), iswc (11)
+            # Standard CISAC CWR 2.x ACK transaction record
+            # Pos 1-3: ACK, Pos 4-11: TransSeq (8), Pos 12-25: SubmitterWorkID (14), Pos 26-27: Status (2), Pos 28-41: SocietyWorkCode (14), Pos 42-52: ISWC (11)
+            raw = line.ljust(80)
+            submitter_work_id = ""
+            status_code = ""
+            society_assigned_code = ""
+            iswc = ""
             import re
-            m = re.match(r"^ACK(\d{8})(?:\d{8})?([A-Za-z0-9_-]{1,15})\s+(RA|AS|NP|CO|RE)\s*([A-Za-z0-9_-]{0,14})?\s*([T0-9.-]{0,15})?", line)
+            # 1. Match standard fixed-width or padded CISAC ACK line
+            # Example: ACK00000001O-00001        RA12345678      T-000.000.001-0
+            m = re.match(r"^ACK\d{8}([A-Za-z0-9_-]{1,14})\s+(RA|AS|NP|CO|RE)([A-Za-z0-9_-]{0,14})\s*([T0-9.-]{0,15})?", line)
             if m:
-                submitter_work_id = m.group(2).strip()
-                status_code = m.group(3).strip()
-                society_assigned_code = (m.group(4) or "").strip()
-                iswc = (m.group(5) or "").strip()
+                submitter_work_id = m.group(1).strip()
+                status_code = m.group(2).strip()
+                society_assigned_code = (m.group(3) or "").strip()
+                iswc = (m.group(4) or "").strip()
+            elif len(line) >= 35 and line[3:11].isdigit() and line[11:19].isdigit():
+                submitter_work_id = raw[19:33].strip()
+                status_code = raw[33:35].strip()
+                society_assigned_code = raw[35:49].strip()
+                iswc = raw[49:60].strip()
             else:
                 parts = line[3:].split()
-                submitter_work_id = parts[0] if len(parts) > 0 else ""
-                status_code = parts[1] if len(parts) > 1 else "RA"
-                society_assigned_code = parts[2] if len(parts) > 2 else ""
-                iswc = parts[3] if len(parts) > 3 else ""
+                submitter_work_id = parts[0] if len(parts) > 0 else "UNKNOWN"
+                raw_cand = parts[1] if len(parts) > 1 else ""
+                if raw_cand in ("RA", "AS", "NP", "CO", "RE"):
+                    status_code = raw_cand
+                    society_assigned_code = parts[2] if len(parts) > 2 else ""
+                    iswc = parts[3] if len(parts) > 3 else ""
+                else:
+                    # Fail-closed: unrecognised status is treated strictly as RE (Rejected)
+                    status_code = "RE"
+                    society_assigned_code = ""
+                    iswc = ""
             status_desc = {
                 "RA": "Registration Accepted",
                 "AS": "Accepted with Specifics",

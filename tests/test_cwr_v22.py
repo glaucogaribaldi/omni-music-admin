@@ -95,5 +95,20 @@ TRL010000200000005
         self.assertIn("Da correggere", w7["stato_deposito"])
 
 
+    def test_ack_parser_fails_closed_never_defaults_to_ra(self):
+        # Malformed or unparseable status in ACK
+        bad_ack_text = '''HDR04400123456789OMA EDIZIONI MUSICALI SRL                         02.202026120619300020261206
+AGR0100001
+ACK00000001O-CORRUPT     XX              
+ACK00000002O-MALFORMED
+TRL010000200000004
+'''
+        res = parse_cwr_ack(bad_ack_text)
+        self.assertEqual(res["summary"]["accepted"], 0, "Corrupted status MUST NEVER default to acceptance (RA)")
+        self.assertEqual(res["summary"]["rejected"], 2)
+        for tx in res["transactions"]:
+            self.assertEqual(tx["status_code"], "RE", "Malformed status MUST fail closed as Rejected (RE)")
+
+
 if __name__ == "__main__":
     unittest.main()

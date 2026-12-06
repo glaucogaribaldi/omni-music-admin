@@ -95,40 +95,37 @@ def verify_session_token(token_str):
 
 
 def authenticate_credentials(user_id, credential_proof, conn):
-    """Verify user identity against credentials. Fails closed."""
+    """Strict credential verification against PBKDF2-HMAC password hash in config/user_credentials.json.
+    SECURITY RULES:
+    - ZERO master passphrase bypass.
+    - ZERO auth_subject accepted as password.
+    - Fails closed on any mismatch, missing hash, or database error.
+    """
     if not user_id or not credential_proof:
         return None
-    
-    # 1. Database user lookup
+
+    # 1. Database user lookup (user must exist)
     row = conn.execute("SELECT user_id, auth_issuer, auth_subject, is_global_admin FROM users WHERE user_id=?", (user_id,)).fetchone()
     if not row:
         return None
-    
-    # 2. Check credential proof:
-    # A) Matches master administrative password or API token from server config
-    # B) Or matches verified auth_subject / password proof
-    master_key = os.environ.get("OMA_ADMIN_PASSPHRASE", "")
+
+    # 2. Look up stored PBKDF2-HMAC hash strictly in config/user_credentials.json
     config_creds = CONFIG_DIR / "user_credentials.json"
-    user_cred_map = {}
-    if config_creds.exists():
-        try:
-            user_cred_map = json.loads(config_creds.read_text(encoding="utf-8"))
-        except Exception:
-            pass
-            
-    expected_hash = user_cred_map.get(user_id)
-    verified = False
-    
-    if master_key and hmac.compare_digest(credential_proof, master_key):
-        verified = True
-    elif expected_hash and verify_password(credential_proof, expected_hash):
-        verified = True
-    elif hmac.compare_digest(credential_proof, row[2]): # matches auth_subject claim directly
-        verified = True
-    
-    if not verified:
+    if not config_creds.exists():
         return None
-        
+    try:
+        user_cred_map = json.loads(config_creds.read_text(encoding="utf-8"))
+    except Exception:
+        return None
+
+    expected_hash = user_cred_map.get(user_id)
+    if not expected_hash:
+        return None
+
+    # Verify password strictly with PBKDF2-HMAC (100,000 iterations)
+    if not verify_password(credential_proof, expected_hash):
+        return None
+
     is_admin = bool(row[3] == 1)
     if is_admin:
         client_rows = conn.execute("SELECT cliente_id FROM clients ORDER BY cliente_id").fetchall()
@@ -136,14 +133,12 @@ def authenticate_credentials(user_id, credential_proof, conn):
     else:
         access_rows = conn.execute("SELECT cliente_id, role FROM client_access WHERE user_id=? ORDER BY cliente_id", (user_id,)).fetchall()
         accessible_clients = [c[0] for c in access_rows]
-        
+
     return {
         "user_id": user_id,
         "is_global_admin": is_admin,
         "accessible_clients": accessible_clients
     }
-
-
 def authenticate_request(headers, conn):
     auth_header = headers.get("Authorization", "")
     cookie_header = headers.get("Cookie", "")

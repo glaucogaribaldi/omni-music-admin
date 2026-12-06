@@ -44,10 +44,10 @@ class ComprehensiveSecurityHardeningTests(unittest.TestCase):
             INSERT INTO users (user_id, auth_issuer, auth_subject, is_global_admin)
             VALUES (?, ?, ?, ?)
         """, [
-            ("giacomo.admin@pianodivino.com", "openclaw:sovereign", "admin_secret_proof_2026", 1),
-            ("operator.client_a@pianodivino.com", "openclaw:client", "client_a_secret_proof", 0),
-            ("operator.client_b@pianodivino.com", "openclaw:client", "client_b_secret_proof", 0),
-            ("fake.admin@pianodivino.com", "openclaw:intruder", "fake_admin_secret_proof", 0)
+            ("giacomo.admin@pianodivino.com", "openclaw:sovereign", "auth0|giacomo_sub_9999", 1),
+            ("operator.client_a@pianodivino.com", "openclaw:client", "auth0|client_a_sub_1111", 0),
+            ("operator.client_b@pianodivino.com", "openclaw:client", "auth0|client_b_sub_2222", 0),
+            ("fake.admin@pianodivino.com", "openclaw:intruder", "auth0|fake_sub_0000", 0)
         ])
         self.conn.executemany("""
             INSERT INTO client_access (cliente_id, user_id, role)
@@ -63,7 +63,7 @@ class ComprehensiveSecurityHardeningTests(unittest.TestCase):
         self.token_b = generate_session_token("operator.client_b@pianodivino.com")
         self.token_fake = generate_session_token("fake.admin@pianodivino.com")
 
-    # MANDATORY PROOF 1: Access without valid credentials rejected
+    # MANDATORY PROOF 1: Access without valid credentials rejected + NO BYPASSES
     def test_proof_1_unauthenticated_rejected(self):
         # 1a. Empty headers -> Rejected (None / 401)
         self.assertIsNone(authenticate_request({}, self.conn))
@@ -76,7 +76,16 @@ class ComprehensiveSecurityHardeningTests(unittest.TestCase):
         auth_wrong = authenticate_credentials("operator.client_a@pianodivino.com", "wrong_password_guess", self.conn)
         self.assertIsNone(auth_wrong, "Login with invalid credential proof MUST be rejected")
         
-        # 1d. Valid credential proof -> Authenticated and token emitted
+        # 1d. VULNERABILITY REGRESSION CHECK 1: auth_subject claim MUST NOT be accepted as password
+        user_row = self.conn.execute("SELECT auth_subject FROM users WHERE user_id='operator.client_a@pianodivino.com'").fetchone()
+        auth_subj_attack = authenticate_credentials("operator.client_a@pianodivino.com", user_row["auth_subject"], self.conn)
+        self.assertIsNone(auth_subj_attack, "auth_subject MUST NEVER be accepted as password proof!")
+        
+        # 1e. VULNERABILITY REGRESSION CHECK 2: General master passphrase MUST NOT be accepted
+        master_attack = authenticate_credentials("operator.client_a@pianodivino.com", "OMA_SOVEREIGN_AUTH_KEY_ZAVATTONI_GIACOMO_2026", self.conn)
+        self.assertIsNone(master_attack, "General master passphrase MUST NEVER be accepted!")
+
+        # 1f. Valid PBKDF2 credential proof -> Authenticated and token emitted
         auth_ok = authenticate_credentials("operator.client_a@pianodivino.com", "client_a_secret_proof", self.conn)
         self.assertIsNotNone(auth_ok, "Login with verified credential proof must succeed")
         self.assertEqual(auth_ok["user_id"], "operator.client_a@pianodivino.com")
