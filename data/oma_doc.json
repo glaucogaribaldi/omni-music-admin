@@ -1,0 +1,308 @@
+{
+  "title": "maxi piattaforma pianodivino.com/oma",
+  "tabs": [
+    {
+      "tabId": "t.3opwl4qwxcwk",
+      "title": "Il piano",
+      "depth": 0,
+      "text": "OMA | Omni Music Admin\nPiano di realizzazione per OpenClaw · pianodivino.com/OMA\nOMA amministra registrazioni e distribuzione digitale con gli standard DDEX, opere e depositi editoriali con lo standard CWR, diritti connessi di produttori e AIE, YouTube e rendicontazione unificata. Ogni cliente dispone inoltre di contratti con flussi di firma e di un calendario booking per eventi e pratiche live. Il primo risultato da dimostrare è la navigazione da un ISRC all’opera, ai suoi codici, ai diritti amministrati e alle righe di ricavo. Lo stesso percorso deve funzionare a ritroso dal rendiconto del beneficiario.\nDecisioni concordate\nUn GSheet privato per cliente amministrato. Il cliente lavora esclusivamente dalla GUI. Giacomo può intervenire dal pannello admin, dal foglio o tramite l’agente. Il GSheet MASTER conserva il registro operativo e la copia integrale dei cataloghi di tutti i clienti.\nBrody ospita l’applicazione, il database e lo spazio temporaneo di caricamento. Ogni due ore i file ricevuti passano nell’archivio remoto di pianodivino.com/oma. Lo spazio locale viene liberato dopo la verifica della copia.\nL’admin imposta gli split generali di catalogo e le eccezioni per singolo brano. OpenClaw realizza la struttura, coordina i sub-agent specializzati e mantiene attivi i controlli. Giacomo approva le operazioni esterne e la chiusura dei rendiconti.\nSequenza di realizzazione\n1. Fondazione e collaudo del repertorio. Definire gli identificativi, importare il catalogo sintetico, collegare registrazioni, opere, soggetti e uscite. Accettazione: dalla cover si raggiunge la stessa opera dell’incisione originaria; il medley espone entrambe le opere; il singolo e l’album rimandano allo stesso master.\n2. Accessi, GUI e replica. Attivare spazi cliente, pannello admin, fogli privati e MASTER. Accettazione: due modifiche concorrenti sullo stesso campo aprono un conflitto visibile; il cliente non può leggere i fogli o interrogare dati di un altro cliente. Il MASTER si riconcilia con il database per cliente e tabella.\n3. Caricamento e archivio. Abilitare coda su Brody, trasferimento periodico, verifica remota e recupero dopo interruzione. Accettazione: simulare una copia troncata e una ripartenza durante la pulizia; in entrambi i casi deve rimanere almeno una copia integra e rintracciabile.\n4. Prime pratiche reali. Con Giacomo selezionare un destinatario e un tracciato effettivo per ciascun flusso attivato. Preparare consegne DDEX, depositi CWR, pratiche NR e acquisizioni YouTube con profili distinti. Accettazione: un invio parte solo dopo approvazione della versione esatta; il riscontro si riconcilia con la pratica originaria.\n5. Rendicontazione. Importare una fonte reale su un periodo campione approvato. Verificare regola di catalogo, eccezione sul brano, riga sospesa, storno e reimportazione. Accettazione: ogni centesimo risale al documento di origine, nessuna duplicazione, chiusura esplicita dell’admin.\n6. Gestione continuativa. Attivare code, monitoraggio dei sub-agent, controllo di quota e recupero dei lavori interrotti. Abilitare nuovi destinatari solo dopo una prova con dati e riscontri concordati. L’estensione YouTube CMS ha una fase dedicata, subordinata all’accesso effettivo.\nCome usare questa specifica\nLe scelte di prodotto sopra riportate governano l’implementazione. Nomi tecnici, tabelle e casi di collaudo delle schede successive sono proposte esecutive. Il prototipo Lovable e i repository servono come riferimenti per singoli flussi. Prima della prima attivazione reale raccogliere profili dei partner, disponibilità e capienza di Brody e dell’archivio remoto, formati AdSense disponibili e quote effettive dei servizi gratuiti.\nContratti e live nella roadmap\nNella fase 1 aggiungere i legami fra cliente, contratto, firmatari, evento e pratica. Nella fase 2 rendere disponibili le due sezioni nella GUI cliente e nel pannello globale. Nella fase 4 collaudare un contratto di booking e una data con pratica di agibilità usando destinatari e documenti fittizi. Accettazione: dalla data si raggiungono il contratto firmato, il lavoratore interessato e l’esito documentato della pratica. Giacomo amministra ogni cliente e modulo e approva gli invii esterni.\nAprire «Riferimenti GUI e progetti [https://docs.google.com/document/d/1rBjNhNI7P0MDekaEsfxkcFzFUKK2dMMQSbdvyuOWNTM/edit?tab=t.ot04lkl3tsz]» per gli esempi di schermata e le prove da eseguire.\n",
+      "links": [
+        {
+          "text": "Riferimenti GUI e progetti",
+          "url": "https://docs.google.com/document/d/1rBjNhNI7P0MDekaEsfxkcFzFUKK2dMMQSbdvyuOWNTM/edit?tab=t.ot04lkl3tsz"
+        }
+      ]
+    },
+    {
+      "tabId": "t.0",
+      "title": "Modello dati",
+      "depth": 0,
+      "text": "Il modello dati\nL’ISRC è la chiave di ricerca della registrazione. L’identificatore interno OMA mantiene i collegamenti anche in bozza o durante la correzione di un codice. L’opera ha una propria identità. Il repertorio si può costruire partendo dalla registrazione oppure dal deposito di un’opera ancora priva di incisioni.\nAnagrafiche e perimetro del cliente\nCliente identifica lo spazio amministrato. Utente identifica chi accede. Appartenenza collega utente, cliente, ruolo e autorizzazioni. Soggetto identifica persona o società, con denominazione legale, nomi d’arte e identificativi esterni corredati di ente emittente. Un soggetto può essere contemporaneamente autore, artista interprete, produttore e beneficiario. Un beneficiario può esistere senza credenziali.\nCatalogo appartiene a un cliente. La partecipazione di una registrazione o opera a un catalogo porta il rapporto di amministrazione, il mandato o contratto e il periodo di validità. Due clienti che amministrano diritti diversi sullo stesso ISRC vedono esclusivamente i rapporti di propria competenza. Ogni ricerca, esportazione e collegamento tra oggetti rispetta questo perimetro.\nRepertorio e identificativi\nRegistrazione — ID interno, ISRC originale e normalizzato, titolo, versione, artisti accreditati e ordine, tipo audio/video, durata, lingua, etichetta, anno e dicitura ℗. Ricerca e import confrontano l’ISRC normalizzato preservando il valore ricevuto. Un codice assente ammette una bozza. Due metadati incompatibili sul medesimo ISRC aprono un conflitto da risolvere.\nOpera — ID interno, titoli e varianti, lingua, ISWC ove assegnato. La tabella Codici opera contiene un record per coppia ente/codice e conserva eventuali codici locali di repertorio. Autori ed editori si collegano come soggetti con ruolo e IPI ove disponibile. Le partecipazioni editoriali portano diritto, territorio e validità. Conservare il numeratore e il denominatore DEM quando presenti nella fonte, e le quote DRM con la precisione originale.\nRegistrazione–Opera — una riga per abbinamento con fonte, stato e verificatore. Una cover può collegarsi all’opera già esistente. Un medley può riferirsi a più opere. L’eventuale peso di riparto richiede documentazione specifica. Un abbinamento mancante o suggerito resta visibile nella coda di revisione.\nUscita — ID interno, UPC/EAN ove disponibile, titolo, versione, formato, etichetta, date e artwork. La tracklist collega uscita, disco, posizione e registrazione. Lo stesso master su singolo e album conserva un solo ISRC e due posizioni di tracklist.\nFile — ID, cliente, tipo, nome originale, versione, dimensione, impronta, stato di trasferimento e percorso remoto. Un collegamento esplicito associa il file alla registrazione, all’uscita, al video o al documento di mandato. Sostituire un file crea una versione tracciata.\nDiritti e scambi con terzi\nContratto o mandato — soggetto mandante e mandatario, categoria di diritto, oggetto coperto, territorio, decorrenza, scadenza, stato e documento. Credito artistico, titolarità e quota economica sono tre rapporti distinti. Un credito artistico da solo non autorizza una rivendicazione.\nDeposito, consegna e reclamo — ogni pratica conserva cliente, destinatario, oggetti, identificativo pratica, versione del contenuto inviato, riscontro originale e stato per oggetto. Un destinatario che accetta una release o un’opera non modifica lo stato presso gli altri destinatari.\nYouTube — account AdSense, canale e video hanno identificativi separati. Video–Repertorio collega ciascun video a zero, una o più registrazioni e opere. L’estensione CMS aggiunge content owner, asset, reference e claim con territori e stati propri.\nContabilità — fonte, importazione, riga originale, riga normalizzata, abbinamento, regola di split, beneficiari, attribuzioni, rendiconto e rettifica sono entità distinte. Ogni importo pubblicato deve poter risalire al file, alla riga, alla versione della regola e all’oggetto amministrato.\nDatabase su Brody e GSheet privati\nIl database transazionale su Brody conserva la versione convalidata. Un GSheet privato per cliente espone le schede Anagrafica, Cataloghi, Soggetti, Registrazioni, Opere, Codici opera, Registrazioni–Opere, Uscite, Tracklist, Partecipazioni, Mandati, Regole di split, YouTube, Pratiche e Rendiconti. Le righe di dettaglio ad alto volume restano interrogabili nel database; il foglio ne espone riepiloghi e riferimenti per periodo.\nIl cliente opera dalla GUI. L’admin può modificare da pannello, dal GSheet privato o delegando a OpenClaw. Ogni modifica passa dagli stessi controlli. Ogni riga modificabile espone ID stabile, versione sincronizzata ed esito. Lo Sheet propone una variazione rispetto alla versione letta. Se la stessa informazione è già cambiata, conservare entrambe le versioni e mostrare il conflitto all’admin. Una riga rimossa per errore dal foglio non cancella automaticamente il record nel database.\nPer ogni modifica registrare cliente, autore effettivo, canale di origine, prima/dopo, data ed esito. Un aggiornamento già applicato e ripetuto dalla sincronizzazione deve produrre un solo evento effettivo. Il ripristino di un foglio si esegue dalla versione convalidata e dalla coda delle modifiche pendenti.\nQuote editoriali nel tracciato CWR\nPer lo scambio delle opere OMA adotta Common Works Registration (CWR). Conservare la quota originale, inclusa la frazione DEM, e il valore da esportare in centesimi di punto percentuale. Nei campi quota a cinque caratteri di CWR 2.x, due decimali sono impliciti: 16,67% diventa 01667, 50,00% diventa 05000 e 100,00% diventa 10000. Conservare gli zeri iniziali nella serializzazione.\nDistinguere diritto (PR, MR, SR), quota di titolarità (ownership share), quota di incasso (collection share), territorio, soggetto e profilo destinatario. Una frazione di 4/24 corrisponde a 16,666…%. Mostrare all’admin originale, valore arrotondato e differenza. Applicare le regole del destinatario e segnalare eventuali discrepanze prima dell’export. Gli split delle royalties sono registrati separatamente.\nContratti, booking e dati privati\nOgni contratto, busta di firma, evento, ingaggio e pratica ha un ID stabile e un cliente proprietario. Il foglio cliente e il MASTER espongono gli indici di contratti, eventi, collegamenti e stati. PDF, certificati ed evidenze di firma sono conservati con accesso riservato. L’admin globale può amministrare tutti i record. Ogni azione conserva cliente interessato, identità dell’operatore e storico.\n",
+      "links": []
+    },
+    {
+      "tabId": "t.osob9ql7z3p7",
+      "title": "GUI e moduli",
+      "depth": 0,
+      "text": "La workstation OMA\nLa barra superiore contiene il cliente attivo, la ricerca per ISRC, titolo, ISWC, codice collecting, UPC o ID YouTube e l’azione «Crea». La navigazione laterale comprende Panoramica, Registrazioni e uscite, Publishing, Diritti connessi, YouTube, Royalties, Contratti e Calendario booking. L’admin dispone inoltre di Clienti, Regole, Approvazioni e Attività di OpenClaw.\nEntrare dal catalogo\nLa schermata Registrazioni apre una tabella con ISRC, titolo e versione, artista, opera collegata, uscite e stato del file. I filtri «Opera da collegare», «Codice in conflitto» e «File da verificare» portano direttamente al lavoro aperto. Ogni contatore della panoramica apre la lista già filtrata. La ricerca di un titolo comune presenta artista, versione e codici per distinguere i risultati.\nLa scheda registrazione mostra un’intestazione con ISRC e player. Le schede interne sono Metadati, Opere collegate, Uscite, Interpreti e produttori, File e consegne, Ricavi e cronologia. Da un ISRC si apre l’opera, da questa tutte le incisioni autorizzate e da ogni incisione i ricavi per fonte. La copertina e il player accompagnano il record anche durante la verifica di un possibile duplicato.\nLa scheda opera mostra titoli, ISWC, codici locali, autori, editori, DEM/DRM, incisioni e pratiche per collecting. «Collega registrazione» cerca nel catalogo autorizzato e mostra i dati di entrambi gli oggetti prima di confermare. Si può salvare l’opera anche prima dell’assegnazione dell’ISWC.\nLavorare per modulo\nRegistrazioni e distribuzione — creare un’uscita scegliendo registrazioni esistenti, ordinare la tracklist, completare file, territori, date e destinatari. La verifica evidenzia oggetto, campo e motivo dell’errore. Ogni consegna ha storico, versione e riscontro. I profili DDEX ERN governano i messaggi in uscita; gli import DSR o i tracciati del distributore alimentano i ricavi DSP.\nPublishing — selezionare opere, controllare soggetti, quote e codici, scegliere la collecting e il profilo CWR accettato, preparare il lotto e leggere gli esiti per singola opera. Distinguere bozza, pronta, inviata, accettata, parzialmente accettata e da correggere, usando il dettaglio del destinatario per interpretare il riscontro.\nDiritti connessi — due viste operative, Produttori fonografici e Artisti interpreti ed esecutori (AIE). Mostrare repertorio, ruolo o prestazione, mandante, documento, periodo, territorio, stato del reclamo e incassi. Dalla registrazione si aprono entrambe le viste. La scadenza di un mandato evidenzia le pratiche interessate.\nYouTube — nella prima fase mostrare canali, video associati, periodo, ricavi definitivi AdSense e differenze rispetto ai report analitici disponibili. I dettagli stimati di Analytics possono motivare un criterio di attribuzione approvato. In assenza di dettaglio l’importo resta al livello documentato. Nella fase CMS aggiungere ricerca asset, claim e conflitti quando sarà disponibile l’accesso del content owner.\nRoyalties — dal rendiconto fornitore si apre la riga, il repertorio abbinato, la regola applicata e la ripartizione. Dal prospetto del beneficiario si percorre lo stesso tragitto a ritroso. Filtri comuni per cliente, periodo, dominio, fonte, valuta e stato.\nCliente e amministratore\nIl cliente usa la GUI per caricare, creare e correggere i metadati abilitati, consultare esiti e rendiconti pubblicati. Il pannello admin aggiunge confronto tra fonti, abbinamenti incerti, eccezioni di split, file sospesi, sincronizzazioni e registro delle attività. Il pannello indica se l’ultima modifica proviene dal cliente, dall’admin, dal foglio o da uno specifico sub-agent.\nL’editor split riporta catalogo, dominio, beneficiari, base di calcolo e decorrenza. Sul singolo brano mostra la regola ereditata accanto all’eventuale eccezione. Prima del salvataggio l’admin vede una simulazione su 100 euro e l’elenco dei periodi aperti coinvolti.\nAccesso globale e navigazione per cliente\nContratti e Calendario booking sono voci di primo livello. Il cliente apre esclusivamente contratti, date e pratiche del proprio spazio secondo i permessi assegnati. Giacomo dispone della vista «Tutti i clienti» in ogni modulo e può filtrare o intervenire sul singolo cliente. Prima di un invio la GUI mostra il cliente, il destinatario e la versione da approvare.\nConsultare «Riferimenti GUI e progetti [https://docs.google.com/document/d/1rBjNhNI7P0MDekaEsfxkcFzFUKK2dMMQSbdvyuOWNTM/edit?tab=t.ot04lkl3tsz]» per progettare e verificare ogni schermata.\n",
+      "links": [
+        {
+          "text": "Riferimenti GUI e progetti",
+          "url": "https://docs.google.com/document/d/1rBjNhNI7P0MDekaEsfxkcFzFUKK2dMMQSbdvyuOWNTM/edit?tab=t.ot04lkl3tsz"
+        }
+      ]
+    },
+    {
+      "tabId": "t.ot04lkl3tsz",
+      "title": "Riferimenti GUI e progetti",
+      "depth": 0,
+      "text": "Riferimenti GUI e progetti\nGuida per OpenClaw alla progettazione delle schermate di OMA. Ogni scheda collega un esempio da osservare a una decisione di interfaccia e a una prova sul catalogo. I repository indicati sono candidati da valutare; il loro stack e le loro licenze vanno verificati prima di riutilizzare codice.\nDa dove iniziare\nPer la prima revisione grafica preparare tre schermate collegate: elenco registrazioni con filtri, scheda ISRC con opere e uscite, dettaglio di una riga di royalty. Usare MusicBrainz per i collegamenti, Revelator per le operazioni discografiche, Good Faith per il riparto e il catalogo sintetico per i dati. Il precedente Lovable documenta soltanto il lavoro storico.\nCatalogo sintetico OMA [https://docs.google.com/spreadsheets/d/1OA66jaRniZ81QfQffG8lM_NmwF3n28Co6wBirGG4LtI/edit]\nPannello admin e liste di lavoro\nDemo React-admin [https://marmelab.com/react-admin/Demos]   •   Tabella shadcn/ui [https://ui.shadcn.com/docs/components/data-table]   •   RightsRhythms · rotte del prototipo [https://github.com/glaucogaribaldi/rights-rhythms-12/blob/main/src/App.tsx]\nDa osservare. Nella demo di React-admin aprire un elenco, filtrarlo e passare al dettaglio. Nella guida shadcn/ui osservare filtri, visibilità delle colonne, selezione di righe e paginazione. Le rotte di RightsRhythms documentano le schermate già esplorate nel prototipo.\nScelta per OMA. In alto tenere sempre visibile il cliente attivo. La home admin apre le code «Opere da collegare», «File bloccati», «In attesa di approvazione» e «Rendiconti da chiudere». Ogni contatore porta alle righe che lo compongono.\nProva in GUI. Dalla vista «Tutti i clienti», filtrare per cliente e stato, aprire un record e tornare alla lista con gli stessi filtri. Un cliente autenticato vede solo il proprio spazio.\nScheda ISRC, opere e uscite\nMusicBrainz · editor delle relazioni [https://musicbrainz.org/doc/How_to_Use_the_Relationship_Editor]   •   MusicBrainz · schema del database [https://musicbrainz.org/doc/MusicBrainz_Database/Schema]\nDa osservare. Seguire nell’editor illustrato il passaggio da una traccia alla registrazione e all’opera. Nello schema osservare la relazione tra la posizione in tracklist e la registrazione riutilizzabile.\nScelta per OMA. Mostrare ISRC e versione nell’intestazione. Sotto il player disporre due elenchi indipendenti, «Opere interpretate» e «Presente nelle uscite». Ogni riga apre la scheda collegata. Per il medley prevedere più opere.\nProva in GUI. Aprire R-00001, raggiungere O-00001 e da lì R-09001. Tornando a R-00001 devono risultare sia l’album sia il singolo, con un solo master.\nCreazione release, import e consegna DDEX\nRevelator · Create a Release [https://docs.revelator.com/pro/platform/catalog/managing-your-assets/create-a-release]   •   Stardust Distro · repository [https://github.com/daddykev/stardust-distro]   •   Stardust Distro · import del catalogo [https://github.com/daddykev/stardust-distro/blob/main/template/docs/catalog-import.md]   •   The Orchard · Digital Audio Releases [https://helpcenter.theorchard.com/category/music-distribution/digital-audio-releases/]\nDa osservare. Seguire la procedura di Revelator dalla testata release alla tracklist. In Stardust Distro studiare creazione guidata, import di catalogo e storico delle lavorazioni. Consultare l’Help Center di The Orchard per il lessico delle uscite audio digitali.\nScelta per OMA. Prevedere le tappe Dati uscita, File, Tracklist, Destinatari, Controlli e Riepilogo. La creazione riutilizza un ISRC esistente. Per un import massivo mostrare prima le righe nuove, già note o in conflitto. L’ultima schermata identifica chi approva e quale versione sarà inviata.\nProva in GUI. Creare un singolo dal master già presente, salvare la bozza, correggere un dato richiesto e tornare al riepilogo. L’admin vede la versione pronta per l’approvazione.\nControlli DDEX e riscontro del partner\nDDEX Workbench · validatore ERN [https://ddex-workbench.org/validator]   •   DDEX Workbench · repository [https://github.com/daddykev/ddex-workbench]\nDa osservare. Con un XML di prova osservare come il validatore presenta errori e avvisi. Usare il repository per leggere il percorso di validazione quando la demo richiede JavaScript.\nScelta per OMA. Mostrare errore, oggetto, campo, versione ERN e profilo destinatario. Ogni errore apre il campo interessato. Conservare separatamente l’esito del controllo locale, l’approvazione, la trasmissione e il riscontro del partner.\nProva in GUI. Una release valida rispetto allo schema ma priva di riscontro rimane nello stato «In attesa di riscontro». I test su servizi pubblici utilizzano file sintetici.\nPublishing e depositi CWR\nMusic Publisher · registrazione delle opere [https://www.matijakolaric.com/articles/music-catalogue-management/work-registrations/]   •   Django Music Publisher · repository [https://github.com/matijakolaric-com/django-music-publisher]   •   Generatore CWR · mappa dei campi [https://docs.google.com/spreadsheets/d/1Mnf4-cCmlsCfZm206BaRyUsbNPb4qOtpx1BgLrLsakE/edit]\nDa osservare. Studiare in Music Publisher la registrazione delle opere e la gestione delle risposte. Nel generatore Drive confrontare i campi di titolarità e incasso e la loro posizione nel tracciato.\nScelta per OMA. La scheda opera espone titoli, ISWC, codici locali e soggetti. La sezione Quote mostra contributore, diritto, territorio, valore originale, percentuale e campo CWR esportato. La sezione Depositi mostra lotto, destinatario, opera ed esito del riscontro (ACK).\nProva in GUI. Per 12/24 verificare 50,00% e 05000. Dopo un ACK con una sola opera respinta, la coda «Da correggere» deve aprire quell’opera e il motivo del rifiuto.\nDiritti connessi di produttori e AIE\nSCF · dichiarare il catalogo [https://www.scfitalia.it/help-e-contatti/faq-produttori/quando-dichiarare-il-tuo-catalogo-.kl]   •   NUOVO IMAIE · rendiconti e repertori [https://www.nuovoimaie.it/artisti/rendiconti-e-repertori-musicali-e-audiovisivi/]\nDa osservare. Confrontare le istruzioni SCF per dichiarare il catalogo con il percorso NUOVO IMAIE per consultare repertori e rendiconti. Sono due punti di vista sulla stessa registrazione.\nScelta per OMA. Dall’ISRC aprire le viste «Produttore» e «Artisti interpreti ed esecutori». Per ogni pratica esporre soggetto, ruolo, mandato, territorio, periodo e ricevuta. Il filtro «Mandato in scadenza» conduce all’elenco degli ISRC coinvolti.\nProva in GUI. Un ISRC con un produttore e tre interpreti presenta quattro rapporti. L’esito della pratica produttore aggiorna solo il rapporto corrispondente.\nYouTube, dalla riconciliazione AdSense al CMS\nYouTube Studio · modalità avanzata [https://support.google.com/youtube/answer/9717005?hl=it]   •   YouTube · ricavi definitivi AdSense [https://support.google.com/youtube/answer/72902?hl=it]   •   YouTube CMS · trovare e modificare gli asset [https://support.google.com/youtube/answer/3022607?hl=it]\nDa osservare. Nella guida alla modalità avanzata seguire il cambio di periodo e dimensione del report. Confrontare con il dato definitivo AdSense. La guida Content Manager serve per la fase successiva di ricerca degli asset.\nScelta per OMA. In fase 1 disporre periodo e canale sopra la tabella e mostrare in colonne distinte stima, definitivo disponibile, quota attribuita e residuo. Se il definitivo è aggregato su più canali, mantenerlo al livello dell’account. In fase CMS aggiungere una vista dedicata ad asset e rivendicazioni.\nProva in GUI. Caricare un definitivo per due canali senza dettaglio per video. Il totale compare una sola volta e il residuo resta visibile fino all’approvazione della regola di attribuzione.\nRoyalties, eccezioni e rendiconto del beneficiario\nRevelator · creare un royalty run [https://docs.revelator.com/pro/platform/royalties/royalty-runs/create-royalty-run]   •   Revelator · statements [https://docs.revelator.com/pro/platform/royalties/statements]   •   Good Faith · repository [https://github.com/tedrubin80/goodfaith]   •   The Orchard · guida alla contabilità [https://helpcenter.theorchard.com/a-guide-to-accounting/?lang=it]\nDa osservare. In Revelator seguire la sequenza dal periodo al run e al rendiconto. In Good Faith studiare import, abbinamento per ISRC e ripartizione. La guida The Orchard aggiunge il punto di vista di chi legge la contabilità del distributore.\nScelta per OMA. Dividere il lavoro in Importazioni, Righe da abbinare, Simulazione e Rendiconti. Nel dettaglio riga affiancare il valore originale, la regola di catalogo, l’eventuale eccezione e i beneficiari. Dal rendiconto chiuso l’admin può risalire al file e alla riga sorgente.\nProva in GUI. Sulle due righe da 100 euro del catalogo demo, applicare 80/20 a R-00001 e 65/35 a R-00007. Dall’importo di 145 euro del beneficiario A si devono poter aprire entrambe le righe.\nContratti e firma per cliente\nDocuSign · ordine di firma [https://support.docusign.com/s/document-item?_LANG=en_US&bundleId=ulp1643236876813&language=en_US&topicId=kcb1578456479440.html]   •   Documenso · preparare una busta [https://documenso.com/blog/how-to-create-and-send-envelopes-with-documenso]   •   Documenso · repository [https://github.com/documenso/documenso]\nDa osservare. Osservare in DocuSign l’ordine dei destinatari. Nella guida illustrata di Documenso seguire la preparazione della busta, l’assegnazione dei campi ai firmatari e l’invio.\nScelta per OMA. Usare tre aree nella composizione della busta: anteprima PDF, elenco dei firmatari in ordine e campi del destinatario selezionato. Nel fascicolo mostrare versione, prossimo firmatario, scadenza, ricevute e PDF completato.\nProva in GUI. Preparare due firme in sequenza. Dopo la prima, il fascicolo mostra il secondo firmatario atteso. Una modifica al PDF genera una nuova versione da approvare.\nCalendario booking, fascicolo data e agibilità\nGigwell · booking per artisti e agenzie [https://www.gigwell.com/artist-booking-platform-software-system]   •   FullCalendar · demo [https://fullcalendar.io/demos]   •   FullCalendar · esempi applicativi [https://github.com/fullcalendar/fullcalendar-examples]   •   INPS · agibilità per lavoratori dello spettacolo [https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.50163.richiesta-di-agibilit-per-lavoratori-dello-spettacolo.html]\nDa osservare. In Gigwell osservare le informazioni che accompagnano una data di booking. Nelle demo FullCalendar confrontare mese, settimana e agenda. Il servizio INPS identifica il contesto della pratica di agibilità.\nScelta per OMA. Il clic sulla data apre artista, venue, orari, promoter, cachet e contratto. Una sezione separata elenca lavoratori, stato della pratica, protocollo e certificato. In calendario mostrare lo stato del booking e un indicatore distinto per la pratica.\nProva in GUI. Spostare una data confermata e verificare sia le sovrapposizioni sia la riapertura del controllo agibilità. Dalla singola data l’admin raggiunge contratto e pratica del cliente corretto.\nUpload, archivio FTP e console OpenClaw\nUppy · dashboard di caricamento [https://uppy.io/docs/dashboard/]   •   Bull Board · console delle code [https://github.com/felixmosh/bull-board]   •   BullMQ · ripetizione dei lavori [https://docs.bullmq.io/patterns/idempotent-jobs]\nDa osservare. Nel componente Uppy osservare progressione ed errori per singolo file. Nella console Bull Board osservare code, dettagli ed errori dei lavori. La guida BullMQ descrive come ripetere una lavorazione senza duplicarne gli effetti.\nScelta per OMA. La GUI cliente mostra ricezione su Brody e archiviazione remota come due passaggi distinti. Nella console admin esporre ID lavoro, cliente, sub-agent, ultimo tentativo, errore, prossima esecuzione e verifica della copia.\nProva in GUI. Simulare una copia remota interrotta. Il file locale resta disponibile, l’admin vede il motivo del blocco e un nuovo tentativo completa una sola versione in archivio.\n",
+      "links": [
+        {
+          "text": "Catalogo sintetico OMA",
+          "url": "https://docs.google.com/spreadsheets/d/1OA66jaRniZ81QfQffG8lM_NmwF3n28Co6wBirGG4LtI/edit"
+        },
+        {
+          "text": "Demo React-admin",
+          "url": "https://marmelab.com/react-admin/Demos"
+        },
+        {
+          "text": "Tabella shadcn/ui",
+          "url": "https://ui.shadcn.com/docs/components/data-table"
+        },
+        {
+          "text": "RightsRhythms · rotte del prototipo",
+          "url": "https://github.com/glaucogaribaldi/rights-rhythms-12/blob/main/src/App.tsx"
+        },
+        {
+          "text": "MusicBrainz · editor delle relazioni",
+          "url": "https://musicbrainz.org/doc/How_to_Use_the_Relationship_Editor"
+        },
+        {
+          "text": "MusicBrainz · schema del database",
+          "url": "https://musicbrainz.org/doc/MusicBrainz_Database/Schema"
+        },
+        {
+          "text": "Revelator · Create a Release",
+          "url": "https://docs.revelator.com/pro/platform/catalog/managing-your-assets/create-a-release"
+        },
+        {
+          "text": "Stardust Distro · repository",
+          "url": "https://github.com/daddykev/stardust-distro"
+        },
+        {
+          "text": "Stardust Distro · import del catalogo",
+          "url": "https://github.com/daddykev/stardust-distro/blob/main/template/docs/catalog-import.md"
+        },
+        {
+          "text": "The Orchard · Digital Audio Releases",
+          "url": "https://helpcenter.theorchard.com/category/music-distribution/digital-audio-releases/"
+        },
+        {
+          "text": "DDEX Workbench · validatore ERN",
+          "url": "https://ddex-workbench.org/validator"
+        },
+        {
+          "text": "DDEX Workbench · repository",
+          "url": "https://github.com/daddykev/ddex-workbench"
+        },
+        {
+          "text": "Music Publisher · registrazione delle opere",
+          "url": "https://www.matijakolaric.com/articles/music-catalogue-management/work-registrations/"
+        },
+        {
+          "text": "Django Music Publisher · repository",
+          "url": "https://github.com/matijakolaric-com/django-music-publisher"
+        },
+        {
+          "text": "Generatore CWR · mappa dei campi",
+          "url": "https://docs.google.com/spreadsheets/d/1Mnf4-cCmlsCfZm206BaRyUsbNPb4qOtpx1BgLrLsakE/edit"
+        },
+        {
+          "text": "SCF · dichiarare il catalogo",
+          "url": "https://www.scfitalia.it/help-e-contatti/faq-produttori/quando-dichiarare-il-tuo-catalogo-.kl"
+        },
+        {
+          "text": "NUOVO IMAIE · rendiconti e repertori",
+          "url": "https://www.nuovoimaie.it/artisti/rendiconti-e-repertori-musicali-e-audiovisivi/"
+        },
+        {
+          "text": "YouTube Studio · modalità avanzata",
+          "url": "https://support.google.com/youtube/answer/9717005?hl=it"
+        },
+        {
+          "text": "YouTube · ricavi definitivi AdSense",
+          "url": "https://support.google.com/youtube/answer/72902?hl=it"
+        },
+        {
+          "text": "YouTube CMS · trovare e modificare gli asset",
+          "url": "https://support.google.com/youtube/answer/3022607?hl=it"
+        },
+        {
+          "text": "Revelator · creare un royalty run",
+          "url": "https://docs.revelator.com/pro/platform/royalties/royalty-runs/create-royalty-run"
+        },
+        {
+          "text": "Revelator · statements",
+          "url": "https://docs.revelator.com/pro/platform/royalties/statements"
+        },
+        {
+          "text": "Good Faith · repository",
+          "url": "https://github.com/tedrubin80/goodfaith"
+        },
+        {
+          "text": "The Orchard · guida alla contabilità",
+          "url": "https://helpcenter.theorchard.com/a-guide-to-accounting/?lang=it"
+        },
+        {
+          "text": "DocuSign · ordine di firma",
+          "url": "https://support.docusign.com/s/document-item?_LANG=en_US&bundleId=ulp1643236876813&language=en_US&topicId=kcb1578456479440.html"
+        },
+        {
+          "text": "Documenso · preparare una busta",
+          "url": "https://documenso.com/blog/how-to-create-and-send-envelopes-with-documenso"
+        },
+        {
+          "text": "Documenso · repository",
+          "url": "https://github.com/documenso/documenso"
+        },
+        {
+          "text": "Gigwell · booking per artisti e agenzie",
+          "url": "https://www.gigwell.com/artist-booking-platform-software-system"
+        },
+        {
+          "text": "FullCalendar · demo",
+          "url": "https://fullcalendar.io/demos"
+        },
+        {
+          "text": "FullCalendar · esempi applicativi",
+          "url": "https://github.com/fullcalendar/fullcalendar-examples"
+        },
+        {
+          "text": "INPS · agibilità per lavoratori dello spettacolo",
+          "url": "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.50163.richiesta-di-agibilit-per-lavoratori-dello-spettacolo.html"
+        },
+        {
+          "text": "Uppy · dashboard di caricamento",
+          "url": "https://uppy.io/docs/dashboard/"
+        },
+        {
+          "text": "Bull Board · console delle code",
+          "url": "https://github.com/felixmosh/bull-board"
+        },
+        {
+          "text": "BullMQ · ripetizione dei lavori",
+          "url": "https://docs.bullmq.io/patterns/idempotent-jobs"
+        }
+      ]
+    },
+    {
+      "tabId": "t.c7vwgfi23tee",
+      "title": "Royalties e split",
+      "depth": 0,
+      "text": "Dalla riga del fornitore al rendiconto\nImportazione e abbinamento\nConservare il documento originale e identificare fornitore, account, cliente, periodo, valuta, importazione ed eventuale revisione. Ogni riga normalizzata conserva il riferimento alla riga sorgente, la data o il periodo di competenza, l’importo originale e la natura del ricavo: master DSP, publishing, connessi produttore, connessi AIE o YouTube. Conservare separatamente dati di utilizzo, ricavo maturato e pagamento ricevuto.\nPer il master cercare prima l’ISRC nel perimetro del cliente. Per il publishing usare il codice locale con la sua collecting o l’ISWC. Per i connessi verificare anche ruolo e mandato; per YouTube verificare account, canale, periodo e video quando disponibile. Titolo e artista suggeriscono candidati. Una corrispondenza incerta o un mandato contestato apre una riga in sospeso. Il catalog manager può motivare e registrare la risoluzione.\nRegola generale ed eccezione\nUna regola identifica cliente, catalogo, dominio di ricavo, base ripartibile, beneficiari e percentuali, periodo di efficacia e versione. L’eccezione identifica anche la registrazione o l’opera interessata. Per ogni riga selezionare prima il cliente e il dominio, poi la regola valida nel periodo di competenza. L’eccezione sul brano sostituisce integralmente la regola generale per quel perimetro. Una parità tra regole incompatibili sospende la riga con un errore esplicito.\nLe percentuali economiche devono totalizzare il 100% della base scelta. Le quote autoriali DEM/DRM e il compenso contrattuale sul master hanno finalità distinte. Una regola economica sul master non modifica un deposito editoriale. I ruoli A e B usati nel test sono beneficiari convenzionali: in produzione l’admin assegna le parti e i relativi contratti.\nNel catalogo sintetico, su due righe DSP da 100,00 euro ripartibili, R-00001 eredita 80/20 e produce 80,00 e 20,00 euro. R-00007 ha l’eccezione 65/35 e produce 65,00 e 35,00 euro. Totale del periodo: 145,00 euro al beneficiario A, 55,00 euro al beneficiario B, 200,00 euro riconciliati.\nChiusura, correzioni e controlli\nLe righe identiche all’interno di un file possono essere legittime. Distinguere il reinvio dello stesso file da righe uguali in posizioni diverse. Conservare identificativo fornitore quando disponibile, impronta del file e indice della riga. Una revisione dello statement deve dichiarare se sostituisce il precedente o lo integra.\nPer ogni valuta riconciliare il totale ripartibile con la somma di attribuzioni e importi sospesi. Arrotondare soltanto al livello previsto dal rendiconto e assegnare i centesimi residui con una regola deterministica e tracciata. Conservare segno e origine degli storni. Per conversioni valuta conservare tasso, data, fonte e importi sulle due basi.\nL’anteprima mostra importato, attribuito, sospeso, rettifiche e differenza. L’approvazione di Giacomo congela righe, regole e valori del periodo. Dopo la chiusura una variazione genera una rettifica collegata all’operazione originale. Anticipi, spese recuperabili, compensazioni tra domini e disposizioni di pagamento restano funzioni da specificare su un contratto di esempio prima di abilitarle.\nCollegamento con contratti e live\nOgni regola economica può richiamare la versione firmata del contratto da cui deriva. Un rinnovo propone una nuova decorrenza e lascia tracciabili le condizioni applicate nei periodi chiusi. Quando si abilita la contabilità live, identificare cachet, commissione di booking e importi da liquidare per evento con una fonte di ricavo dedicata, distinta dai flussi DSP, publishing, NR e YouTube.\n",
+      "links": []
+    },
+    {
+      "tabId": "t.pb69sxdrvc8j",
+      "title": "Brody e OpenClaw",
+      "depth": 0,
+      "text": "Brody, archivio e gestione continuativa\nCaricamento e ciclo di due ore\nLa GUI restituisce un ID subito dopo la ricezione su Brody. Il record passa da «Ricevuto» a «In coda», «In trasferimento», «Verificato» e «Archiviato». Un processo ogni due ore prende in carico i file pronti. Il cliente vede l’esito e può distinguere la ricezione dall’archiviazione definitiva.\nDestinazione logica: area oma del servizio FTP di pianodivino.com. Identificare host, protocollo protetto disponibile, percorso fisico ed eventuale distinzione fra directory privata e radice web prima del collegamento reale. Conservare maiuscole e minuscole concordate: /OMA per la GUI e /oma per l’archivio. Gli URL pubblici di anteprima non espongono il percorso dei master.\nUsare cliente, categoria, ID file e versione per costruire un percorso stabile. Caricare con nome provvisorio, verificare dimensione e impronta SHA-256 dei byte remoti, quindi finalizzare il file e registrare l’esito nel database. Se il servizio non offre verifica remota dell’impronta, rileggere il file in streaming per calcolarla. La pulizia locale opera soltanto sulle versioni archiviate e verificate.\nUn errore conserva la copia locale e rimette il lavoro in coda con attesa progressiva. Prima di ritentare verificare se la versione è già presente e integra. Alla soglia di spazio minimo sospendere nuove ricezioni, mostrare il motivo e avvisare l’admin. Distinguere archivio operativo da copia di sicurezza e provare il ripristino di database, file e collegamenti.\nIl MASTER e la salute dei dati\nIl GSheet MASTER privato contiene una replica integrale dei cataloghi, con identificativo cliente su ogni riga. Replicare registrazioni, opere, codici, relazioni, soggetti e ruoli, uscite e tracklist, mandati e regole applicabili, collegamenti YouTube e riferimenti ai file. I contenuti binari restano nell’archivio. Le righe di rendiconto costituiscono un insieme distinto dal catalogo.\nAggiungere al MASTER le schede Clienti e fogli, Code, Anomalie, Approvazioni, Esecuzioni e Stato repliche. Per ogni tabella registrare ultima versione replicata, conteggio sorgente/destinazione e differenze rilevate. Un record archiviato conserva il proprio stato anche nella replica. La vista amministrativa deve esporre in modo evidente un catalogo incompleto o in ritardo.\nLa crescita va misurata sul numero di celle effettive. Prima di esaurire la capacità del file, OpenClaw propone all’admin una strategia di partizionamento che preservi l’indice centrale e la copia completa. Una replica parziale deve essere dichiarata tale. Scritture amministrative sul MASTER e sul foglio cliente usano gli stessi controlli di versione della GUI.\nMandato a OpenClaw\nOpenClaw coordina prima la costruzione per fasi e poi l’esercizio H24. Ogni incarico ha un ID, un cliente, un responsabile, uno stato, un numero di tentativi e un risultato verificabile. L’agente non deve confondere il successo di una chiamata con la conferma ricevuta da un partner.\nCatalogo e publishing — cura anagrafiche, abbinamenti ISRC–opera, codici collecting ed esiti CWR. Distribuzione e media — cura file, archivio, tracklist e preparazione delle consegne. Diritti connessi — cura mandati, ruoli e pratiche di produttori e AIE. YouTube — cura fonti AdSense, canali, video e riconciliazione; gestirà il CMS quando disponibile. Royalties — esegue import, matching, simulazione e quadratura. Operazioni e repliche — verifica salute di Brody, copie, spazio, code, fogli privati e MASTER.\nI sub-agent possono aggiornare i dati nei rispettivi ambiti con tracciamento. Gli split seguono le istruzioni dell’admin. Invii esterni, depositi, reclami e chiusure richiedono l’approvazione di Giacomo su un’istantanea identificata. Se il contenuto o il destinatario cambia dopo l’approvazione, la pratica torna in coda. Il trasferimento tecnico periodico verso l’archivio OMA rientra nelle operazioni già autorizzate.\nControlli pianificati, trasferimenti e quadrature usano procedure deterministiche. Usare il modello gratuito solo per i compiti interpretativi. Al raggiungimento della quota, accodare le attività che richiedono il modello e continuare i controlli ordinari. Mostrare ultimo controllo riuscito e anzianità del lavoro più vecchio; un allarme esterno per assenza del segnale consente di rilevare anche l’arresto di Brody.\nPresidio contratti e booking\nIl sub-agent Contratti prepara le buste e monitora scadenze, ricevute e versioni. Il sub-agent Booking e live verifica sovrapposizioni, completezza delle schede evento e pratiche in scadenza. Entrambi possono operare per tutti i clienti nei limiti del mandato dell’admin. Le richieste di firma, i solleciti esterni e le trasmissioni agli enti entrano nella coda di approvazione di Giacomo. Un errore tecnico dopo l’invio richiede riconciliazione con il destinatario prima di ripetere l’operazione.\n",
+      "links": []
+    },
+    {
+      "tabId": "t.cr0o1smz4en6",
+      "title": "Collaudo e riferimenti",
+      "depth": 0,
+      "text": "Collaudo del catalogo armonizzato\nAprire il catalogo sintetico di collaudo [https://docs.google.com/spreadsheets/d/1OA66jaRniZ81QfQffG8lM_NmwF3n28Co6wBirGG4LtI/edit] nella cartella Gente del catalogo [https://drive.google.com/drive/folders/1_9uZKxQirl3tZV_nebRVAXf3PtvsaaYc]. Il file contiene 6 cataloghi, 600 soggetti fittizi, 12.000 registrazioni, 9.000 opere, 18.000 partecipazioni editoriali e 1.320 uscite. I valori sono costruiti per esercitare le relazioni e il matching. Gli identificativi simulati e i lotti di prova devono restare esclusi dai canali di produzione.\nCasi con esito atteso\nIncisione e cover. R-00001 e R-09001 hanno ISRC diversi e rimandano entrambe a O-00001. Cercando il titolo, la workstation presenta due registrazioni distinguibili. Aprendo l’opera si ritrovano entrambe.\nMedley. R-00100 deve mostrare O-00100 e O-00106. Nei ricavi master l’ISRC identifica una registrazione; la presenza di due opere non raddoppia l’importo. Un eventuale riparto editoriale tra le due opere richiede una regola propria.\nRiutilizzo del master. R-00001 è presente nell’album U-00001 e nel singolo U-01201. La ricerca ISRC restituisce una registrazione con due uscite. Rimuovere la posizione di una tracklist lascia intatto l’altro collegamento.\nDeposito in attesa. O-00005 ha un codice locale di repertorio e l’ISWC vuoto. Il catalogo mantiene l’opera e i collegamenti; la GUI segnala il campo mancante solo nei flussi che lo richiedono.\nRendiconto e duplicati. Importare «Ricavi di prova» e verificare 145/55 euro complessivi, poi ripetere l’importazione: nessun nuovo accredito. In una copia di prova sostituire un ISRC con un valore ignoto. L’importo diventa sospeso, compare nella quadratura e resta fuori dall’importo da pubblicare fino alla risoluzione.\nReplica e isolamento. Confrontare tutti gli ID e i collegamenti di ciascun catalogo con la copia MASTER. Provare una ricerca da un account cliente su un ISRC appartenente a un altro spazio. Il risultato deve rispettare i diritti del cliente, anche tramite collegamento diretto o esportazione.\nFonti per il lavoro di OpenClaw\nGente del catalogo — usare la struttura della matrice ISRC, dell’elenco depositi, delle quote e del percorso NR per mappare i dati reali. Materiali CWR [https://drive.google.com/drive/folders/11UR99LAKNE3It9O22hetO_mW1p4liTjs] — il template distingue opera, partecipante, IPI, qualifica, DEM, DRM e collecting. I riferimenti reali servono per la forma dei dati; l’ambiente di prova impiega soggetti inventati.\nRightsRhythms su GitHub [https://github.com/glaucogaribaldi/rights-rhythms-12] e progetto Lovable [https://lovable.dev/projects/06bce189-2f42-4a11-8479-a5c1483e721b] — precedente storico per la distinzione tra products e assets. Stardust Distro [https://github.com/daddykev/stardust-distro] — riferimento principale per wizard di release, versioni, ciclo di consegna e attività pendenti. Good Faith [https://github.com/tedrubin80/goodfaith] — seguire il tragitto da statement importato a beneficiario e rendiconto.\nDDEX Workbench [https://github.com/daddykev/ddex-workbench] — esempi di validazione ERN e presentazione di errori e avvisi. sshaw/ddex [https://github.com/sshaw/ddex] — esempi Ruby di lettura e scrittura di messaggi. Guida ufficiale DDEX [https://kb.ddex.net/implementing-each-standard/] — selezionare la famiglia di messaggi, il profilo e la versione effettivamente supportati dal destinatario. Servizi informativi CISAC [https://www.cisac.org/services/information-services] e guida CWR di CMRRA [https://www.cmrra.org/music-publishers/common-works-registration-cwr/] — verificare tracciati, identificativi e modalità del destinatario prima di attivare i depositi.\nRevelator per etichette [https://revelator.com/solutions/for-labels] e documentazione Revelator [https://docs.revelator.com/] — studiare i percorsi tra catalogo, diritti, distribuzione e contabilità. Orchard di SFG5453 [https://github.com/SFG5453/Orchard#building-from-source] — riferimento visivo per player e anteprime. librosa [https://github.com/librosa/librosa] e documentazione beat_track [https://librosa.org/doc/latest/api/generated/librosa.beat.beat_track.html] — arricchimento BPM con provenienza e possibilità di correzione. Guida YouTube ai ricavi [https://support.google.com/youtube/answer/72902?hl=it] — distinguere stime analitiche e importi definitivi AdSense nelle viste e nei calcoli.\nGeneratore CWR, contratti e live\nAprire CWR_Generator [https://drive.google.com/drive/folders/11UR99LAKNE3It9O22hetO_mW1p4liTjs] e il modello di generazione CWR [https://docs.google.com/spreadsheets/d/1Mnf4-cCmlsCfZm206BaRyUsbNPb4qOtpx1BgLrLsakE/edit?usp=drivesdk] in Drive. Il modello descrive posizioni, lunghezze e campi quota numerici di cinque caratteri, fra cui SPU/SWR per la titolarità e SPT/SWT per l’incasso. La guida di denominazione [https://docs.google.com/document/d/1-7Mnpzx40Y4O1-nTszlQbEf6aySYYbLt/edit?usp=drivesdk&ouid=109142380318210687138&rtpof=true&sd=true] mostra un esempio V2.1: verificare nome, destinatario, versione e sequenza sul profilo effettivamente attivato. Per le regole di formato consultare la specifica CWR 2.2 [https://www.gema.de/documents/20121/1372120/CWR_version_2-2_functional-specifications-pdf/017e0f83-09d4-1764-6c51-c5e36557d5d4]. Per l’agibilità consultare il servizio INPS per i lavoratori dello spettacolo [https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.50163.richiesta-di-agibilit-per-lavoratori-dello-spettacolo.html].\nTest di accettazione CWR: convertire 12/24 in 05000 e 16,67% in 01667; rileggere il file generato e ricostruire gli importi percentuali. Verificare anche la gestione dei resti su 4/24 e il mantenimento della quota originale. Il risultato atteso va controllato sul file a larghezza fissa e sul riscontro della collecting.\nTest contratti e booking: predisporre un contratto a due firme, modificare una bozza dopo l’approvazione e verificare che serva una nuova approvazione. Collegare un evento al contratto completato e a due lavoratori distinti. Cambiare la data e verificare il riesame della pratica. Un certificato caricato per un’altra data o per un altro cliente non deve chiudere automaticamente la pratica.\n",
+      "links": [
+        {
+          "text": "catalogo sintetico di collaudo",
+          "url": "https://docs.google.com/spreadsheets/d/1OA66jaRniZ81QfQffG8lM_NmwF3n28Co6wBirGG4LtI/edit"
+        },
+        {
+          "text": "Gente del catalogo",
+          "url": "https://drive.google.com/drive/folders/1_9uZKxQirl3tZV_nebRVAXf3PtvsaaYc"
+        },
+        {
+          "text": "Materiali CWR",
+          "url": "https://drive.google.com/drive/folders/11UR99LAKNE3It9O22hetO_mW1p4liTjs"
+        },
+        {
+          "text": "RightsRhythms su GitHub",
+          "url": "https://github.com/glaucogaribaldi/rights-rhythms-12"
+        },
+        {
+          "text": "progetto Lovable",
+          "url": "https://lovable.dev/projects/06bce189-2f42-4a11-8479-a5c1483e721b"
+        },
+        {
+          "text": "Stardust Distro",
+          "url": "https://github.com/daddykev/stardust-distro"
+        },
+        {
+          "text": "Good Faith",
+          "url": "https://github.com/tedrubin80/goodfaith"
+        },
+        {
+          "text": "DDEX Workbench",
+          "url": "https://github.com/daddykev/ddex-workbench"
+        },
+        {
+          "text": "sshaw/ddex",
+          "url": "https://github.com/sshaw/ddex"
+        },
+        {
+          "text": "Guida ufficiale DDEX",
+          "url": "https://kb.ddex.net/implementing-each-standard/"
+        },
+        {
+          "text": "Servizi informativi CISAC",
+          "url": "https://www.cisac.org/services/information-services"
+        },
+        {
+          "text": "guida CWR di CMRRA",
+          "url": "https://www.cmrra.org/music-publishers/common-works-registration-cwr/"
+        },
+        {
+          "text": "Revelator per etichette",
+          "url": "https://revelator.com/solutions/for-labels"
+        },
+        {
+          "text": "documentazione Revelator",
+          "url": "https://docs.revelator.com/"
+        },
+        {
+          "text": "Orchard di SFG5453",
+          "url": "https://github.com/SFG5453/Orchard#building-from-source"
+        },
+        {
+          "text": "librosa",
+          "url": "https://github.com/librosa/librosa"
+        },
+        {
+          "text": "documentazione beat_track",
+          "url": "https://librosa.org/doc/latest/api/generated/librosa.beat.beat_track.html"
+        },
+        {
+          "text": "Guida YouTube ai ricavi",
+          "url": "https://support.google.com/youtube/answer/72902?hl=it"
+        },
+        {
+          "text": "CWR_Generator",
+          "url": "https://drive.google.com/drive/folders/11UR99LAKNE3It9O22hetO_mW1p4liTjs"
+        },
+        {
+          "text": "modello di generazione CWR",
+          "url": "https://docs.google.com/spreadsheets/d/1Mnf4-cCmlsCfZm206BaRyUsbNPb4qOtpx1BgLrLsakE/edit?usp=drivesdk"
+        },
+        {
+          "text": "guida di denominazione",
+          "url": "https://docs.google.com/document/d/1-7Mnpzx40Y4O1-nTszlQbEf6aySYYbLt/edit?usp=drivesdk&ouid=109142380318210687138&rtpof=true&sd=true"
+        },
+        {
+          "text": "specifica CWR 2.2",
+          "url": "https://www.gema.de/documents/20121/1372120/CWR_version_2-2_functional-specifications-pdf/017e0f83-09d4-1764-6c51-c5e36557d5d4"
+        },
+        {
+          "text": "servizio INPS per i lavoratori dello spettacolo",
+          "url": "https://www.inps.it/it/it/dettaglio-scheda.it.schede-servizio-strumento.schede-servizi.50163.richiesta-di-agibilit-per-lavoratori-dello-spettacolo.html"
+        }
+      ]
+    },
+    {
+      "tabId": "t.kb87euz72dyg",
+      "title": "Contratti e firme",
+      "depth": 0,
+      "text": "Contratti e firme per cliente\nOgni cliente dispone di un fascicolo contratti accessibile dalla GUI. L’admin vede tutti i fascicoli, gestisce i modelli, corregge le bozze, configura i firmatari e approva ogni invio. La scheda contratto mostra subito oggetto, parti, versione, stato delle firme, prossimo firmatario e scadenza.\nDalla bozza al documento firmato\nScegliere modello e cliente. Compilare i campi con l’anagrafica già presente, collegare catalogo, opere, registrazioni o date live e assegnare alle parti ruolo, ordine di firma e campi obbligatori. Esempi di modello: distribuzione, licenza master, cessione editoriale, mandato NR, management e booking.\nAl comando «Prepara per la firma» generare un PDF con identificativo di versione e impronta. Mostrare un’anteprima del documento e dei destinatari. Dopo l’approvazione amministrativa aprire la busta presso il servizio di firma scelto o registrare il percorso manuale. Un firmatario esterno accede solo alla propria richiesta. Il fornitore e il livello di firma richiesto sono configurabili per tipologia di contratto.\nRegistrare gli stati bozza, da approvare, inviata, parzialmente firmata, completata, rifiutata, scaduta o annullata. Ogni firma conserva firmatario, versione e data dell’evidenza. Una modifica al testo dopo l’invio richiede una nuova versione e una nuova busta; le firme della versione precedente restano nel relativo storico. Lo stato «Completata» richiede il documento finale e l’evidenza delle firme richieste.\nDati e schermate\nContratto identifica cliente, tipo, parti, oggetto, decorrenza, termine, rinnovo e responsabile. Versione conserva modello utilizzato, contenuto, file e impronta. Busta di firma collega la versione ai firmatari, all’ordine e agli eventi ricevuti. Conservare PDF finale, ricevute ed eventuale certificato di completamento nell’archivio privato e collegarli al database mediante ID.\nLa lista «Da firmare» filtra per cliente, parte, stato e scadenza. Dalla scheda contratto si aprono mandato, opere, registrazioni, eventi e regole economiche collegate. Una clausola di riparto estratta dal documento resta una proposta fino alla verifica dell’admin. OpenClaw segnala le scadenze e prepara i solleciti per l’approvazione.\n",
+      "links": []
+    },
+    {
+      "tabId": "t.zfd0yhkl6yix",
+      "title": "Calendario booking e live",
+      "depth": 0,
+      "text": "Calendario booking e pratiche live\nPer ogni cliente il calendario riunisce opzioni, concerti confermati, prove e scadenze amministrative. Giacomo dispone di una vista globale per artista, cliente, venue, responsabile e stato. La vista agenda mette in evidenza le prossime date con contratto da firmare, documenti mancanti o pratica da verificare.\nDall’opzione alla chiusura della data\nCreare una data con artista o formazione, organizzatore o committente, luogo, fuso orario, orari di convocazione e spettacolo, responsabile e scadenza dell’opzione. Collegare contratto di booking, cachet pattuito, valuta, commissione e condizioni di cancellazione. Le viste giorno, settimana e mese segnalano sovrapposizioni di artisti e personale e permettono di risalire al dettaglio.\nLo stato dell’evento segue opzione, confermato, svolto, chiuso o annullato. La conferma della data e l’avanzamento della pratica amministrativa sono indipendenti. Ogni ingaggio collega un lavoratore all’evento con ruolo, periodo di prestazione, impresa o committente e dati strettamente necessari. Una tournée riutilizza le anagrafiche e mantiene luoghi, lavoratori e documenti distinti per data.\nPratiche INPS spettacolo (ex ENPALS)\nDalla scheda evento il responsabile valuta l’applicabilità della pratica di agibilità e registra il soggetto tenuto all’adempimento, l’eventuale delegato, i lavoratori, il luogo, il periodo e la motivazione. Conservare gli stati «Da verificare», «Non applicabile» con motivazione, «Da preparare», «Pronta per approvazione», «Presentata», «Certificato acquisito» o «Da integrare». Registrare scadenza e fonte della scadenza, protocollo, ricevuta ed eventuale certificato.\nOpenClaw precompila dal booking e segnala campi mancanti. L’admin approva la trasmissione; la presentazione avviene tramite soggetto abilitato e canale INPS disponibile. Se il flusso è manuale, l’operatore registra gli estremi e allega la ricevuta. La scheda distingue bozza, presentazione e certificato acquisito. Variazioni di date, luogo o lavoratori riaprono la verifica e mantengono lo storico dei documenti precedenti.\nGestione operativa della data\nLa scheda raccoglie contatti promoter e venue, scheda tecnica, orari, call sheet, setlist, documenti e consuntivo del cachet. Ogni incaricato vede le informazioni pertinenti al proprio ruolo. Dalla data si raggiungono fascicolo contrattuale, squadra, pratiche e stato degli incassi; dal fascicolo cliente si possono ricostruire tutte le date collegate.\n",
+      "links": []
+    }
+  ]
+}
