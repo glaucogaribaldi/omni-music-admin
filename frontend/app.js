@@ -2,7 +2,7 @@
 const $=id=>document.getElementById(id);
 const esc=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const sample=location.protocol==='file:';
-const sections={Catalog:['Products','Recordings'],Publishing:['Works'],Royalties:['Statements','Allocations','Split rules'],Operations:['Contracts','Live calendar','Approvals','Agent jobs','YouTube']};
+const sections={Overview:[],Catalog:['Products','Recordings'],Publishing:['Works'],Royalties:['Statements','Allocations','Split rules'],Operations:['Contracts','Live calendar','Approvals','Agent jobs','YouTube']};
 const config={
  Products:['releases','uscita_id',[['Product','titolo'],['Product ID','uscita_id'],['Type','formato'],['Barcode','upc_ean'],['Release date','data_uscita'],['Tracks','num_tracce'],['Client','cliente_id'],['Delivery status','stato_ddex']]],
  Recordings:['recordings','registrazione_id',[['Recording','titolo'],['ISRC','isrc_normalized'],['Artist','artista_nome'],['Version','versione'],['Client','cliente_id'],['Products','num_uscite']]],
@@ -37,7 +37,7 @@ function value(row,key){const x=row[key];if(x==null||x==='')return '—';if(tr[x
 let area='Catalog',tab='Products',offset=0,total=0,items=[],seq=0,editClient=null,columns={},timer;
 const size=25;
 function buttons(el,list,active,handler){el.replaceChildren();for(const name of list){const b=document.createElement('button');b.textContent=name;b.setAttribute('aria-current',String(name===active));b.onclick=()=>handler(name);el.append(b)}}
-function navigate(a,t){area=a;tab=t;offset=0;$('crumb').textContent=a.toUpperCase();$('description').textContent=({Catalog:'Manage your catalog and releases.',Publishing:'Explore your works and rights.',Royalties:'Review statements and allocations.',Operations:'Manage contracts, live events and approvals.'})[a];document.querySelectorAll('.productFilter').forEach(el=>el.hidden=t!=='Products');$('from').value=$('delivery').value='';$('heading').textContent=area;buttons($('nav'),Object.keys(sections),area,n=>navigate(n,sections[n][0]));buttons($('tabs'),sections[area],tab,n=>navigate(area,n));$('search').value='';const options=t==='Works'?[['','All works'],['missing_iswc','Awaiting ISWC']]:t==='Recordings'?[['','All recordings'],['shared_master','Shared master'],['missing_iswc','Awaiting ISWC']]:t==='Products'?[['','All types'],['Album','Album'],['Single','Single'],['EP','EP']]:[];$('filterLabel').hidden=!options.length;$('filter').innerHTML=options.map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('');load()}
+function navigate(a,t){area=a;tab=t;offset=0;$('overview').hidden=a!=='Overview';$('catalogPanel').hidden=a==='Overview';$('crumb').textContent=a.toUpperCase();$('description').textContent=({Overview:'Your catalog at a glance.',Catalog:'Manage your catalog and releases.',Publishing:'Explore your works and rights.',Royalties:'Review statements and allocations.',Operations:'Manage contracts, live events and approvals.'})[a];document.querySelectorAll('.productFilter').forEach(el=>el.hidden=t!=='Products');$('from').value=$('delivery').value='';$('heading').textContent=area;buttons($('nav'),Object.keys(sections),area,n=>navigate(n,sections[n][0]));if(a==='Overview'){showOverview();return}buttons($('tabs'),sections[area],tab,n=>navigate(area,n));$('search').value='';const options=t==='Works'?[['','All works'],['missing_iswc','Awaiting ISWC']]:t==='Recordings'?[['','All recordings'],['shared_master','Shared master'],['missing_iswc','Awaiting ISWC']]:t==='Products'?[['','All types'],['Album','Album'],['Single','Single'],['EP','EP']]:[];$('filterLabel').hidden=!options.length;$('filter').innerHTML=options.map(([v,l])=>'<option value="'+v+'">'+l+'</option>').join('');load()}
 async function api(path,params){const endpoint='/api/'+path+(params?'?'+new URLSearchParams(params):'');const url=window.OMA_USE_PHP_PROXY||['pianodivino.com','www.pianodivino.com'].includes(location.hostname)?'proxy.php?__ep='+encodeURIComponent(endpoint):window.OMA_API_BASE?window.OMA_API_BASE+endpoint:'.'+endpoint;const r=await fetch(url,{headers:{'Authorization':'Bearer '+(window.OMA_ACTIVE_TOKEN||''),'X-OMA-Client':$('client').value||'C-00001','X-OMA-User':'giacomo.admin@pianodivino.com'}});if(!r.ok)throw Error('Request failed');return r.json()}
 function visible(){return config[tab][2].filter(([,k])=>!(columns[tab]||[]).includes(k))}
 async function load(){const ticket=++seq,p=config[tab],needle=$('search').value.trim(),client=$('client').value,filter=$('filter').value;
@@ -78,4 +78,26 @@ $('newRec').onclick=()=>{
 };
 $('new').onclick=()=>createWork();$('close').onclick=()=>$('detail').close();$('colbtn').onclick=()=>{modal('Visible columns','<div id="columns">'+config[tab][2].map(([l,k],i)=>'<label><input type="checkbox" data-k="'+k+'" '+(visible().some(x=>x[1]===k)?'checked ':'')+(!i?'disabled':'')+'>'+l+'</label>').join('')+'</div>');$('columns').onchange=()=>{columns[tab]=[...$('columns').querySelectorAll('input:not(:checked)')].map(n=>n.dataset.k);paint()}};
 $('search').oninput=()=>{clearTimeout(timer);timer=setTimeout(()=>{offset=0;load()},180)};$('delivery').onchange=$('from').onchange=$('filter').onchange=$('client').onchange=()=>{offset=0;load()};$('prev').onclick=()=>{offset-=size;load()};$('next').onclick=()=>{offset+=size;load()};
-(async()=>{try{const overview=sample?{clients:[{cliente_id:'C-001'},{cliente_id:'C-002'}]}:await api('overview');for(const c of overview.clients){$('client').add(new Option(c.cliente_id,c.cliente_id))}editClient=overview.edit_client||null;if(editClient)$('client').value=editClient;$('mode').textContent=sample?'Design preview':editClient?'Client workspace':'Read-only catalog'}catch{$('mode').textContent='Offline'}navigate('Catalog','Products');const id=new URLSearchParams(location.search).get('release');if(id&&!sample){try{const d=await api('releases/'+encodeURIComponent(id),{cliente_id:editClient||'ALL'});await details(d.release)}catch{modal('Release unavailable','<p>Open a release from the catalog.</p>')}}})();
+(async()=>{try{const overview=sample?{clients:[{cliente_id:'C-001'},{cliente_id:'C-002'}]}:await api('overview');for(const c of overview.clients){$('client').add(new Option(c.cliente_id,c.cliente_id))}editClient=overview.edit_client||null;if(editClient)$('client').value=editClient;$('mode').textContent=sample?'Design preview':editClient?'Client workspace':'Read-only catalog'}catch{$('mode').textContent='Offline'}navigate('Overview',null);const id=new URLSearchParams(location.search).get('release');if(id&&!sample){try{const d=await api('releases/'+encodeURIComponent(id),{cliente_id:editClient||'ALL'});await details(d.release)}catch{modal('Release unavailable','<p>Open a release from the catalog.</p>')}}})();
+
+$('viewCatalog').onclick=()=>navigate('Catalog','Products');
+async function showOverview() {
+  const box=$('metrics'), latest=$('latest');
+  box.innerHTML='<p class="note">Loading your workspace…</p>';
+  latest.innerHTML='';
+  try {
+    const overview=sample?{metrics:{total_recordings:fixture.Recordings.length,total_works:fixture.Works.length,total_releases:fixture.Products.length,pending_approvals:0}}:await api('overview',{cliente_id:$('client').value});
+    const data=sample?{items:fixture.Products.slice(0,4)}:await api('releases',{cliente_id:$('client').value,limit:4});
+    if(area!=='Overview')return;
+    const metrics=[['Recordings','total_recordings'],['Works','total_works'],['Releases','total_releases'],['Pending approvals','pending_approvals']];
+    box.innerHTML=metrics.map(([label,key])=>'<div class="metric"><span>'+label+'</span><strong>'+esc(Number(overview.metrics[key]||0).toLocaleString('en-US'))+'</strong></div>').join('');
+    for(const release of data.items){
+      const card=document.createElement('button');card.className='release-card';
+      const url=coverUrl(release);
+      card.innerHTML=(url?'<img alt="" src="'+esc(url)+'">':'<span class="release-placeholder">♫</span>')+'<strong>'+esc(value(release,'titolo'))+'</strong><span>'+esc(value(release,'formato'))+' · '+esc(value(release,'data_uscita'))+'</span>';
+      card.onclick=()=>{navigate('Catalog','Products');details(release)};
+      latest.append(card);
+    }
+    if(!data.items.length)latest.textContent='No releases found.';
+  }catch{box.innerHTML='<p class="note">Sign in to view your workspace.</p>';latest.textContent=''}
+}
