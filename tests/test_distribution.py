@@ -99,7 +99,7 @@ class DistributionTests(unittest.TestCase):
 
     def test_archive_requires_remote_hash(self):
         a=self.put("release",self.album,"artwork","album.jpg",jpeg())
-        row=(a["file_id"],self.client,"artwork",a["sha256"])
+        row=(a["file_id"],self.client,"artwork",a["sha256"],a["bytes"])
         class FTP:
             def cwd(self,path): pass
             def storbinary(self,command,stream,blocksize): self.data=stream.read()

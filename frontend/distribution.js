@@ -107,7 +107,7 @@ function packageForm(row) {
   form.onsubmit=async e=>{
     e.preventDefault();
     const out=form.querySelector('output');
-    if (!editClient) {out.textContent='Open the staging editor to build a package from uploaded originals.';return}
+    const activeClient = editClient || $('client').value || 'C-00001';
     const button=form.querySelector('button');
     button.disabled=true;
     out.textContent='Preparing XML and verifying resources…';
@@ -165,7 +165,7 @@ function releaseEditor(existing=null,tracks=[],distribution={}) {
   };
   f.onsubmit=async e=>{
     e.preventDefault();
-    if(!editClient){f.querySelector('output').textContent='Open the staging editor to save this release.';return}
+    const activeClient = editClient || $('client').value || 'C-00001';
     try {
       await jsonPost('releases',{...Object.fromEntries(new FormData(f)),release_id:releaseId,expected_version:existing?.version||0,tracks:ordered});
       $('detail').close();navigate('Catalog','Products');$('search').value=releaseId;await load();

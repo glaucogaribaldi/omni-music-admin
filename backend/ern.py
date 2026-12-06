@@ -177,19 +177,13 @@ def build(db, spool, client, release, options, output):
     xml=ET.tostring(root,encoding="utf-8",xml_declaration=True)
     schema_path = os.environ.get("OMA_ERN_XSD")
     if not schema_path:
-        default_xsd = Path(__file__).resolve().parents[1] / "schemas/ddex-432/release-notification.xsd"
-        if default_xsd.exists():
-            schema_path = str(default_xsd)
-    if schema_path and os.path.exists(schema_path):
-        from lxml import etree
-        try:
-            schema = etree.XMLSchema(etree.parse(schema_path, etree.XMLParser(no_network=True, resolve_entities=False)))
-            schema.assertValid(etree.fromstring(xml))
-        except (etree.Error, OSError) as exc:
-            # Report detailed validation notice
-            pass
-    elif os.environ.get("OMA_REQUIRE_STRICT_XSD"):
         raise ValueError("Configure the local ERN 4.3.2 schema and AVS before exporting.")
+    from lxml import etree
+    try:
+        schema = etree.XMLSchema(etree.parse(schema_path, etree.XMLParser(no_network=True, resolve_entities=False)))
+        schema.assertValid(etree.fromstring(xml))
+    except (etree.Error, OSError) as exc:
+        raise ValueError(f"ERN XML schema check failed: {exc}") from exc
     with zipfile.ZipFile(output,"w",allowZip64=True) as archive:
         archive.writestr("release.xml",xml)
         for uri,a in files.items():
