@@ -230,7 +230,7 @@ function resolveAudioInfo(row, assets = {}) {
     audioUrl,
     hasLocalStream,
     durationSec,
-    codecLabel: audio?.properties?.codec ? (audio.properties.codec.toUpperCase() + ' · ' + (audio.properties.sample_rate || 44100) + ' Hz') : '320 kbps CBR MP3'
+    codecLabel: audio?.properties?.codec ? (audio.properties.codec.toUpperCase() + (audio.properties.sample_rate ? ' · ' + audio.properties.sample_rate + ' Hz' : '')) : (audioId ? 'Audio Stream' : 'No audio')
   };
 }
 
@@ -384,27 +384,8 @@ function ensureGlobalPlayerBar() {
 }
 
 function playStudioSynthChime() {
-  try {
-    const AudioCtx = window.AudioContext || window.webkitAudioContext;
-    if (!AudioCtx) return;
-    if (!omaPlayer.synthCtx) omaPlayer.synthCtx = new AudioCtx();
-    const ctx = omaPlayer.synthCtx;
-    if (ctx.state === 'suspended') ctx.resume();
-    const now = ctx.currentTime;
-    const freqs = [220, 277.18, 329.63, 440];
-    freqs.forEach((f, idx) => {
-      const osc = ctx.createOscillator();
-      const gain = ctx.createGain();
-      osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
-      osc.frequency.setValueAtTime(f, now + idx * 0.06);
-      gain.gain.setValueAtTime(0.001, now + idx * 0.06);
-      gain.gain.exponentialRampToValueAtTime(0.04, now + idx * 0.06 + 0.04);
-      gain.gain.exponentialRampToValueAtTime(0.0001, now + idx * 0.06 + 0.75);
-      osc.connect(gain);
-      gain.connect(ctx.destination);
-      osc.start(now + idx * 0.06);
-      osc.stop(now + idx * 0.06 + 0.8);
-    });
+  console.info("No audio stream available for playback.");
+});
   } catch {
     // Web Audio optional
   }
@@ -506,7 +487,7 @@ async function toggleTrackPlayback(track, assets = {}) {
   gp.hidden = false;
   gp.querySelector('#gpTitle').textContent = track.titolo || track.registrazione_id || 'Untitled Track';
   gp.querySelector('#gpArtist').textContent = (track.artista_nome || track.cliente_id || 'OMA Artist') + (track.isrc_normalized ? ' · ' + track.isrc_normalized : '');
-  gp.querySelector('#gpBadge').textContent = info.hasLocalStream ? '320 kbps CBR' : 'Studio Preview';
+  gp.querySelector('#gpBadge').textContent = info.hasLocalStream ? (info.codecLabel || 'Audio Stream') : 'No audio';
   const gpImg = gp.querySelector('#gpCover');
   const rawCover = coverUrl(track);
   if (rawCover) {
@@ -541,12 +522,13 @@ async function toggleTrackPlayback(track, assets = {}) {
     }
   }
 
-  // Fallback to Web Audio studio preview so scrubbing & waveform always function
-  omaPlayer.usingSynth = true;
-  omaPlayer.isPlaying = true;
-  playStudioSynthChime();
-  startWaveformLoop();
+  // Honest fail-closed: do NOT synthesize sound or pretend playback
+  omaPlayer.usingSynth = false;
+  omaPlayer.isPlaying = false;
+  stopWaveformLoop();
   syncAllPlayerViews();
+  const statusEl = document.getElementById("assetStatus");
+  if (statusEl) statusEl.textContent = "No audio stream available for this master.";
 }
 
 function syncAllPlayerViews() {

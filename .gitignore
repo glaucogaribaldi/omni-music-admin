@@ -8,3 +8,11 @@ __pycache__/
 
 config/*.key
 config/*.json
+
+data/*.db
+data/*.db-shm
+data/*.db-wal
+data/*.media/
+data/spool/
+data/cache/
+*.env

@@ -146,38 +146,101 @@ class OMARequestHandler(BaseHTTPRequestHandler):
 
             if path.startswith("/api/audio/"):
                 fid = path.split("/api/audio/")[1].split("?")[0].strip()
-                row = cur.execute("""SELECT m.file_id, m.original_name, m.cliente_id, m.byte_size
-                    FROM media_files m WHERE m.file_id=? AND m.kind="audio" """, (fid,)).fetchone()
+                row = cur.execute("""SELECT m.file_id, m.original_name, m.cliente_id, m.byte_size, m.archive_path, m.state
+                    FROM media_files m WHERE m.file_id=? AND m.kind='audio' """, (fid,)).fetchone()
                 if not row:
-                    self.send_error(404)
+                    self.send_error(404, "Audio asset not found")
                     return
                 media_cli = row["cliente_id"]
                 if not user_auth["is_global_admin"] and media_cli not in user_auth["accessible_clients"]:
-                    self.send_error(403)
+                    self.send_error(403, "Access denied to audio asset")
                     return
+
                 audio_dir = Path(BASE_DIR) / "data" / "spool" / "audio"
                 candidates = [
                     audio_dir / row["original_name"],
                     audio_dir / f"{fid}.mp3",
-                    Path(BASE_DIR) / "data" / "spool" / fid
+                    Path(BASE_DIR) / "data" / "spool" / fid,
+                    Path(BASE_DIR) / f"{fid}"
                 ]
-                audio_file = next((p for p in candidates if p.exists()), None)
+                audio_file = next((p for p in candidates if p.exists() and p.is_file()), None)
                 if not audio_file and audio_dir.exists():
-                    matched = list(audio_dir.glob(f"*{fid}*"))
+                    matched = [p for p in audio_dir.glob(f"*{fid}*") if p.is_file()]
                     if matched:
                         audio_file = matched[0]
+
                 if not audio_file:
-                    self.send_error(404)
+                    if row["archive_path"] and row["state"] in ("verified", "archived"):
+                        try:
+                            from media_archive import connection
+                            with connection() as ftp:
+                                spool_dl = audio_dir / f"{fid}.part"
+                                audio_dir.mkdir(parents=True, exist_ok=True)
+                                with open(spool_dl, "wb") as f_dst:
+                                    ftp.retrbinary("RETR " + row["archive_path"], f_dst.write, blocksize=262144)
+                                final_audio = audio_dir / f"{fid}.mp3"
+                                spool_dl.rename(final_audio)
+                                audio_file = final_audio
+                        except Exception:
+                            audio_file = None
+
+                if not audio_file or not audio_file.exists():
+                    self.send_error(404, "Audio file missing from local spool and remote archive")
                     return
-                audio_bytes = audio_file.read_bytes()
-                ctype = "audio/mpeg" if audio_file.suffix.lower() == ".mp3" else "audio/wav"
+
+                total_size = audio_file.stat().st_size
+                if total_size == 0:
+                    self.send_error(404, "Audio file is empty")
+                    return
+
+                ctype = "audio/mpeg" if audio_file.suffix.lower() == ".mp3" else ("audio/flac" if audio_file.suffix.lower() == ".flac" else "audio/wav")
+                range_header = self.headers.get("Range")
+
+                if range_header and range_header.startswith("bytes="):
+                    range_val = range_header[6:].strip()
+                    parts = range_val.split("-")
+                    try:
+                        start = int(parts[0]) if parts[0] else 0
+                        end = int(parts[1]) if len(parts) > 1 and parts[1] else total_size - 1
+                        if start >= total_size or end >= total_size or start > end:
+                            self.send_response(416, "Range Not Satisfiable")
+                            self.send_header("Content-Range", f"bytes */{total_size}")
+                            self.end_headers()
+                            return
+                        content_length = (end - start) + 1
+                        self.send_response(206, "Partial Content")
+                        self.send_header("Content-Type", ctype)
+                        self.send_header("Accept-Ranges", "bytes")
+                        self.send_header("Content-Range", f"bytes {start}-{end}/{total_size}")
+                        self.send_header("Content-Length", str(content_length))
+                        self.send_header("Cache-Control", "private, max-age=86400")
+                        self.end_headers()
+                        with open(audio_file, "rb") as f:
+                            f.seek(start)
+                            remaining = content_length
+                            while remaining > 0:
+                                chunk_size = min(65536, remaining)
+                                chunk = f.read(chunk_size)
+                                if not chunk:
+                                    break
+                                self.wfile.write(chunk)
+                                remaining -= len(chunk)
+                        return
+                    except (ValueError, IndexError):
+                        pass
+
                 self.send_response(200)
                 self.send_header("Content-Type", ctype)
                 self.send_header("Accept-Ranges", "bytes")
-                self.send_header("Content-Length", str(len(audio_bytes)))
+                self.send_header("Content-Length", str(total_size))
                 self.send_header("Cache-Control", "private, max-age=86400")
                 self.end_headers()
-                self.wfile.write(audio_bytes)
+                with open(audio_file, "rb") as f:
+                    while True:
+                        chunk = f.read(65536)
+                        if not chunk:
+                            break
+                        self.wfile.write(chunk)
                 return
 
             if path == "/api/overview":
