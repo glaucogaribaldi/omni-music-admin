@@ -109,20 +109,75 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     client_filter = 'ALL'
 
             if path.startswith("/api/artwork/"):
-                client=getattr(self.server,"edit_client",None)
-                row=None
-                if client:
-                    row=cur.execute("""SELECT thumbnail FROM asset_details JOIN media_files USING(file_id)
-                        WHERE file_id=? AND cliente_id=? AND kind='artwork'""",(path.split("/")[-1],client)).fetchone()
+                fid = path.split("/api/artwork/")[1].split("?")[0].strip()
+                row = cur.execute("""SELECT d.thumbnail, m.file_id, m.cliente_id, m.original_name, d.properties
+                    FROM media_files m LEFT JOIN asset_details d USING(file_id)
+                    WHERE m.file_id=? AND m.kind="artwork" """, (fid,)).fetchone()
                 if not row:
                     self.send_error(404)
                     return
+                media_cli = row["cliente_id"]
+                if not user_auth["is_global_admin"] and media_cli not in user_auth["accessible_clients"]:
+                    self.send_error(403)
+                    return
+                img_bytes = None
+                q_full = "full=1" in parsed.query
+                spool_img = Path(BASE_DIR) / "data" / "spool" / "covers" / f"{fid}.jpg"
+                if q_full and spool_img.exists():
+                    img_bytes = spool_img.read_bytes()
+                elif row["thumbnail"]:
+                    img_bytes = row["thumbnail"]
+                elif spool_img.exists():
+                    img_bytes = spool_img.read_bytes()
+                else:
+                    gen_spool = Path(BASE_DIR) / "data" / "spool" / fid
+                    if gen_spool.exists():
+                        img_bytes = gen_spool.read_bytes()
+                if not img_bytes:
+                    self.send_error(404)
+                    return
                 self.send_response(200)
-                self.send_header("Content-Type","image/jpeg")
-                self.send_header("Cache-Control","private, max-age=86400")
-                self.send_header("Content-Length",str(len(row[0])))
+                self.send_header("Content-Type", "image/jpeg")
+                self.send_header("Cache-Control", "private, max-age=86400")
+                self.send_header("Content-Length", str(len(img_bytes)))
                 self.end_headers()
-                self.wfile.write(row[0])
+                self.wfile.write(img_bytes)
+                return
+
+            if path.startswith("/api/audio/"):
+                fid = path.split("/api/audio/")[1].split("?")[0].strip()
+                row = cur.execute("""SELECT m.file_id, m.original_name, m.cliente_id, m.byte_size
+                    FROM media_files m WHERE m.file_id=? AND m.kind="audio" """, (fid,)).fetchone()
+                if not row:
+                    self.send_error(404)
+                    return
+                media_cli = row["cliente_id"]
+                if not user_auth["is_global_admin"] and media_cli not in user_auth["accessible_clients"]:
+                    self.send_error(403)
+                    return
+                audio_dir = Path(BASE_DIR) / "data" / "spool" / "audio"
+                candidates = [
+                    audio_dir / row["original_name"],
+                    audio_dir / f"{fid}.mp3",
+                    Path(BASE_DIR) / "data" / "spool" / fid
+                ]
+                audio_file = next((p for p in candidates if p.exists()), None)
+                if not audio_file and audio_dir.exists():
+                    matched = list(audio_dir.glob(f"*{fid}*"))
+                    if matched:
+                        audio_file = matched[0]
+                if not audio_file:
+                    self.send_error(404)
+                    return
+                audio_bytes = audio_file.read_bytes()
+                ctype = "audio/mpeg" if audio_file.suffix.lower() == ".mp3" else "audio/wav"
+                self.send_response(200)
+                self.send_header("Content-Type", ctype)
+                self.send_header("Accept-Ranges", "bytes")
+                self.send_header("Content-Length", str(len(audio_bytes)))
+                self.send_header("Cache-Control", "private, max-age=86400")
+                self.end_headers()
+                self.wfile.write(audio_bytes)
                 return
 
             if path == "/api/overview":
