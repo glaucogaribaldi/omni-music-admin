@@ -1,0 +1,17 @@
+{
+  "profile": "zav-draft/0",
+  "package_id": "DEMO-ZAV-1",
+  "revision": 1,
+  "works": [
+    {"id": "W1", "title": "Lettere dal porto", "writers": ["Ada Esempio", "Léo Démo"]},
+    {"id": "W2", "title": "Ritorno", "writers": ["Mia Esempio"]}
+  ],
+  "recordings": [
+    {"id": "R1", "title": "Lettere dal porto", "works": ["W1"], "artist": "Trio Demo", "producer": "Porto Demo Records"},
+    {"id": "R2", "title": "Ritorno", "works": ["W2"], "artist": "Mia Esempio", "producer": "Porto Demo Records"}
+  ],
+  "releases": [
+    {"id": "S1", "title": "Lettere dal porto", "upc": "000000000017", "tracks": [{"disc": 1, "position": 1, "recording": "R1"}]},
+    {"id": "A1", "title": "Cartoline", "upc": "000000000024", "tracks": [{"disc": 1, "position": 7, "recording": "R1"}, {"disc": 1, "position": 8, "recording": "R2"}]}
+  ]
+}

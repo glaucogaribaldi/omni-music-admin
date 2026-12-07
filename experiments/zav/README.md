@@ -1,0 +1,27 @@
+# ZAV · laboratorio OMA
+
+Un editore italiano manda un brano a un partner francese. Il brano è già uscito su singolo e album. Il partner riceve sia un mandato editoriale sia una licenza master. Il 1° gennaio 2028 la licenza master è scaduta, mentre il mandato editoriale dura ancora un anno. Questa è la prima storia che il codice deve saper ricostruire.
+
+## Avvio in un minuto
+
+Dalla radice del repository, con Python 3.9 o successivo, senza installare pacchetti:
+
+```sh
+cd experiments/zav
+python3 -B demo.py
+python3 -B -m unittest -v
+```
+
+Per conservare la bozza, esegui `python3 -B demo.py --out esempio.zavdraft` scegliendo un nome libero. La demo legge la bozza dal disco e visualizza UPC e posizione della stessa registrazione sulle due release. In seguito legge gli eventi privati da una fixture separata e calcola i due diritti alle date di confine. Il pacchetto contiene solo il manifesto pubblico.
+
+## Entrare nel progetto
+
+| Se vuoi… | Apri |
+|---|---|
+| Dare il primo incarico a OpenClaw | [Avvio dell’agente](OPENCLAW.md) |
+| Conoscere le decisioni di prodotto già prese | [Specifica e permessi](SPEC.md) |
+| Vedere ordine del lavoro e prove di accettazione | [Piano di costruzione](TASKS.md) |
+| Cambiare il catalogo o le date della demo | [Catalogo](examples/public.json) e [mandati](examples/mandates.json) |
+| Capire come gira il prototipo | [Archivio](draft.py), [proiezione dei mandati](mandates.py), [test](test_zav.py) |
+
+Il profilo sperimentale `zav-draft/0` produce esclusivamente `.zavdraft`. I test coprono la struttura pubblica, le relazioni e il calcolo locale dei mandati. Firma OMA, controlli DDEX/CWR, cifratura dei master, account, API e decoder grafico sono lavori successivi. Tutti i dati degli esempi sono inventati.

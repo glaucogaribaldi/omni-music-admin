@@ -1,0 +1,6 @@
+[
+  {"event_id":"E1","type":"proposed","mandate_id":"P1","actor":"EDITORE-IT","partner":"PARTNER-FR","object_id":"W1","right":"publishing_admin","territories":["FR","BE","LU"],"starts_on":"2027-01-01","ends_on":"2028-12-31"},
+  {"event_id":"E2","type":"accepted","mandate_id":"P1","actor":"PARTNER-FR","on":"2026-12-15"},
+  {"event_id":"E3","type":"proposed","mandate_id":"L1","actor":"LABEL-IT","partner":"PARTNER-FR","object_id":"R1","right":"master_license","territories":["FR","BE","LU"],"starts_on":"2027-01-01","ends_on":"2027-12-31"},
+  {"event_id":"E4","type":"accepted","mandate_id":"L1","actor":"PARTNER-FR","on":"2026-12-16"}
+]
