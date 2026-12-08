@@ -4,7 +4,7 @@
 
 Solo OMA può emettere e validare una revisione ufficiale. Prima della firma devono passare entrambi i controlli, DDEX ERN e CWR, sui messaggi completi di quella revisione. Anche un aggiornamento leggero deve superare i controlli sullo stato risultante. Conservare profilo, strumento, versione, esito e digest dei byte controllati. Assenza del validatore, esito incerto o messaggio modificato dopo il controllo mantengono il lavoro in bozza. Separare autenticità dell'emissione, provenienza OMA/API, accettazione del partner/collecting e stato di ciascuna dichiarazione.
 
-Un ID stabile identifica il pacchetto, una revisione identifica lo snapshot, un digest identifica i byte. Un aggiornamento riferisce la revisione di partenza. Offline si vede ciò che valeva nello snapshot e si verifica la firma con una chiave pubblica OMA già fidata. Online si consultano stato corrente, eventuali contestazioni e revoche. La storia del mandato deve riportare attore, organizzazione, documento e versione, data di registrazione e decorrenza. Prima implementazione prevista con eventi firmati e riferimenti alla revisione precedente.
+Un ID stabile identifica il pacchetto, una revisione identifica lo snapshot, un digest identifica i byte. Un aggiornamento riferisce la revisione di partenza. Offline il decoder mostra solo la scheda pubblica della copia verificabile localmente, anche a un titolare già autenticato. Online contatta subito OMA a ogni apertura, verifica anche le copie correnti e aggiorna automaticamente quelle superate. La storia del mandato deve riportare attore, organizzazione, documento e versione, data di registrazione e decorrenza. Prima implementazione prevista con eventi firmati e riferimenti alla revisione precedente.
 
 ## Contenuto e scambio
 
@@ -32,3 +32,7 @@ Proposta da editore italiano → accettazione del sub-editore per FR/BE/LU → d
 ## Identità, rendiconti e allegati privati
 
 La [specifica di identità e rendicontazione](IDENTITA-E-RENDICONTI.md) definisce il percorso gratuito di verifica e i tre flussi economici, inclusi i contratti allegati e gli estratti per beneficiario.
+
+## Decoder e copertura territoriale
+
+Ogni revisione include la mappa privata degli accordi, delle esclusioni e dei sub-editori per territorio e diritto. Vedi [regole del decoder, storico e collaudi](DECODER-E-TERRITORI.md).

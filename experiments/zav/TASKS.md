@@ -25,3 +25,5 @@ Eseguire la demo e i test descritti nel README. Due opere, due registrazioni, du
 | S6 · Dimostrazione di scambio | S4, S5 | Un operatore esterno ripete il viaggio IT → partner estero con file completo/leggero, DDEX/CWR estraibili per gli autorizzati, vecchia revisione e date di confine. Riportare limiti di copertura AIE/produttori e tracciati accettati dai destinatari. |
 
 Le prove aggiuntive per S3, S4 e S6 coprono la verifica di persone e società, l'accesso ai contratti, gli estratti per beneficiario, i tre flussi contabili e le competenze storiche. Vedi [casi di accettazione](IDENTITA-E-RENDICONTI.md).
+
+Per S2, S4 e S5 valgono anche le [prove di aggiornamento automatico e copertura territoriale](DECODER-E-TERRITORI.md). Verificare le copie correnti a ogni apertura, l'uscita dalla vista privata alla perdita della rete e la conservazione di tutti gli accordi nelle revisioni complete e leggere.
