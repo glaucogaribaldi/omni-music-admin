@@ -179,7 +179,7 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
     if path == "/api/youtube":
         accounts, channels, videos = [], [], []
         if _has_table(conn, "youtube_accounts"):
-            accounts = _rows(cur.execute(f"SELECT * FROM youtube_accounts {where_cli} ORDER BY account_id", params).fetchall())
+            accounts = _rows(cur.execute(f"SELECT * FROM youtube_accounts {where_cli} ORDER BY account_ref", params).fetchall())
         if _has_table(conn, "youtube_channels"):
             channels = _rows(cur.execute(f"SELECT * FROM youtube_channels {where_cli} ORDER BY channel_id", params).fetchall())
         if _has_table(conn, "youtube_videos"):

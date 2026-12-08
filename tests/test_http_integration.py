@@ -410,6 +410,11 @@ class HttpIntegrationLiveTests(unittest.TestCase):
         self.assertTrue(imp2["idempotent_replay"])
         self.assertEqual(imp1["import_id"], imp2["import_id"])
 
+        # 3. Verify YouTube DB route returns 200 cleanly
+        st_yt, yt_data = self._http_request("GET", "/api/youtube", headers=hdr_a)
+        self.assertEqual(st_yt, 200)
+        self.assertIn("channels", yt_data)
+
 
 if __name__ == "__main__":
     unittest.main()

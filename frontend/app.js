@@ -212,7 +212,7 @@ const config = {
   'Legacy contracts': ['governance', 'contratto_id', [['Contract', 'contratto_id'], ['Client', 'cliente_id'], ['Signature status', 'stato_firma'], ['Version', 'versione'], ['Expiry', 'scadenza']]],
   'Live calendar': ['governance', 'evento_id', [['Event', 'evento_id'], ['Artist', 'artista_nome'], ['Venue', 'luogo_venue'], ['Event date', 'data_evento'], ['Fee (EUR)', 'cachet_eur'], ['INPS clearance', 'stato_agibilita_inps']]],
   'Agent jobs': ['governance', 'task_id', [['Job', 'task_id'], ['Worker', 'subagent_id'], ['Reported status', 'stato'], ['Updated', 'updated_at']]],
-  YouTube: ['youtube', 'channel_id', [['Channel ID', 'channel_id'], ['Title', 'title'], ['Account', 'account_id'], ['Client', 'cliente_id']]]
+  YouTube: ['youtube', 'channel_id', [['Channel ID', 'channel_id'], ['Account Ref', 'account_ref'], ['Client', 'cliente_id']]]
 };
 
 const dataKeys = {
