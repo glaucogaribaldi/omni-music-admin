@@ -40,7 +40,7 @@ BRIDGES = {
 
 def migrate(conn):
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version not in (0, 1, 2, 3, 4, 5, 6):
+    if version not in (0, 1, 2, 3, 4, 5, 6, 7):
         raise ValueError(f"Versione schema sconosciuta: {version}")
     if version == 0:
         conn.execute("CREATE UNIQUE INDEX oma_catalog_client ON catalogs(cliente_id,catalogo_id)")
@@ -201,6 +201,109 @@ def migrate(conn):
         conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_rep_user ON zav_account_representations(user_id, cliente_id, status)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_del_grantee ON zav_master_delegations(cliente_id, grantee_soggetto_id, registrazione_id, status)")
         conn.execute("PRAGMA user_version=6")
+    if version < 7:
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_agreement_documents (
+            cliente_id TEXT NOT NULL,
+            agreement_id TEXT NOT NULL,
+            agreement_version INTEGER NOT NULL CHECK(agreement_version >= 1),
+            form_type TEXT NOT NULL CHECK(form_type IN ('ROY','DST','LIC','OWN','PUB','SUB','NR')),
+            filename TEXT NOT NULL,
+            mime_type TEXT NOT NULL DEFAULT 'application/pdf',
+            original_sha256 TEXT NOT NULL CHECK(length(original_sha256)=64),
+            byte_size INTEGER NOT NULL CHECK(byte_size > 0),
+            storage_relpath TEXT NOT NULL,
+            wrapped_key_b64 TEXT NOT NULL,
+            doc_nonce_b64 TEXT NOT NULL,
+            ciphertext_sha256 TEXT NOT NULL CHECK(length(ciphertext_sha256)=64),
+            deposited_by TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            PRIMARY KEY(cliente_id, agreement_id, agreement_version),
+            FOREIGN KEY(agreement_id, agreement_version) REFERENCES agreements(agreement_id, version)
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_private_read_audit (
+            audit_id TEXT PRIMARY KEY NOT NULL,
+            cliente_id TEXT NOT NULL,
+            user_id TEXT NOT NULL,
+            soggetto_id TEXT,
+            resource_type TEXT NOT NULL CHECK(resource_type IN ('agreement_document','package_private','statement_extract','master_original')),
+            resource_id TEXT NOT NULL,
+            territory TEXT,
+            decision TEXT NOT NULL CHECK(decision IN ('allow','deny')),
+            reason TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_economic_splits (
+            split_id TEXT PRIMARY KEY NOT NULL,
+            cliente_id TEXT NOT NULL,
+            domain TEXT NOT NULL CHECK(domain IN ('master','nr_producer','nr_aie','publishing')),
+            object_type TEXT NOT NULL CHECK(object_type IN ('recording','work')),
+            object_id TEXT NOT NULL,
+            soggetto_id TEXT NOT NULL,
+            territory TEXT NOT NULL,
+            share_bps INTEGER NOT NULL CHECK(share_bps > 0 AND share_bps <= 10000),
+            valid_from TEXT NOT NULL,
+            valid_to TEXT CHECK(valid_to IS NULL OR valid_to >= valid_from),
+            source_agreement_id TEXT,
+            status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','disputed')),
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY(cliente_id, soggetto_id) REFERENCES subjects(cliente_id, soggetto_id)
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_accounting_periods (
+            cliente_id TEXT NOT NULL,
+            periodo TEXT NOT NULL,
+            currency TEXT NOT NULL DEFAULT 'EUR',
+            status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open','closed','reopened')),
+            close_count INTEGER NOT NULL DEFAULT 0,
+            reopen_count INTEGER NOT NULL DEFAULT 0,
+            closed_at TEXT,
+            reopened_at TEXT,
+            reopen_reason TEXT,
+            PRIMARY KEY(cliente_id, periodo, currency),
+            FOREIGN KEY(cliente_id) REFERENCES clients(cliente_id)
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_accounting_lines (
+            line_id TEXT PRIMARY KEY NOT NULL,
+            idempotency_key TEXT UNIQUE NOT NULL,
+            cliente_id TEXT NOT NULL,
+            domain TEXT NOT NULL CHECK(domain IN ('master','nr_producer','nr_aie','publishing')),
+            line_type TEXT NOT NULL DEFAULT 'usage' CHECK(line_type IN ('usage','reversal','reopening_adjustment')),
+            original_line_id TEXT REFERENCES zav_accounting_lines(line_id),
+            object_type TEXT NOT NULL CHECK(object_type IN ('recording','work')),
+            object_id TEXT NOT NULL,
+            territory TEXT NOT NULL,
+            periodo TEXT NOT NULL,
+            usage_date TEXT NOT NULL,
+            currency TEXT NOT NULL DEFAULT 'EUR',
+            net_cents INTEGER NOT NULL,
+            allocated_cents INTEGER NOT NULL,
+            suspended_cents INTEGER NOT NULL,
+            status TEXT NOT NULL CHECK(status IN ('allocated','partial_suspended','suspended','reversed')),
+            note TEXT DEFAULT '',
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY(cliente_id) REFERENCES clients(cliente_id)
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_accounting_allocations (
+            alloc_id TEXT PRIMARY KEY NOT NULL,
+            line_id TEXT NOT NULL REFERENCES zav_accounting_lines(line_id),
+            cliente_id TEXT NOT NULL,
+            domain TEXT NOT NULL CHECK(domain IN ('master','nr_producer','nr_aie','publishing')),
+            object_type TEXT NOT NULL CHECK(object_type IN ('recording','work')),
+            object_id TEXT NOT NULL,
+            soggetto_id TEXT NOT NULL,
+            territory TEXT NOT NULL,
+            periodo TEXT NOT NULL,
+            usage_date TEXT NOT NULL,
+            currency TEXT NOT NULL DEFAULT 'EUR',
+            share_bps INTEGER NOT NULL,
+            amount_cents INTEGER NOT NULL,
+            allocation_kind TEXT NOT NULL DEFAULT 'standard' CHECK(allocation_kind IN ('standard','reversal','reopening_adjustment')),
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY(cliente_id, soggetto_id) REFERENCES subjects(cliente_id, soggetto_id)
+        )""")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_splits_lookup ON zav_economic_splits(cliente_id, domain, object_type, object_id, territory, valid_from)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_acc_lines_period ON zav_accounting_lines(cliente_id, periodo, currency, domain)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_acc_alloc_subj ON zav_accounting_allocations(cliente_id, soggetto_id, periodo, domain)")
+        conn.execute("PRAGMA user_version=7")
     if conn.execute("PRAGMA foreign_key_check").fetchone():
         raise ValueError("Violazione dei collegamenti fra cataloghi, soggetti o repertori")
     if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":

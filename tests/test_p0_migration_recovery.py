@@ -43,6 +43,12 @@ def _build_v4_snapshot(seed_db: Path, v4_target: Path):
     migrate_copy(seed_db, v4_target)
     conn = sqlite3.connect(v4_target)
     try:
+        conn.execute("DROP TABLE IF EXISTS zav_accounting_allocations")
+        conn.execute("DROP TABLE IF EXISTS zav_accounting_lines")
+        conn.execute("DROP TABLE IF EXISTS zav_accounting_periods")
+        conn.execute("DROP TABLE IF EXISTS zav_economic_splits")
+        conn.execute("DROP TABLE IF EXISTS zav_private_read_audit")
+        conn.execute("DROP TABLE IF EXISTS zav_agreement_documents")
         conn.execute("DROP TABLE IF EXISTS zav_client_plans")
         conn.execute("DROP TABLE IF EXISTS zav_master_delegations")
         conn.execute("DROP TABLE IF EXISTS zav_account_representations")

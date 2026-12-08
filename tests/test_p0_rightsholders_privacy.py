@@ -66,8 +66,8 @@ class P0RightsholdersAndPrivacyTests(unittest.TestCase):
         conn = sqlite3.connect(cls.db_path)
         conn.row_factory = sqlite3.Row
         with conn:
-            # Verify Schema v6
-            assert conn.execute("PRAGMA user_version").fetchone()[0] == 6
+            # Verify Schema >= v6
+            assert conn.execute("PRAGMA user_version").fetchone()[0] >= 6
 
             # Create users
             for uid in cls.passwords:

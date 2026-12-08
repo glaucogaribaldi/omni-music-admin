@@ -30,6 +30,17 @@ from access_control import (
     revoke_representation_or_verification,
     verify_and_register_subject,
 )
+from contracts_accounting import (
+    authorize_and_read_private_resource,
+    close_accounting_period,
+    deposit_agreement_document,
+    get_period_reconciliation,
+    post_accounting_line,
+    post_reversal_line,
+    register_economic_split,
+    reopen_accounting_period,
+    settle_contested_line,
+)
 from zipfile import BadZipFile
 from distribution import current
 import urllib.parse
@@ -407,6 +418,85 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                 ).fetchall()
             )
         handler.send_json({"total": len(rows), "delegations": rows})
+        return True
+
+    # 5c. Single Unified Private Online Read Gateway & Multi-Domain Accounting Queries
+    if path == "/api/zav/private/read":
+        res_type = (qs.get("resource_type", [""])[0] or "").strip()
+        res_id = (qs.get("resource_id", [""])[0] or "").strip()
+        ver_raw = qs.get("version", [None])[0]
+        ver = int(ver_raw) if (ver_raw is not None and str(ver_raw).strip() != "") else None
+        terr = (qs.get("territory", ["WORLDWIDE"])[0] or "WORLDWIDE").strip().upper()
+        periodo = (qs.get("periodo", [""])[0] or "").strip() or None
+        domain = (qs.get("domain", [""])[0] or "").strip() or None
+        currency = (qs.get("currency", ["EUR"])[0] or "EUR").strip().upper()
+        claimed_subj = (handler.headers.get("X-OMA-Subject") or qs.get("subject_id", [""])[0] or "").strip() or None
+        try:
+            kind, content, meta = authorize_and_read_private_resource(
+                conn=conn,
+                db_path=db_path,
+                key_service=_get_key_service(),
+                user_auth=user_auth,
+                client_id=client_filter,
+                resource_type=res_type,
+                resource_id=res_id,
+                version=ver,
+                territory=terr,
+                periodo=periodo,
+                domain=domain,
+                currency=currency,
+                claimed_subject=claimed_subj,
+            )
+        except PermissionError as exc:
+            handler.send_json({"error": str(exc), "code": "PRIVATE_READ_DENIED"}, 403)
+            return True
+        except FileNotFoundError as exc:
+            handler.send_json({"error": str(exc), "code": "PRIVATE_RESOURCE_NOT_FOUND"}, 404)
+            return True
+        except ValueError as exc:
+            handler.send_json({"error": str(exc), "code": "VALIDATION_ERROR"}, 422)
+            return True
+
+        if kind == "binary":
+            handler.send_response(200)
+            handler.send_cors_headers()
+            handler.send_header("Content-Type", meta.get("mime_type", "application/octet-stream"))
+            handler.send_header("Content-Disposition", f'attachment; filename="{meta.get("filename", "private.bin")}"')
+            handler.send_header("X-Payload-SHA256", meta.get("original_sha256", ""))
+            handler.send_header("Cache-Control", "private, no-store")
+            handler.send_header("Content-Length", str(len(content)))
+            handler.end_headers()
+            handler.wfile.write(content)
+            return True
+        handler.send_json(content)
+        return True
+
+    if path == "/api/zav/accounting/reconciliation":
+        if not is_catalog_operator(conn, user_auth, client_filter):
+            handler.send_json({"error": "Operator privileges required for full tenant reconciliation; use /api/zav/private/read?resource_type=statement_extract for subject extract", "code": "OPERATOR_REQUIRED"}, 403)
+            return True
+        periodo = (qs.get("periodo", [""])[0] or "").strip()
+        currency = (qs.get("currency", ["EUR"])[0] or "EUR").strip().upper()
+        if not periodo:
+            handler.send_json({"error": "periodo (YYYY-MM) is required"}, 400)
+            return True
+        handler.send_json(get_period_reconciliation(conn, client_filter, periodo, currency))
+        return True
+
+    if path == "/api/zav/accounting/audit":
+        if not _has_table(conn, "zav_private_read_audit"):
+            handler.send_json({"entries": []})
+            return True
+        if is_catalog_operator(conn, user_auth, client_filter):
+            entries = _rows(cur.execute(f"SELECT * FROM zav_private_read_audit {where_cli} ORDER BY created_at DESC LIMIT 200", params).fetchall())
+        else:
+            entries = _rows(
+                cur.execute(
+                    "SELECT * FROM zav_private_read_audit WHERE cliente_id=? AND user_id=? ORDER BY created_at DESC LIMIT 200",
+                    (client_filter, user_auth["user_id"]),
+                ).fetchall()
+            )
+        handler.send_json({"total": len(entries), "entries": entries})
         return True
 
     if path in ("/api/zav/agreements", "/api/zav/disputes", "/api/zav/territories"):
@@ -1127,6 +1217,126 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             handler.send_json({"ok": True, "package_id": pkg_id, "revision": rev, "state": "revoked", "reason": reason})
             return True
 
+        # 4b. Immutable Encrypted Contract Original Deposit & Multi-Domain Accounting Actions
+        if path == "/api/zav/agreements/document":
+            agr_id = (payload.get("agreement_id") or "").strip()
+            ver = int(payload.get("version") or 1)
+            row_chk = conn.execute(
+                "SELECT cliente_id, initiator_id, partner_id FROM agreements WHERE cliente_id=? AND agreement_id=? AND version=?",
+                (client, agr_id, ver),
+            ).fetchone()
+            if not row_chk:
+                handler.send_json({"error": "Agreement version not found"}, 404)
+                return True
+            if not is_catalog_operator(conn, user_auth, client):
+                sids_doc = get_active_subject_ids(conn, user_auth, client)
+                if not sids_doc.intersection({row_chk["initiator_id"], row_chk["partner_id"]}):
+                    handler.send_json({"error": "Only an agreement party or operator can deposit the contract original", "code": "PERMISSION_DENIED"}, 403)
+                    return True
+            doc_bytes = base64.b64decode(payload.get("document_b64") or "", validate=True)
+            if not doc_bytes:
+                raise ValueError("document_b64 is required")
+            filename = (payload.get("filename") or f"{agr_id}_v{ver}.pdf").strip()
+            mime_type = (payload.get("mime_type") or "application/pdf").strip()
+            deposited = deposit_agreement_document(
+                conn=conn,
+                db_path=db_path,
+                key_service=_get_key_service(),
+                client_id=client,
+                agreement_id=agr_id,
+                version=ver,
+                filename=filename,
+                raw_bytes=doc_bytes,
+                deposited_by=user_auth["user_id"],
+                mime_type=mime_type,
+            )
+            handler.send_json(deposited, 201)
+            return True
+
+        if path == "/api/zav/accounting":
+            if not is_catalog_operator(conn, user_auth, client):
+                handler.send_json({"error": "Catalog operator privileges required to post or mutate accounting ledger", "code": "OPERATOR_REQUIRED"}, 403)
+                return True
+            action = (payload.get("action") or "").strip()
+            if action == "register_split":
+                res = register_economic_split(
+                    conn=conn,
+                    client_id=client,
+                    domain=(payload.get("domain") or "").strip(),
+                    object_type=(payload.get("object_type") or "").strip(),
+                    object_id=(payload.get("object_id") or "").strip(),
+                    soggetto_id=(payload.get("soggetto_id") or "").strip(),
+                    territory=(payload.get("territory") or "WORLDWIDE").strip(),
+                    share_bps=int(payload.get("share_bps") or 0),
+                    valid_from=(payload.get("valid_from") or "").strip(),
+                    valid_to=(payload.get("valid_to") or "").strip() or None,
+                    source_agreement_id=(payload.get("source_agreement_id") or "").strip() or None,
+                    status=(payload.get("status") or "active").strip(),
+                )
+                handler.send_json(res, 201)
+                return True
+            if action == "post_line":
+                res = post_accounting_line(
+                    conn=conn,
+                    client_id=client,
+                    domain=(payload.get("domain") or "").strip(),
+                    object_type=(payload.get("object_type") or "").strip(),
+                    object_id=(payload.get("object_id") or "").strip(),
+                    territory=(payload.get("territory") or "IT").strip(),
+                    periodo=(payload.get("periodo") or "").strip(),
+                    usage_date=(payload.get("usage_date") or "").strip(),
+                    net_cents=int(payload.get("net_cents") or 0),
+                    currency=(payload.get("currency") or "EUR").strip(),
+                    idempotency_key=(payload.get("idempotency_key") or "").strip() or None,
+                    note=(payload.get("note") or "").strip(),
+                )
+                handler.send_json(res, 200 if res.get("idempotent_replay") else 201)
+                return True
+            if action == "reverse_line":
+                res = post_reversal_line(
+                    conn=conn,
+                    client_id=client,
+                    original_line_id=(payload.get("original_line_id") or "").strip(),
+                    reversal_cents=int(payload["reversal_cents"]) if payload.get("reversal_cents") is not None else None,
+                    idempotency_key=(payload.get("idempotency_key") or "").strip() or None,
+                    reason=(payload.get("reason") or "DSP reversal / storno").strip(),
+                )
+                handler.send_json(res, 200 if res.get("idempotent_replay") else 201)
+                return True
+            if action == "close_period":
+                res = close_accounting_period(
+                    conn=conn,
+                    client_id=client,
+                    periodo=(payload.get("periodo") or "").strip(),
+                    currency=(payload.get("currency") or "EUR").strip(),
+                )
+                handler.send_json(res)
+                return True
+            if action == "reopen_period":
+                res = reopen_accounting_period(
+                    conn=conn,
+                    client_id=client,
+                    periodo=(payload.get("periodo") or "").strip(),
+                    reason=(payload.get("reason") or "").strip(),
+                    currency=(payload.get("currency") or "EUR").strip(),
+                )
+                handler.send_json(res)
+                return True
+            if action == "settle_contested":
+                shares = payload.get("settled_bps_by_subject") if isinstance(payload.get("settled_bps_by_subject"), dict) else {}
+                res = settle_contested_line(
+                    conn=conn,
+                    client_id=client,
+                    target_line_id=(payload.get("target_line_id") or "").strip(),
+                    settled_bps_by_subject={str(k): int(v) for k, v in shares.items()},
+                    idempotency_key=(payload.get("idempotency_key") or "").strip() or None,
+                    reason=(payload.get("reason") or "Contested share settled on reopened balance").strip(),
+                )
+                handler.send_json(res, 200 if res.get("idempotent_replay") else 201)
+                return True
+            handler.send_json({"error": f"Unsupported accounting action: {action}"}, 400)
+            return True
+
         # 5. ZAV 7 Agreements, Territorial Grants & ERC-5192 Attestations
         if path == "/api/zav/agreements":
             action = (payload.get("action") or "propose").strip()
@@ -1170,6 +1380,21 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                             json.dumps({"form_type": form_type, "initiator_id": initiator_id, "partner_id": partner_id}),
                         ),
                     )
+                if payload.get("document_b64"):
+                    doc_bytes_prop = base64.b64decode(payload["document_b64"], validate=True)
+                    if doc_bytes_prop:
+                        res["deposited_document"] = deposit_agreement_document(
+                            conn=conn,
+                            db_path=db_path,
+                            key_service=_get_key_service(),
+                            client_id=client,
+                            agreement_id=agr_id,
+                            version=1,
+                            filename=(payload.get("filename") or f"{agr_id}_v1.pdf").strip(),
+                            raw_bytes=doc_bytes_prop,
+                            deposited_by=user_auth["user_id"],
+                            mime_type=(payload.get("mime_type") or "application/pdf").strip(),
+                        )
                 handler.send_json(res, 201)
                 return True
 
@@ -1201,7 +1426,23 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                             json.dumps(new_terms),
                         ),
                     )
-                handler.send_json({"agreement_id": agr_id, "version": new_ver, "status": "proposed"})
+                resp_upd = {"agreement_id": agr_id, "version": new_ver, "status": "proposed"}
+                if payload.get("document_b64"):
+                    doc_bytes_upd = base64.b64decode(payload["document_b64"], validate=True)
+                    if doc_bytes_upd:
+                        resp_upd["deposited_document"] = deposit_agreement_document(
+                            conn=conn,
+                            db_path=db_path,
+                            key_service=_get_key_service(),
+                            client_id=client,
+                            agreement_id=agr_id,
+                            version=new_ver,
+                            filename=(payload.get("filename") or f"{agr_id}_v{new_ver}.pdf").strip(),
+                            raw_bytes=doc_bytes_upd,
+                            deposited_by=user_auth["user_id"],
+                            mime_type=(payload.get("mime_type") or "application/pdf").strip(),
+                        )
+                handler.send_json(resp_upd)
                 return True
 
             if action == "accept":
@@ -1259,6 +1500,18 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                     transcript_terms=terms,
                     effective_from=eff_from,
                     effective_to=eff_to,
+                )
+                res["deposited_document"] = deposit_agreement_document(
+                    conn=conn,
+                    db_path=db_path,
+                    key_service=_get_key_service(),
+                    client_id=client,
+                    agreement_id=agr_id,
+                    version=1,
+                    filename=(payload.get("filename") or f"{agr_id}_signed.pdf").strip(),
+                    raw_bytes=doc_bytes,
+                    deposited_by=user_auth["user_id"],
+                    mime_type=(payload.get("mime_type") or "application/pdf").strip(),
                 )
                 handler.send_json(res, 201)
                 return True
@@ -1528,6 +1781,9 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
         return True
     except sqlite3.IntegrityError as exc:
         handler.send_json({"error": f"Database constraint check failed: {exc}", "code": "INTEGRITY_ERROR"}, 409)
+        return True
+    except FileExistsError as exc:
+        handler.send_json({"error": str(exc), "code": "IMMUTABLE_CONFLICT"}, 409)
         return True
     except RuntimeError as exc:
         handler.send_json({"error": str(exc), "code": "CONFLICT_ERROR"}, 409)
