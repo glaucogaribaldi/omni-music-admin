@@ -1,0 +1,4 @@
+# Sudoers Least-Privilege Policy for Dedicated Deploy Maintainer (OMA Master -> oma_deploy)
+# Separates deploy lifecycle control from full root access and from runtime user 'oma' (which has ZERO sudo entries).
+Defaults:oma_deploy !authenticate, env_reset, secure_path="/usr/sbin:/usr/bin:/sbin:/bin"
+oma_deploy ALL=(root) NOPASSWD: /usr/bin/systemctl restart oma.service, /usr/bin/systemctl status oma.service, /usr/bin/systemctl status oma-archive.timer, /usr/bin/systemctl status oma-archive.service

@@ -1,0 +1,40 @@
+# Hardened Least-Privilege Systemd Unit for OMA Sovereign Engine (P0 Isolation)
+# Dedicated unprivileged runtime user 'oma' (zero sudo rights, separated from deploy agent).
+[Unit]
+Description=OMA Omni Music Admin Sovereign Engine
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=oma
+Group=oma
+WorkingDirectory=/srv/oma/current/backend
+Environment=OMA_PORT=8420
+Environment=OMA_CONFIG_DIR=/etc/oma/config
+Environment=OMA_DB_PATH=/var/lib/oma/data/oma_stage_v5.db
+Environment=OMA_MEDIA_SPOOL=/var/lib/oma/spool
+Environment=OMA_ERN_XSD=/srv/oma/current/schemas/ddex-432/release-notification.xsd
+ExecStart=/usr/bin/python3 /srv/oma/current/backend/server.py
+Restart=always
+RestartSec=3
+UMask=0077
+
+# Mandatory Systemd Sandboxing & Privilege Separation
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+ReadOnlyPaths=/srv/oma/current
+ReadWritePaths=/var/lib/oma/data /var/lib/oma/spool /etc/oma/config
+
+[Install]
+WantedBy=multi-user.target

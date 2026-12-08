@@ -11,6 +11,7 @@ def load_or_create_secret(path: Path, generate):
         pass
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.NamedTemporaryFile(dir=path.parent) as staged:
+        os.fchmod(staged.fileno(), 0o600)
         staged.write(generate())
         staged.flush()
         os.fsync(staged.fileno())

@@ -106,6 +106,7 @@ class ZavKeyService:
         with tempfile.NamedTemporaryFile(dir=self._storage_path.parent, delete=False) as staged:
             temp_path = Path(staged.name)
             try:
+                os.fchmod(staged.fileno(), 0o600)
                 staged.write(json.dumps(serialized).encode())
                 staged.flush()
                 os.fsync(staged.fileno())
@@ -397,3 +398,75 @@ class ZavPackager:
         """Verifies package integrity, signature, and non-revocation status."""
         with ZipFile(package_path, "r") as z:
             return verify_archive(z, self.keys.verify_manifest)
+
+    def _unwrap_archive_data_key(self, archive: ZipFile, package_id: str, revision: int) -> Tuple[bytes, Dict[str, Any]]:
+        check = verify_archive(archive, self.keys.verify_manifest)
+        if not check["is_valid"]:
+            raise ValueError(check["diagnostics"])
+        manifest = check["manifest"]
+        if manifest.get("package_id") != package_id or int(manifest.get("revision", 0)) != revision:
+            raise ValueError("Package identity or revision mismatch against catalog snapshot")
+        snap = self.conn.execute(
+            "SELECT state, package_sha256, manifest_sha256 FROM package_snapshots WHERE package_id=? AND revision=?",
+            (package_id, revision),
+        ).fetchone()
+        if not snap:
+            raise ValueError(f"Unknown package snapshot {package_id} rev {revision}")
+        if snap["state"] != "released":
+            raise PermissionError(f"Package {package_id} rev {revision} is withdrawn ({snap['state']})")
+        wrapped_blob = archive.read("private/wrapped-key.bin")
+        if len(wrapped_blob) <= 12:
+            raise ValueError("Corrupt wrapped-key envelope")
+        wrap_nonce, wrapped_ct = wrapped_blob[:12], wrapped_blob[12:]
+        try:
+            data_key = self.keys.decrypt_private_payload(self.keys._wrapping_key, wrap_nonce, wrapped_ct)
+        except Exception as exc:
+            raise PermissionError("Failed to unwrap package data key with active KEK") from exc
+        return data_key, manifest
+
+    def decrypt_authorized_master(
+        self,
+        package_path: Path,
+        user_id: str,
+        client_id: str,
+        recording_id: str,
+        master_entry_name: str,
+        territory: str = "WORLDWIDE",
+    ) -> bytes:
+        """Verifies signature, v2 envelope integrity, snapshot state, and explicit download_original
+        grant before unwrapping the data key with OMA's KEK and decrypting the master audio."""
+        from master_media import permits_master
+
+        if not permits_master(self.conn, user_id, client_id, recording_id, territory, "download_original"):
+            raise PermissionError(
+                f"Missing download_original master permission on {recording_id} for {user_id} in {territory}"
+            )
+        clean_name = Path(master_entry_name).name
+        member_path = clean_name if clean_name.endswith(".enc") else f"{clean_name}.enc"
+        full_member = f"masters/{member_path}"
+
+        actual_sha = hashlib.sha256(package_path.read_bytes()).hexdigest()
+        with ZipFile(package_path, "r") as archive:
+            header = json.loads(archive.read("header.json"))
+            manifest = json.loads(archive.read("manifest.json"))
+            pkg_id = manifest["package_id"]
+            rev = int(header["revision"])
+            snap = self.conn.execute(
+                "SELECT cliente_id, package_sha256 FROM package_snapshots WHERE package_id=? AND revision=?",
+                (pkg_id, rev),
+            ).fetchone()
+            if not snap or snap["cliente_id"] != client_id:
+                raise PermissionError("Package tenant mismatch or snapshot missing")
+            if snap["package_sha256"] and snap["package_sha256"] != actual_sha:
+                raise ValueError("Package file digest does not match registered snapshot")
+            rec_ids = {r.get("registrazione_id") for r in manifest.get("recordings", [])}
+            if recording_id not in rec_ids:
+                raise ValueError(f"Recording {recording_id} is not part of package {pkg_id} rev {rev}")
+            data_key, _ = self._unwrap_archive_data_key(archive, pkg_id, rev)
+            if full_member not in archive.namelist():
+                raise FileNotFoundError(f"Encrypted master {full_member} not present in package")
+            enc_blob = archive.read(full_member)
+            if len(enc_blob) <= 12:
+                raise ValueError("Corrupt encrypted master entry")
+            audio_nonce, ciphertext = enc_blob[:12], enc_blob[12:]
+            return self.keys.decrypt_private_payload(data_key, audio_nonce, ciphertext)
