@@ -27,3 +27,11 @@ Eseguire la demo e i test descritti nel README. Due opere, due registrazioni, du
 Le prove aggiuntive per S3, S4 e S6 coprono la verifica di persone e società, l'accesso ai contratti, gli estratti per beneficiario, i tre flussi contabili e le competenze storiche. Vedi [casi di accettazione](IDENTITA-E-RENDICONTI.md).
 
 Per S2, S4 e S5 valgono anche le [prove di aggiornamento automatico e copertura territoriale](DECODER-E-TERRITORI.md). Verificare le copie correnti a ogni apertura, l'uscita dalla vista privata alla perdita della rete e la conservazione di tutti gli accordi nelle revisioni complete e leggere.
+
+## Accordi compilabili e proiezioni per destinatario
+
+Il [registro dei sette moduli in inglese](agreement-forms.en.json) contiene etichette, ambito, scheda ripetibile e destinazioni di export. Usarlo come dizionario per la GUI. Il registro è una specifica di input.
+
+Il proponente paga sempre la transazione. La controparte verificata può accettare gratuitamente la stessa versione. Per un contratto già sottoscritto acquisire l'originale privato e la fonte di ciascun termine, conservando firma originale, decorrenza e registrazione. Le parti confermano la trascrizione. Cambi sostanziali generano una nuova versione da confermare. Reimport e conferme ripetute devono essere idempotenti, anche per l'addebito. La fatturazione e le firme non si attivano da questi modelli.
+
+Per S4 provare cessione del 25% di una posizione del 40% (10 punti trasferiti) e sub-edizione solo francese, indipendente dal master. Per S1/S6 verificare estrazione distinta di ERN per release, CWR per opera, eventuale RDR-N per claim autorizzato. Registrare versione, destinatario, validatore ed esito per ogni messaggio. Con DSR servono righe effettive di utilizzo/vendita. Una royalty contrattuale non genera vendite e il mandato NR non attribuisce l'intero fonogramma al rappresentante. Per l'emissione ufficiale ZAV restano i due controlli ERN e CWR sulla revisione ricostruita, anche se il singolo modulo alimenta solo una parte dei dati. Se i dati obbligatori mancano, conservare la bozza. L’invio esterno resta soggetto all’approvazione OMA.
