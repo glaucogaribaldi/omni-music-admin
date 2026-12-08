@@ -1,0 +1,295 @@
+"""
+ZAV Neutral Dispute Rooms, Negotiation Lifecycle and Settlement Engine (Phase 6).
+Implements:
+  - Premium reachability consent enforcement and free counterparty onboarding.
+  - Targeted perimeter isolation (suspends only disputed points without freezing catalog).
+  - Neutral dispute rooms, chat audit log (no transfer of rights via chat), versioned settlement proposals.
+  - Counterproposals invalidating prior approvals, rejection tracking, missing co-claimant block.
+  - Future vs retroactive settlement effects (generating adjustment instructions for ledger BT07).
+  - No unilateral decision by platform or AI agents.
+"""
+from dataclasses import dataclass, field
+from datetime import date, datetime, timezone
+from decimal import Decimal
+import hashlib
+import json
+from pathlib import Path
+import sqlite3
+from typing import Any, Dict, List, Optional, Set, Tuple
+import uuid
+
+
+@dataclass
+class DisputeCase:
+    case_id: str
+    client_id: str
+    initiator_id: str
+    object_type: str        # "work" | "recording"
+    object_id: str
+    right_type: str
+    territories: List[str]
+    period_from: str
+    period_to: Optional[str]
+    disputed_share: float   # e.g. 10.0%
+    participants: List[str] # subject IDs of all interested claimants
+    status: str = "open"    # "open" | "in_negotiation" | "settled" | "rejected" | "closed"
+    created_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    current_proposal_version: int = 1
+    suspension_active: bool = True
+
+
+@dataclass
+class DisputeProposal:
+    case_id: str
+    version: int
+    proposer_id: str
+    shares_breakdown: Dict[str, float]
+    effective_mode: str     # "future" | "retroactive"
+    effective_date: str
+    proposal_sha256: str
+    approvals: Set[str] = field(default_factory=set)
+    status: str = "pending" # "pending" | "accepted" | "superseded" | "rejected"
+
+
+class ZavDisputeManager:
+    """Neutral room orchestrator ensuring multi-party consent and verifiable dispute resolution."""
+    def __init__(self, db_conn: sqlite3.Connection):
+        self.conn = db_conn
+        self.conn.row_factory = sqlite3.Row
+        self._cases: Dict[str, DisputeCase] = {}
+        self._proposals: Dict[str, Dict[int, DisputeProposal]] = {} # case_id -> version -> proposal
+        self._messages: Dict[str, List[Dict[str, Any]]] = {}
+        self._premium_consents: Dict[str, str] = {} # user_id -> consent_version
+        self._action_logs: List[Dict[str, Any]] = []
+        self._adjustment_instructions: List[Dict[str, Any]] = []
+    
+    def register_premium_reachability_consent(self, user_id: str, consent_version: str = "v2026.1") -> bool:
+        """Premium subscribers must explicitly consent to reachability for relevant disputes."""
+        self._premium_consents[user_id] = consent_version
+        return True
+    
+    def open_dispute(
+        self,
+        case_id: str,
+        client_id: str,
+        initiator_id: str,
+        is_initiator_premium: bool,
+        object_type: str,
+        object_id: str,
+        right_type: str,
+        territories: List[str],
+        period_from: str,
+        period_to: Optional[str],
+        disputed_share: float,
+        all_interested_parties: List[str],
+        evidence_doc_bytes: bytes
+    ) -> DisputeCase:
+        """Opens a dispute room. Suspends ONLY the contested share; does NOT freeze the catalog."""
+        if not is_initiator_premium:
+            raise PermissionError("Dispute room initiation requires Premium tier account")
+        if initiator_id not in self._premium_consents:
+            raise PermissionError("Initiator must accept the Premium reachability rule prior to opening disputes")
+        
+        if disputed_share <= 0 or disputed_share > 100.0:
+            raise ValueError(f"Invalid disputed share: {disputed_share}%")
+        
+        doc_sha = hashlib.sha256(evidence_doc_bytes).hexdigest()
+        
+        case = DisputeCase(
+            case_id=case_id,
+            client_id=client_id,
+            initiator_id=initiator_id,
+            object_type=object_type,
+            object_id=object_id,
+            right_type=right_type,
+            territories=territories,
+            period_from=period_from,
+            period_to=period_to,
+            disputed_share=disputed_share,
+            participants=list(all_interested_parties),
+            status="open",
+            suspension_active=True
+        )
+        self._cases[case_id] = case
+        self._proposals[case_id] = {}
+        self._messages[case_id] = []
+        
+        self._action_logs.append({
+            "action": "open_dispute",
+            "case_id": case_id,
+            "disputed_points": disputed_share,
+            "evidence_sha256": doc_sha,
+            "catalog_unfrozen_share": 100.0 - disputed_share
+        })
+        return case
+    
+    def post_message(
+        self, case_id: str, sender_id: str, message_text: str,
+        attachment_bytes: Optional[bytes] = None
+    ) -> Dict[str, Any]:
+        """Chat in room. Informative only: chat cannot legally transfer rights or split."""
+        case = self._cases.get(case_id)
+        if not case:
+            raise ValueError(f"Case {case_id} not found")
+        if sender_id not in case.participants:
+            raise PermissionError(f"Sender {sender_id} is not an authorized participant in case {case_id}")
+        
+        att_sha = hashlib.sha256(attachment_bytes).hexdigest() if attachment_bytes else None
+        msg = {
+            "message_id": f"MSG-{uuid.uuid4().hex[:8]}",
+            "case_id": case_id,
+            "sender_id": sender_id,
+            "text": message_text,
+            "attachment_sha256": att_sha,
+            "timestamp": datetime.now(timezone.utc).isoformat()
+        }
+        self._messages[case_id].append(msg)
+        return msg
+    
+    def submit_proposal(
+        self,
+        case_id: str,
+        proposer_id: str,
+        shares_breakdown: Dict[str, float],
+        effective_mode: str, # "future" | "retroactive"
+        effective_date: str
+    ) -> DisputeProposal:
+        """Proposes revised split breakdown. Submitting a new proposal increments version and INVALIDATES prior approvals."""
+        case = self._cases.get(case_id)
+        if not case:
+            raise ValueError(f"Case {case_id} not found")
+        if proposer_id not in case.participants:
+            raise PermissionError(f"Proposer {proposer_id} not in case participants")
+        
+        # Check shares total equals disputed points (or 100% of the slice)
+        total = sum(shares_breakdown.values())
+        if abs(total - case.disputed_share) > 0.001 and abs(total - 100.0) > 0.001:
+            raise ValueError(f"Shares total ({total}) does not match contested scope ({case.disputed_share}%)")
+        
+        # Determine new version
+        new_v = len(self._proposals[case_id]) + 1
+        
+        # Invalidate old proposals
+        for v, p in self._proposals[case_id].items():
+            if p.status == "pending":
+                p.status = "superseded"
+        
+        payload_str = json.dumps({
+            "case_id": case_id,
+            "version": new_v,
+            "shares": shares_breakdown,
+            "effective_mode": effective_mode,
+            "effective_date": effective_date
+        }, sort_keys=True)
+        doc_sha = hashlib.sha256(payload_str.encode("utf-8")).hexdigest()
+        
+        prop = DisputeProposal(
+            case_id=case_id,
+            version=new_v,
+            proposer_id=proposer_id,
+            shares_breakdown=shares_breakdown,
+            effective_mode=effective_mode,
+            effective_date=effective_date,
+            proposal_sha256=doc_sha,
+            approvals={proposer_id}, # Proposer auto-approves
+            status="pending"
+        )
+        self._proposals[case_id][new_v] = prop
+        case.current_proposal_version = new_v
+        case.status = "in_negotiation"
+        
+        self._action_logs.append({
+            "action": "submit_proposal",
+            "case_id": case_id,
+            "version": new_v,
+            "proposer": proposer_id
+        })
+        return prop
+    
+    def approve_proposal(
+        self, case_id: str, version: int, party_id: str
+    ) -> Dict[str, Any]:
+        """Counterparty approves the versioned proposal. Settlement occurs ONLY when ALL interested parties approve."""
+        case = self._cases.get(case_id)
+        if not case:
+            raise ValueError("Case not found")
+        if party_id not in case.participants:
+            raise PermissionError(f"Party {party_id} is not an interested party")
+        
+        props = self._proposals.get(case_id, {})
+        prop = props.get(version)
+        if not prop:
+            raise ValueError(f"Proposal v{version} not found in case {case_id}")
+        
+        if prop.status != "pending":
+            if prop.status == "superseded":
+                raise ValueError("Cannot approve: terms have been superseded by a newer counterproposal")
+            if prop.status == "accepted" and party_id in prop.approvals:
+                # Idempotent double-click
+                return {"case_id": case_id, "version": version, "status": "settled", "idempotent": True}
+        
+        # Record approval
+        prop.approvals.add(party_id)
+        
+        # Check if all participants have approved
+        all_approved = all(p in prop.approvals for p in case.participants)
+        if all_approved:
+            prop.status = "accepted"
+            case.status = "settled"
+            case.suspension_active = False
+            
+            # Handle effective mode:
+            # Future agreement leaves historical period suspended or untouched
+            # Retroactive agreement generates an adjustment instruction for accounting ledger (Phase 7)
+            adj_inst = None
+            if prop.effective_mode == "retroactive":
+                adj_inst = {
+                    "instruction_id": f"ADJ-{uuid.uuid4().hex[:10]}",
+                    "case_id": case_id,
+                    "object_id": case.object_id,
+                    "right_type": case.right_type,
+                    "retroactive_from": prop.effective_date,
+                    "settled_shares": prop.shares_breakdown,
+                    "action_required": "LEDGER_ADJUSTMENT_POSTING",
+                    "created_at": datetime.now(timezone.utc).isoformat()
+                }
+                self._adjustment_instructions.append(adj_inst)
+            
+            return {
+                "case_id": case_id,
+                "version": version,
+                "status": "settled",
+                "effective_mode": prop.effective_mode,
+                "adjustment_instruction": adj_inst,
+                "idempotent": False
+            }
+        
+        return {
+            "case_id": case_id,
+            "version": version,
+            "status": "in_negotiation",
+            "pending_parties": [p for p in case.participants if p not in prop.approvals],
+            "idempotent": False
+        }
+    
+    def reject_proposal(self, case_id: str, version: int, party_id: str, reason: str) -> Dict[str, Any]:
+        """Counterparty formally rejects terms."""
+        case = self._cases.get(case_id)
+        if not case or party_id not in case.participants:
+            raise PermissionError("Unauthorized rejection")
+        prop = self._proposals[case_id].get(version)
+        if not prop:
+            raise ValueError("Proposal not found")
+        
+        prop.status = "rejected"
+        self._action_logs.append({
+            "action": "reject_proposal",
+            "case_id": case_id,
+            "version": version,
+            "rejector": party_id,
+            "reason": reason
+        })
+        return {"case_id": case_id, "version": version, "status": "rejected", "reason": reason}
+    
+    def get_adjustment_instructions(self) -> List[Dict[str, Any]]:
+        return self._adjustment_instructions
