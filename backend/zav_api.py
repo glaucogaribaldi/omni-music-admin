@@ -68,6 +68,10 @@ from auth import get_config_dir, verify_client_access
 from cwr_engine import build_cwr_v22_payload
 from royalty_engine import post_master_line
 from zav import (
+    EvmRpcError,
+    EvmRpcRevertError,
+    MainnetForbiddenError,
+    OmaPaymentBillingManager,
     ZavAgreementEngine,
     ZavBillingService,
     ZavDisputeManager,
@@ -78,6 +82,7 @@ from zav import (
     ZavPackager,
     ZavPartnerAdapter,
     build_catalog_ern_432_xml,
+    independent_rpc_verify_attestation,
 )
 
 BASE_DIR = Path(__file__).resolve().parents[1]
@@ -828,6 +833,24 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                 )
             for att in attestations:
                 att.pop("private_salt", None)
+                att.setdefault("network_mode", "local_simulation")
+                att.setdefault("is_simulated", att["network_mode"] == "local_simulation")
+                att["rights_transfer_effect"] = False
+                if _has_table(conn, "zav_nft_attestation_jobs"):
+                    jrow = cur.execute(
+                        """SELECT job_id, network_mode, status AS job_status, block_number, supersedes_job_id
+                           FROM zav_nft_attestation_jobs
+                           WHERE agreement_id=? AND agreement_version=?
+                           ORDER BY updated_at DESC LIMIT 1""",
+                        (att["agreement_id"], att["agreement_version"]),
+                    ).fetchone()
+                    if jrow:
+                        att["job_id"] = jrow["job_id"]
+                        att["network_mode"] = jrow["network_mode"]
+                        att["is_simulated"] = (jrow["network_mode"] == "local_simulation")
+                        att["job_status"] = jrow["job_status"]
+                        att["block_number"] = jrow["block_number"]
+                        att["supersedes_job_id"] = jrow["supersedes_job_id"]
         grants = [g for g in grants if g["grantor_id"] in active_sids or g["grantee_id"] in active_sids]
         visible_versions = {(g["agreement_id"], g["agreement_version"]) for g in grants}
         agrs = [a for a in agrs if a["initiator_id"] in active_sids or a["partner_id"] in active_sids
@@ -841,6 +864,44 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
             "right_grants": grants,
             "events": events,
             "attestations": attestations,
+        })
+        return True
+
+    # 6b. Payment Transactions & Sandbox Webhook Audit (P1 Block 7)
+    if path == "/api/zav/billing/charges":
+        op_view = is_catalog_operator(conn, user_auth, client_filter)
+        active_sids = get_active_subject_ids(conn, user_auth, client_filter)
+        if not op_view and not active_sids:
+            handler.send_json({"error": "Verified representation or catalog operator access required"}, 403)
+            return True
+        agr_id_f = qs.get("agreement_id", [""])[0].strip() or None
+        txs = []
+        webhooks = []
+        if _has_table(conn, "zav_payment_transactions"):
+            conds = []
+            p = []
+            if client_filter != "ALL":
+                conds.append("cliente_id = ?")
+                p.append(client_filter)
+            if agr_id_f:
+                conds.append("agreement_id = ?")
+                p.append(agr_id_f)
+            w = ("WHERE " + " AND ".join(conds)) if conds else ""
+            txs = _rows(cur.execute(f"SELECT * FROM zav_payment_transactions {w} ORDER BY created_at DESC", p).fetchall())
+            if not op_view:
+                txs = [t for t in txs if t["initiator_id"] in active_sids]
+            for t in txs:
+                t["is_simulated"] = (t["payment_mode"] == "local_simulation")
+            if txs and _has_table(conn, "zav_payment_webhook_events"):
+                keys = [t["idempotency_key"] for t in txs]
+                q = ",".join("?" for _ in keys)
+                webhooks = _rows(cur.execute(
+                    f"SELECT * FROM zav_payment_webhook_events WHERE idempotency_key IN ({q}) ORDER BY received_at DESC",
+                    keys,
+                ).fetchall())
+        handler.send_json({
+            "transactions": txs,
+            "webhook_events": webhooks,
         })
         return True
 
@@ -2085,19 +2146,52 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 wallet = (payload.get("owner_wallet") or "").strip()
                 if not re.fullmatch(r"0x[0-9a-fA-F]{40}", wallet):
                     raise ValueError("Supply the beneficiary wallet address")
-                agr_row = conn.execute("SELECT cliente_id FROM agreements WHERE agreement_id=? AND version=?", (agr_id, ver)).fetchone()
+                agr_row = conn.execute("SELECT cliente_id, initiator_id FROM agreements WHERE agreement_id=? AND version=?", (agr_id, ver)).fetchone()
                 if not agr_row:
                     handler.send_json({"error": "Agreement not found"}, 404)
                     return True
                 if agr_row["cliente_id"] != client or not has_scoped_client_access(conn, user_auth, client):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
-                verified_subject(conn.execute("SELECT initiator_id FROM agreements WHERE agreement_id=? AND version=?", (agr_id, ver)).fetchone()[0])
-                minted = nft_service.queue_and_mint_attestation(agr_id, ver, wallet)
-                handler.send_json(dict(minted, network_mode="local_simulation"), 201)
+                verified_subject(agr_row["initiator_id"])
+                net_mode = (payload.get("network_mode") or "local_simulation").strip()
+                rpc_url = (payload.get("rpc_url") or "").strip() or None
+                chain_id_opt = int(payload["chain_id"]) if payload.get("chain_id") is not None else None
+                contract_opt = (payload.get("contract_address") or "").strip() or None
+                issuer_opt = (payload.get("technical_issuer") or "").strip() or None
+                minted = nft_service.queue_and_mint_attestation(
+                    agr_id,
+                    ver,
+                    wallet,
+                    network_mode=net_mode,
+                    rpc_url=rpc_url,
+                    chain_id=chain_id_opt,
+                    contract_address=contract_opt,
+                    technical_issuer=issuer_opt,
+                )
+                handler.send_json(minted, 200 if minted.get("idempotent_replay") else 201)
                 return True
 
             if action == "verify_nft":
+                rpc_url = (payload.get("rpc_url") or "").strip() or None
+                expected_owner = (payload.get("expected_owner_wallet") or "").strip() or None
+                if rpc_url:
+                    res_rpc = independent_rpc_verify_attestation(
+                        rpc_url=rpc_url,
+                        expected_chain_id=int(payload.get("chain_id", 11155111)),
+                        contract_address=str(payload.get("contract_address", "")),
+                        token_id=int(payload.get("token_id", 1)),
+                        agreement_version=int(payload.get("agreement_version", 1)),
+                        document_sha256=str(payload.get("document_sha256", "")),
+                        terms_payload=payload.get("terms") if isinstance(payload.get("terms"), dict) else {},
+                        private_salt=str(payload.get("private_salt", "")),
+                        expected_owner_wallet=expected_owner,
+                    )
+                    out = res_rpc.to_dict()
+                    out["network_mode"] = (payload.get("network_mode") or "local_evm_rpc").strip()
+                    out["is_simulated"] = False
+                    handler.send_json(out)
+                    return True
                 ok, msg = nft_service.independent_onchain_verify(
                     chain_id=int(payload.get("chain_id", 1337)),
                     contract_address=str(payload.get("contract_address", "")),
@@ -2106,11 +2200,61 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                     document_sha256=str(payload.get("document_sha256", "")),
                     terms_payload=payload.get("terms") if isinstance(payload.get("terms"), dict) else {},
                     private_salt=str(payload.get("private_salt", "")),
+                    expected_owner_wallet=expected_owner,
                 )
-                handler.send_json({"verified": ok, "diagnostics": msg})
+                handler.send_json({
+                    "verified": ok,
+                    "diagnostics": msg,
+                    "network_mode": "local_simulation",
+                    "is_simulated": True,
+                    "rights_transfer_effect": False,
+                })
                 return True
 
             handler.send_json({"error": f"Unsupported agreement action: {action}"}, 400)
+            return True
+
+        # 5b. Initiator-Only Payment Charge (Local Simulation vs Sandbox Provider with Persistent Idempotency)
+        if path == "/api/zav/billing/charge":
+            agr_id = (payload.get("agreement_id") or "").strip()
+            ver = int(payload.get("agreement_version") or payload.get("version") or 1)
+            initiator_req = verified_subject(payload.get("initiator_id"))
+            amount_cents = int(payload.get("amount_cents", 1500))
+            currency = (payload.get("currency") or "EUR").strip().upper()
+            pay_mode = (payload.get("payment_mode") or "local_simulation").strip()
+            idem_key = (payload.get("idempotency_key") or "").strip() or None
+            sandbox_url = (payload.get("sandbox_provider_url") or os.environ.get("OMA_SANDBOX_PSP_URL") or "").strip() or None
+            if not agr_id:
+                raise ValueError("agreement_id is required")
+            agr_chk = conn.execute(
+                "SELECT cliente_id, initiator_id FROM agreements WHERE agreement_id=? AND version=?",
+                (agr_id, ver),
+            ).fetchone()
+            if not agr_chk:
+                handler.send_json({"error": "Agreement not found"}, 404)
+                return True
+            if agr_chk["cliente_id"] != client or not has_scoped_client_access(conn, user_auth, client):
+                handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
+                return True
+            if agr_chk["initiator_id"] != initiator_req:
+                handler.send_json({
+                    "error": "Only the agreement initiator can be billed; partner/recipient is always free",
+                    "code": "INITIATOR_ONLY_BILLING",
+                }, 403)
+                return True
+            pm = OmaPaymentBillingManager(conn)
+            tx = pm.initiate_charge(
+                cliente_id=client,
+                agreement_id=agr_id,
+                agreement_version=ver,
+                initiator_id=initiator_req,
+                amount_cents=amount_cents,
+                currency=currency,
+                idempotency_key=idem_key,
+                payment_mode=pay_mode,
+                sandbox_provider_url=sandbox_url,
+            )
+            handler.send_json(tx, 200 if tx.get("idempotent_replay") else 201)
             return True
 
         # 6. Neutral Dispute Rooms & Ledger Settlement Adjustments
@@ -2284,6 +2428,15 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             handler.send_json({"error": f"Unsupported dispute action: {action}"}, 400)
             return True
 
+    except MainnetForbiddenError as exc:
+        handler.send_json({"error": str(exc), "code": "MAINNET_FORBIDDEN"}, 403)
+        return True
+    except EvmRpcRevertError as exc:
+        handler.send_json({"error": str(exc), "code": "EVM_RPC_REVERT"}, 422)
+        return True
+    except EvmRpcError as exc:
+        handler.send_json({"error": str(exc), "code": "EVM_RPC_ERROR"}, 502)
+        return True
     except PermissionError as exc:
         handler.send_json({"error": str(exc), "code": "PERMISSION_DENIED"}, 403)
         return True
@@ -2305,3 +2458,22 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             out_path.unlink(missing_ok=True)
 
     return False
+
+
+def handle_sandbox_payment_webhook(handler, raw_body: bytes, db_path: str) -> bool:
+    """HMAC-SHA256 authenticated webhook receiver for Sandbox Payment Provider callbacks."""
+    conn = sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=rw", uri=True)
+    conn.execute("PRAGMA foreign_keys=ON")
+    conn.execute("PRAGMA busy_timeout=5000")
+    conn.row_factory = sqlite3.Row
+    try:
+        sig = handler.headers.get("X-OMA-Sandbox-Signature", "")
+        pm = OmaPaymentBillingManager(conn)
+        code, resp = pm.receive_webhook(raw_body, sig)
+        handler.send_json(resp, code)
+        return True
+    except Exception as exc:
+        handler.send_json({"ok": False, "error": f"Webhook processing error: {exc}", "code": "WEBHOOK_ERROR"}, 500)
+        return True
+    finally:
+        conn.close()

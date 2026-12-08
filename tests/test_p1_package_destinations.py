@@ -75,7 +75,7 @@ class P1PackageDestinationsTests(unittest.TestCase):
         conn = sqlite3.connect(cls.db_path)
         conn.row_factory = sqlite3.Row
         with conn:
-            assert conn.execute("PRAGMA user_version").fetchone()[0] == 9
+            assert conn.execute("PRAGMA user_version").fetchone()[0] >= 9
 
             for uid in cls.passwords:
                 conn.execute(

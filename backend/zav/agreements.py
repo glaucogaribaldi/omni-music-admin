@@ -139,6 +139,8 @@ class ZavBillingService:
             ).fetchone()
             if row:
                 rec = dict(row)
+                rec["payment_mode"] = "local_simulation"
+                rec["is_simulated"] = True
                 self._charges[idempotency_key] = rec
                 return rec
         if idempotency_key in self._charges:
@@ -157,6 +159,8 @@ class ZavBillingService:
             "amount_cents": amount_cents,
             "currency": currency,
             "status": "settled",
+            "payment_mode": "local_simulation",
+            "is_simulated": True,
             "charged_at": charged_at
         }
         if self.conn is not None:

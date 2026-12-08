@@ -82,6 +82,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
         "/api/zav/catalog/plan-check",
         "/api/zav/private/read",
         "/api/zav/accounting",
+        "/api/zav/billing/",
     )
 
     def check_auth(self, conn, require_write=False, target_client=None, allow_scoped_partner=False):
@@ -841,6 +842,16 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                 self.send_json({'error': f'Authentication service error: {str(e)}'}, 500)
                 return
 
+        # 1b. HMAC-SHA256 authenticated Sandbox Payment Provider Webhook (no user session cookie; strict HMAC signature)
+        if path == "/api/zav/billing/webhook":
+            if length > 512 * 1024:
+                self.send_json({"error": "Webhook payload too large."}, 413)
+                return
+            raw_body = self.rfile.read(length)
+            from zav_api import handle_sandbox_payment_webhook
+            handle_sandbox_payment_webhook(self, raw_body, DB_PATH)
+            return
+
         # 2. Strict Session Authentication for all mutating endpoints
         conn_auth = get_db('ro')
         q_cli = urllib.parse.parse_qs(parsed.query).get('cliente_id', [None])[0] or urllib.parse.parse_qs(parsed.query).get('client', [None])[0]
@@ -1146,7 +1157,7 @@ if __name__ == "__main__":
         if not os.environ.get("OMA_DB_PATH") or Path(DB_PATH).resolve() == Path(BASE_DIR,"data/oma.db").resolve():
             raise SystemExit("Select a separate staging database.")
         with get_db() as check:
-            if check.execute("PRAGMA user_version").fetchone()[0] not in (3, 4, 5, 6, 7, 8, 9) or not check.execute("SELECT 1 FROM clients WHERE cliente_id=?",(edit_client,)).fetchone():
+            if check.execute("PRAGMA user_version").fetchone()[0] < 3 or not check.execute("SELECT 1 FROM clients WHERE cliente_id=?",(edit_client,)).fetchone():
                 raise SystemExit("Select a migrated database and a valid staging client.")
     host = "127.0.0.1" if edit_client else "0.0.0.0"
     srv = ThreadingHTTPServer((host, port), OMARequestHandler)

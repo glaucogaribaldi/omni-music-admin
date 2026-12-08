@@ -40,7 +40,7 @@ BRIDGES = {
 
 def migrate(conn):
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version not in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9):
+    if version not in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10):
         raise ValueError(f"Versione schema sconosciuta: {version}")
     if version == 0:
         conn.execute("CREATE UNIQUE INDEX oma_catalog_client ON catalogs(cliente_id,catalogo_id)")
@@ -428,6 +428,71 @@ def migrate(conn):
         conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_dsp_ent ON zav_dsp_links(cliente_id, entity_type, entity_id)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_deliv_pkg ON zav_package_deliveries(cliente_id, package_id, revision)")
         conn.execute("PRAGMA user_version=9")
+    if version < 10:
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_nft_attestation_jobs (
+            job_id TEXT PRIMARY KEY NOT NULL,
+            idempotency_key TEXT UNIQUE NOT NULL,
+            cliente_id TEXT NOT NULL REFERENCES clients(cliente_id),
+            agreement_id TEXT NOT NULL,
+            agreement_version INTEGER NOT NULL CHECK(agreement_version >= 1),
+            network_mode TEXT NOT NULL CHECK(network_mode IN ('local_simulation','local_evm_rpc','public_testnet_rpc')),
+            chain_id INTEGER NOT NULL,
+            contract_address TEXT NOT NULL,
+            owner_wallet TEXT NOT NULL,
+            commitment_hash TEXT NOT NULL CHECK(length(commitment_hash)=64),
+            private_salt TEXT NOT NULL,
+            commitment_version TEXT NOT NULL DEFAULT 'v1',
+            issuance_id_hash TEXT NOT NULL CHECK(length(issuance_id_hash)=64),
+            status TEXT NOT NULL CHECK(status IN ('queued','submitted','confirmed','failed','reconciled')),
+            token_id INTEGER,
+            tx_hash TEXT,
+            block_number INTEGER,
+            rpc_endpoint TEXT,
+            receipt_json TEXT NOT NULL DEFAULT '{}',
+            supersedes_job_id TEXT,
+            last_error TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(cliente_id, agreement_id, agreement_version, network_mode)
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_payment_transactions (
+            idempotency_key TEXT PRIMARY KEY NOT NULL,
+            payment_id TEXT UNIQUE NOT NULL,
+            provider_name TEXT NOT NULL,
+            payment_mode TEXT NOT NULL CHECK(payment_mode IN ('local_simulation','sandbox_provider')),
+            provider_charge_id TEXT UNIQUE NOT NULL,
+            provider_receipt_id TEXT UNIQUE,
+            invoice_id TEXT UNIQUE NOT NULL,
+            cliente_id TEXT NOT NULL REFERENCES clients(cliente_id),
+            agreement_id TEXT NOT NULL,
+            agreement_version INTEGER NOT NULL DEFAULT 1 CHECK(agreement_version >= 1),
+            initiator_id TEXT NOT NULL,
+            amount_cents INTEGER NOT NULL CHECK(amount_cents >= 0),
+            currency TEXT NOT NULL DEFAULT 'EUR',
+            status TEXT NOT NULL CHECK(status IN ('pending','authorized','settled','failed','refunded')),
+            receipt_sha256 TEXT CHECK(receipt_sha256 IS NULL OR length(receipt_sha256)=64),
+            receipt_json TEXT NOT NULL DEFAULT '{}',
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            settled_at TEXT,
+            UNIQUE(cliente_id, agreement_id, agreement_version, initiator_id, payment_mode)
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_payment_webhook_events (
+            event_id TEXT PRIMARY KEY NOT NULL,
+            provider_name TEXT NOT NULL,
+            payment_mode TEXT NOT NULL CHECK(payment_mode IN ('local_simulation','sandbox_provider')),
+            idempotency_key TEXT NOT NULL REFERENCES zav_payment_transactions(idempotency_key),
+            provider_charge_id TEXT NOT NULL,
+            event_type TEXT NOT NULL CHECK(event_type IN ('charge.authorized','charge.settled','charge.failed','charge.refunded')),
+            signature_verified INTEGER NOT NULL CHECK(signature_verified IN (0,1)),
+            payload_sha256 TEXT NOT NULL CHECK(length(payload_sha256)=64),
+            payload_json TEXT NOT NULL,
+            processing_status TEXT NOT NULL CHECK(processing_status IN ('processed','duplicate_ignored','rejected')),
+            received_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )""")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_nft_job_agr ON zav_nft_attestation_jobs(cliente_id, agreement_id, agreement_version)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_pay_agr ON zav_payment_transactions(cliente_id, agreement_id, initiator_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_pay_wh_idem ON zav_payment_webhook_events(idempotency_key, received_at)")
+        conn.execute("PRAGMA user_version=10")
     if conn.execute("PRAGMA foreign_key_check").fetchone():
         raise ValueError("Violazione dei collegamenti fra cataloghi, soggetti o repertori")
     if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":
