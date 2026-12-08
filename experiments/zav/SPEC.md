@@ -23,8 +23,12 @@ Un ID stabile identifica il pacchetto, una revisione identifica lo snapshot, un 
 | Qualunque avente diritto verificato Premium | Può autorizzare ascolto e download sul repertorio pertinente, anche se il pacchetto è stato creato da un altro soggetto. Il destinatario del download deve avere un account. Specificare asset, formato e scadenza. |
 | Piano OMA da 13 tracce in su | Creazione, importazione nel proprio catalogo, esportazione e download del pacchetto dal gestionale. L'inoltro e l'apertura del file ricevuto sono liberi. |
 
-Contratti tramite riferimento opaco, login e verifica lato server. DDEX/CWR integrali possono contenere dati privati. Al destinatario di un nuovo mandato esporre i termini necessari alla decisione anche prima dell'accettazione. La delega al download è un'operazione distinta dal mandato. La revoca interessa gli accessi futuri.
+Contratti e rendiconti privati come allegati cifrati nel pacchetto completo o riferimenti opachi nel leggero, con login e verifica lato server. DDEX/CWR integrali possono contenere dati privati. Al destinatario di un nuovo mandato esporre i termini necessari alla decisione anche prima dell'accettazione. La delega al download è un'operazione distinta dal mandato. La revoca interessa gli accessi futuri.
 
 ## Caso di accettazione commerciale
 
 Proposta da editore italiano → accettazione del sub-editore per FR/BE/LU → decorrenza → importazione nel nuovo catalogo → proroga editoriale → scadenza separata della licenza master. Supportare rifiuto, revoca, conflitto e subdelega ove prevista. Un secondo import deve essere idempotente. Presentare le differenze di una vecchia copia senza ripristinare diritti scaduti. Il destinatario deve poter leggere interfaccia e termini del flusso almeno in italiano e inglese.
+
+## Identità, rendiconti e allegati privati
+
+La [specifica di identità e rendicontazione](IDENTITA-E-RENDICONTI.md) definisce il percorso gratuito di verifica e i tre flussi economici, inclusi i contratti allegati e gli estratti per beneficiario.

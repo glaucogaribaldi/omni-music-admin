@@ -19,6 +19,7 @@ Per conservare la bozza, esegui `python3 -B demo.py --out esempio.zavdraft` sceg
 | Se vuoi… | Apri |
 |---|---|
 | Dare il primo incarico a OpenClaw | [Avvio dell’agente](OPENCLAW.md) |
+| Seguire verifica dei titolari, contratti e flussi economici | [Schemi di identità e rendicontazione](IDENTITA-E-RENDICONTI.md) |
 | Conoscere le decisioni di prodotto già prese | [Specifica e permessi](SPEC.md) |
 | Vedere ordine del lavoro e prove di accettazione | [Piano di costruzione](TASKS.md) |
 | Cambiare il catalogo o le date della demo | [Catalogo](examples/public.json) e [mandati](examples/mandates.json) |
