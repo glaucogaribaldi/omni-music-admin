@@ -272,7 +272,7 @@ def validate_ern_xml(xml_bytes: bytes, xsd_path: Optional[Path] = None) -> Tuple
     tag = doc.tag
     if not tag.endswith("NewReleaseMessage"):
         return False, val_name, val_ver, f"Invalid root element: {tag}, expected NewReleaseMessage"
-    return True, val_name, val_ver, "Valid DDEX structure"
+    return False, val_name, val_ver, "ERN XSD unavailable; configure OMA_ERN_XSD"
 
 
 def validate_cwr_payload(cwr_text: str) -> Tuple[bool, str, str, str]:

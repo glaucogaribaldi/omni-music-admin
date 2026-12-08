@@ -20,6 +20,7 @@ import secrets
 import sqlite3
 import time
 from pathlib import Path
+from secret_store import load_or_create_secret
 
 BASE_DIR = Path(__file__).resolve().parents[1]
 def get_config_dir():
@@ -28,30 +29,15 @@ def get_config_dir():
         return Path(env_dir)
     return BASE_DIR / "config"
 
-CONFIG_DIR = get_config_dir()
-SECRET_FILE = CONFIG_DIR / "session_hmac.key"
-
-
 def get_secret_key():
     env_secret = os.environ.get("OMA_SESSION_SECRET", "").strip()
     if env_secret:
         return env_secret.encode("utf-8")
-    if SECRET_FILE.exists():
-        try:
-            key_data = SECRET_FILE.read_text(encoding="utf-8").strip()
-            if len(key_data) >= 32:
-                return key_data.encode("utf-8")
-        except Exception:
-            pass
-    # If not configured, generate an autonomous 256-bit key in config with 0600 permissions
-    get_config_dir().mkdir(mode=0o700, parents=True, exist_ok=True)
-    generated = secrets.token_hex(32)
-    SECRET_FILE.write_text(generated, encoding="utf-8")
-    try:
-        os.chmod(SECRET_FILE, 0o600)
-    except Exception:
-        pass
-    return generated.encode("utf-8")
+    secret = load_or_create_secret(get_config_dir() / "session_hmac.key",
+                                   lambda: secrets.token_hex(32).encode("ascii")).strip()
+    if len(secret) < 32:
+        raise RuntimeError("Invalid session key in OMA_CONFIG_DIR")
+    return secret
 
 
 def hash_password(password, salt=None):

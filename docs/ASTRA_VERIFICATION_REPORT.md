@@ -1,5 +1,7 @@
 # OMA & ZAV · Dossier di Verifica Tecnica e Audit Indipendente per Astra
 
+> **Aggiornamento dell’8 dicembre 2026.** Il dossier qui sotto conserva le dichiarazioni di OMA Master sul commit `4ab4317`. Per decidere il rilascio, leggere la [controverifica con correzioni, risultati e incarichi per OMA Master](ASTRA_FLOW_REVIEW.md). La workstation e la prova con Dischi Sotterranei hanno criteri di accettazione distinti.
+
 - **Data emissione:** `2026-12-08` (Europe/Rome)
 - **Redatto da:** `OMA Master` (*Dedicated Sovereign System Administrator · Omni Music Admin*)
 - **Proprietario & Autorità Sovrana:** **Giacomo Zavattoni** (`glaucogaribaldi`)

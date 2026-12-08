@@ -11,6 +11,10 @@ import sys
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "experiments/zav"))
 
+from packager import ZavKeyService
+
+FIXTURE_ISSUER = ZavKeyService()
+
 from decoder_workstation import ZavRevisionResolver, ZavDecoderClient, DecoderState
 
 def create_dummy_zav_package(path: Path, package_id: str, revision: int, profile: str = "zav-test/1", title: str = "Test Release") -> bytes:
@@ -22,22 +26,16 @@ def create_dummy_zav_package(path: Path, package_id: str, revision: int, profile
         "releases": [{"id": "U-1", "title": title, "upc": "123456789012"}],
         "recordings": [{"id": "R-1", "isrc": "ZZTST2600001", "title": "Track 1"}]
     }
-    manifest_raw = json.dumps(manifest, sort_keys=True).encode("utf-8")
-    doc_sha = hashlib.sha256(manifest_raw).hexdigest()
-    header = {
-        "package_id": package_id,
-        "revision": revision,
-        "manifest_sha256": doc_sha,
-        "key_id": "key_test_123"
-    }
-    header_raw = json.dumps(header).encode("utf-8")
-    sig_raw = b"ED25519_MOCK_SIGNATURE_" + doc_sha.encode("utf-8")[:16]
-    
+    body = b"fixture-ciphertext"
+    header = dict(key_id=FIXTURE_ISSUER._active_key_id, revision=revision, package_type="light", algorithm="Ed25519")
+    manifest["archive_integrity"] = dict(version=2, header=header, entries={"private/payload.bin":hashlib.sha256(body).hexdigest()})
+    raw = json.dumps(manifest, sort_keys=True).encode()
+    kid, signature = FIXTURE_ISSUER.sign_manifest(raw)
     with ZipFile(path, "w", ZIP_STORED) as z:
-        z.writestr("manifest.json", manifest_raw)
-        z.writestr("header.json", header_raw)
-        z.writestr("signature.sig", sig_raw)
-        z.writestr("private/payload.bin", b"ENCRYPTED_PRIVATE_DATA")
+        z.writestr("manifest.json", raw)
+        z.writestr("header.json", json.dumps(dict(header, manifest_sha256=hashlib.sha256(raw).hexdigest())))
+        z.writestr("signature.sig", signature)
+        z.writestr("private/payload.bin", body)
     return path.read_bytes()
 
 class BacktestBT08Tests(unittest.TestCase):
@@ -48,7 +46,7 @@ class BacktestBT08Tests(unittest.TestCase):
         self.storage = self.root / "decoder_storage"
         
         self.resolver = ZavRevisionResolver()
-        self.client = ZavDecoderClient(self.resolver, self.storage)
+        self.client = ZavDecoderClient(self.resolver, self.storage, {FIXTURE_ISSUER._active_key_id: FIXTURE_ISSUER.get_public_bytes(FIXTURE_ISSUER._active_key_id)})
         self.pkg_id = "PKG-WORKSTATION-01"
         
         # Baseline package rev 3
@@ -125,6 +123,7 @@ class BacktestBT08Tests(unittest.TestCase):
     
     def test_bt08_5_network_loss_closes_private_view_and_purges_keys(self):
         # Perdita di rete con contratto aperto e riproduzione in corso
+        self.resolver.entitlements.add((self.pkg_id, 5, "U-ACTIVE"))
         st = self.client.open_package(self.pkg_v3_path, is_online=True, auth_user_id="U-ACTIVE")
         self.assertEqual(st.active_view, "private")
         st.audio_playing = True

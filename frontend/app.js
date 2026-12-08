@@ -101,8 +101,7 @@ function performLogout() {
   localStorage.removeItem('oma_user');
   localStorage.removeItem('oma_is_admin');
   document.cookie = 'oma_session=; path=/; max-age=0; SameSite=Lax';
-  if (typeof artBlobCache !== 'undefined') artBlobCache.clear();
-  if (typeof audioBlobCache !== 'undefined') audioBlobCache.clear();
+  clearSessionMedia();
   updateAuthUI();
   const signOutBtn = $('signOutBtn');
   if (signOutBtn) signOutBtn.hidden = true;
@@ -138,8 +137,7 @@ async function performLogin(userId, password) {
     localStorage.setItem('oma_token', activeToken);
     localStorage.setItem('oma_user', currentUser);
     localStorage.setItem('oma_is_admin', String(isGlobalAdmin));
-    if (typeof artBlobCache !== 'undefined') artBlobCache.clear();
-    if (typeof audioBlobCache !== 'undefined') audioBlobCache.clear();
+    clearSessionMedia();
     updateAuthUI();
     $('loginDialog').close();
 
@@ -687,6 +685,12 @@ async function downloadAuthenticatedBinary(endpoint, fallbackFilename) {
     throw Error(err.error || ('Download failed (' + res.status + ')'));
   }
   const blob = await res.blob();
+  const expected = res.headers.get('X-Package-SHA256') || res.headers.get('X-Payload-SHA256');
+  if (expected || endpoint.includes('/zav/packages/')) {
+    const bytes = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+    const digest = Array.from(new Uint8Array(bytes), x => x.toString(16).padStart(2, '0')).join('');
+    if (digest !== expected) throw new Error('Download failed integrity verification.');
+  }
   const disp = res.headers.get('Content-Disposition') || '';
   const match = disp.match(/filename="([^"]+)"/);
   const filename = match ? match[1] : fallbackFilename;
@@ -1262,7 +1266,7 @@ function openCwrAckModal() {
 
 function openEmitZavModal(prefill = {}) {
   resetModalHistory();
-  modal('Emit Official ZAV Package (.zav / .zavlight / .zavdelta)', '<form id="emitZavForm"><p class="note">Fail-Closed Double-Check Gate: Every revision must pass both <strong>DDEX ERN 4.3.2 XMLSchema</strong> and <strong>CISAC CWR v2.2</strong> validation before Ed25519 manifest signing and AES-256-GCM private encryption.</p><div class="fields"><label>Package ID (leave blank for new, or specify to increment revision)<input name="package_id" value="' + esc(prefill.package_id || '') + '" placeholder="Auto-generated e.g. ZAV-C-00001-..."></label><label>Container Profile<select name="package_type"><option value="full"' + (prefill.package_type === 'full' ? ' selected' : '') + '>Full (.zav · Encrypted payload + WAV masters)</option><option value="light"' + (!prefill.package_type || prefill.package_type === 'light' ? ' selected' : '') + '>Light (.zavlight · SHA-256 master references)</option><option value="delta"' + (prefill.package_type === 'delta' ? ' selected' : '') + '>Mandate Delta (.zavdelta · 0 audio bytes)</option></select></label></div><div class="fields"><label>Release IDs (comma-separated)<input name="release_ids" value="' + esc((prefill.release_ids || []).join(', ')) + '" placeholder="e.g. U-00001"></label><label>Work IDs (optional, auto-resolved from tracklist if blank)<input name="work_ids" value="' + esc((prefill.work_ids || []).join(', ')) + '" placeholder="e.g. O-00001"></label></div><div class="fields"><label>Partner / Recipient ID<input name="recipient" required value="' + esc(prefill.recipient || 'PARTNER-SUBPUB-EU') + '"></label><label>Deal Territory (ISO-2)<input name="territory" required minlength="2" maxlength="2" value="FR"></label><label>CWR Society Profile<select name="recipient_society"><option>SIAE</option><option>SACEM</option><option>GEMA</option></select></label></div><output id="emitZavOut"></output><button type="submit" class="primary">Run Double-Check Gate & Emit Signed Package</button></form><div id="emitZavReceipts"></div>');
+  modal('Emit Official ZAV Package (.zav / .zavlight / .zavdelta)', '<form id="emitZavForm"><p class="note">Fail-Closed Double-Check Gate: Every revision must pass both <strong>DDEX ERN 4.3.2 XMLSchema</strong> and <strong>CISAC CWR v2.2</strong> validation before Ed25519 manifest signing and AES-256-GCM private encryption.</p><div class="fields"><label>Package ID (leave blank for new, or specify to increment revision)<input name="package_id" value="' + esc(prefill.package_id || '') + '" placeholder="Auto-generated e.g. ZAV-C-00001-..."></label><label>Container Profile<select name="package_type"><option value="full"' + (prefill.package_type === 'full' ? ' selected' : '') + '>Full (.zav · Encrypted payload and encrypted WAV/FLAC masters)</option><option value="light"' + (!prefill.package_type || prefill.package_type === 'light' ? ' selected' : '') + '>Light (.zavlight · SHA-256 master references)</option><option value="delta"' + (prefill.package_type === 'delta' ? ' selected' : '') + '>Mandate Delta (.zavdelta · 0 audio bytes)</option></select></label></div><div class="fields"><label>Release IDs (comma-separated)<input name="release_ids" value="' + esc((prefill.release_ids || []).join(', ')) + '" placeholder="e.g. U-00001"></label><label>Work IDs (optional, auto-resolved from tracklist if blank)<input name="work_ids" value="' + esc((prefill.work_ids || []).join(', ')) + '" placeholder="e.g. O-00001"></label></div><div class="fields"><label>Partner / Recipient ID<input name="recipient" required value="' + esc(prefill.recipient || 'PARTNER-SUBPUB-EU') + '"></label><label>Deal Territory (ISO-2)<input name="territory" required minlength="2" maxlength="2" value="FR"></label><label>CWR Society Profile<select name="recipient_society"><option>SIAE</option><option>SACEM</option><option>GEMA</option></select></label></div><output id="emitZavOut"></output><button type="submit" class="primary">Run Double-Check Gate & Emit Signed Package</button></form><div id="emitZavReceipts"></div>');
   $('emitZavForm').onsubmit = async (e) => {
     e.preventDefault();
     const f = e.currentTarget, out = $('emitZavOut'), rbox = $('emitZavReceipts');
@@ -1328,6 +1332,7 @@ function renderWorkstationDecoderPanel() {
   let pickedFile = null;
   $('zavFileInput').onchange = (e) => {
     pickedFile = e.target.files[0] || null;
+    if (pickedFile) $('decodeFileForm').requestSubmit();
     $('selectedZavFileName').textContent = pickedFile ? (pickedFile.name + ' (' + pickedFile.size.toLocaleString('en-US') + ' bytes)') : 'No file selected.';
   };
 
@@ -1365,11 +1370,9 @@ function renderWorkstationDecoderPanel() {
     out.textContent = 'Reading container & verifying Ed25519 signature online…';
     try {
       const buf = new Uint8Array(await pickedFile.arrayBuffer());
-      let bin = '';
-      for (let i = 0; i < buf.length; i += 8192) {
-        bin += String.fromCharCode(...buf.subarray(i, i + 8192));
-      }
-      const res = await apiPostJson('zav/packages/inspect', { package_b64: btoa(bin) });
+      const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
+      const digest = Array.from(hash, x => x.toString(16).padStart(2, '0')).join('');
+      const res = await api('zav/public/verify', { sha256: digest });
       out.textContent = '';
       renderDecoded(res);
     } catch (err) {
@@ -1487,7 +1490,7 @@ async function openHistoricalAgreementModal() {
     '<label>Agreement Form<select name="form_type">' + forms.map((f) => '<option value="' + esc(f.id) + '">' + esc(f.id + ' — ' + f.title) + '</option>').join('') + '</select></label>' +
     '<div class="fields"><label>Party A (Subject ID)<input name="initiator_id" required placeholder="S-00001"></label><label>Party B (Subject ID)<input name="partner_id" required placeholder="S-00007"></label></div>' +
     '<div class="fields"><label>Effective From<input type="date" name="effective_from" required value="2024-01-01"></label><label>Effective To<input type="date" name="effective_to"></label></div>' +
-    '<label class="picker">📎 Attach Signed Original PDF / Document (computed locally + hashed)<input type="file" id="histDocFile"></label>' +
+    '<label class="picker">📎 Attach Signed Original PDF / Document (computed locally + hashed)<input type="file" id="histDocFile" required></label>' +
     '<label>Structured Transcript (JSON or summary)<textarea name="transcript" rows="3" required placeholder=\'{"territories":"IT","share_pct":50}\'></textarea></label>' +
     '<output id="histOut"></output><button type="submit" class="primary">Register Signed Historical Agreement</button></form>');
 
@@ -1585,7 +1588,7 @@ function openGrantRightModal(prefillAgr = null) {
 }
 
 function openMintNftModal(agr) {
-  modal('Mint ERC-5192 Soulbound Mandate Attestation', '<form id="mintForm"><p class="note">Mints a non-transferable (<code>locked=true</code>) ERC-5192 token containing only <code>SHA256(version || doc_sha256 || terms_sha256 || private_salt)</code>. Zero private metadata on-chain; token possession grants zero master/contract access.</p><label>Beneficiary Wallet Address<input name="owner_wallet" required value="0x71C7656EC7ab88b098defB751B7401B5f6d8976F"></label><output id="mintOut"></output><button type="submit" class="primary">Mint Locked ERC-5192 Token</button></form><div id="mintReceipt"></div>');
+  modal('Simulate ERC-5192 Mandate Attestation', '<form id="mintForm"><p class="note">Runs the OMA local simulator and records a non-transferable (<code>locked=true</code>) ERC-5192 token containing only <code>SHA256(version || doc_sha256 || terms_sha256 || private_salt)</code>. Zero private metadata on-chain; token possession grants zero master/contract access.</p><label>Beneficiary Wallet Address<input name="owner_wallet" required placeholder="0x…"></label><output id="mintOut"></output><button type="submit" class="primary">Simulate Locked ERC-5192 Token</button></form><div id="mintReceipt"></div>');
   $('mintForm').onsubmit = async (e) => {
     e.preventDefault();
     const out = $('mintOut'), box = $('mintReceipt');
@@ -1596,7 +1599,7 @@ function openMintNftModal(agr) {
         version: agr.version,
         owner_wallet: e.currentTarget.elements.owner_wallet.value.trim()
       });
-      out.textContent = '✓ Minted Locked Token #' + res.token_id + ' · Save your private salt for independent verification!';
+      out.textContent = '✓ Local simulation · token #' + res.token_id + ' · Save your private salt for independent verification!';
       box.innerHTML = '<pre class="receipt-box" style="overflow:auto">' + esc(JSON.stringify(res, null, 2)) + '</pre>';
     } catch (err) {
       out.textContent = err.message;
@@ -1629,11 +1632,10 @@ function openVerifyNftModal() {
 }
 
 async function registerReachabilityConsentPrompt() {
-  const party = prompt('Enter Subject / User ID granting Premium Dispute Reachability Consent (v2026.1):', currentUser !== 'Guest' ? currentUser : 'S-00001');
-  if (!party) return;
+  if (!confirm('Record premium dispute reachability consent for the verified subject linked to your account?')) return;
   try {
-    await apiPostJson('zav/disputes', { action: 'consent', party_id: party.trim(), consent_version: 'v2026.1' });
-    modal('Reachability Consent Recorded', '<p>Subject <strong>' + esc(party) + '</strong> is now registered under Premium Reachability Rule <code>v2026.1</code>.</p>');
+    const res = await apiPostJson('zav/disputes', { action: 'consent', consent_version: 'v2026.1' });
+    modal('Reachability Consent Recorded', '<p>Registered subject: ' + esc(res.party_id) + '</p>');
   } catch (err) {
     modal('Consent Error', '<p>' + esc(err.message) + '</p>');
   }
@@ -1662,8 +1664,7 @@ function openNewDisputeModal() {
         disputed_share: Number(f.elements.disputed_share.value),
         territories: f.elements.territories.value,
         period_from: f.elements.period_from.value,
-        evidence_note: f.elements.evidence_note.value.trim(),
-        auto_consent: true
+        evidence_note: f.elements.evidence_note.value.trim()
       });
       $('detail').close();
       navigate('Disputes', 'Neutral rooms');
@@ -1889,7 +1890,7 @@ async function showOverview() {
       ['ZAV Revisions', 'total_zav_packages', () => navigate('ZAV Packages', 'Issued revisions')],
       ['ZAV Agreements', 'total_agreements', () => navigate('Agreements', 'Contracts (7 forms)')],
       ['Open Disputes', 'open_disputes', () => navigate('Disputes', 'Neutral rooms')],
-      ['ERC-5192 NFTs', 'minted_attestations', () => navigate('Agreements', 'NFT attestations')]
+      ['Simulated ERC-5192 attestations', 'minted_attestations', () => navigate('Agreements', 'NFT attestations')]
     ];
     box.replaceChildren();
     for (const [label, key, onClick] of metrics) {

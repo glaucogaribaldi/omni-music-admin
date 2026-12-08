@@ -4,6 +4,27 @@ const demoMedia = new Map();
 const artBlobCache = new Map();
 const audioBlobCache = new Map();
 
+function fetchMedia(url) {
+  const target = new URL(url, location.href);
+  const api = new URL(getEndpointUrl('/api/'), location.href);
+  if (target.origin === api.origin && (target.pathname.startsWith('/api/') ||
+      (target.pathname === api.pathname && target.searchParams.has('__ep')))) {
+    return fetch(target, { headers: getAuthHeaders(), redirect: 'error' });
+  }
+  return fetch(target, { credentials: 'omit', referrerPolicy: 'no-referrer' });
+}
+
+function clearSessionMedia() {
+  omaPlayer.audio.pause();
+  omaPlayer.audio.removeAttribute('src');
+  omaPlayer.audio.load();
+  omaPlayer.currentTrack = null;
+  for (const cache of [artBlobCache, audioBlobCache]) {
+    for (const url of cache.values()) URL.revokeObjectURL(url);
+    cache.clear();
+  }
+}
+
 function getAuthHeaders(extra = {}) {
   const token = (typeof activeToken !== 'undefined' && activeToken) || window.OMA_ACTIVE_TOKEN || localStorage.getItem('oma_token') || '';
   const clientEl = document.getElementById('client');
@@ -122,7 +143,7 @@ async function hydrateMediaElements(root = document) {
       }
     };
     try {
-      const res = await fetch(rawUrl, { headers: getAuthHeaders() });
+      const res = await fetchMedia(rawUrl);
       if (res.ok) {
         const ctype = res.headers.get('content-type') || '';
         if (ctype.includes('image')) {
@@ -181,7 +202,7 @@ async function openArtworkLightbox(title, rawUrl, metaText = 'RGB JPEG · Authen
       resolved = artBlobCache.get(resolved);
     } else {
       try {
-        const res = await fetch(resolved, { headers: getAuthHeaders() });
+        const res = await fetchMedia(resolved);
         if (res.ok && (res.headers.get('content-type') || '').includes('image')) {
           const blobUrl = URL.createObjectURL(await res.blob());
           artBlobCache.set(rawUrl, blobUrl);
@@ -477,7 +498,7 @@ async function toggleTrackPlayback(track, assets = {}) {
     try {
       let playUrl = audioBlobCache.get(info.audioUrl);
       if (!playUrl) {
-        const res = await fetch(info.audioUrl, { headers: getAuthHeaders() });
+        const res = await fetchMedia(info.audioUrl);
         if (res.ok && (res.headers.get('content-type') || '').startsWith('audio')) {
           const blob = await res.blob();
           playUrl = URL.createObjectURL(blob);

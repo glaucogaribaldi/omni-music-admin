@@ -15,6 +15,8 @@ import os
 from pathlib import Path
 import sqlite3
 import struct
+import tempfile
+from secret_store import load_or_create_secret
 from typing import Any, Dict, Optional, Tuple
 import uuid
 from zipfile import ZipFile, ZIP_STORED
@@ -22,6 +24,32 @@ from zipfile import ZipFile, ZIP_STORED
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.asymmetric import ed25519
 from cryptography.hazmat.primitives import serialization
+
+
+def verify_archive(archive, verify_signature):
+    manifest_bytes = archive.read("manifest.json")
+    manifest = json.loads(manifest_bytes)
+    header = json.loads(archive.read("header.json"))
+    kid = header["key_id"]
+    valid, msg = verify_signature(manifest_bytes, kid, archive.read("signature.sig"))
+    if valid:
+        integrity = manifest.get("archive_integrity", {})
+        inventory = integrity.get("entries", {})
+        expected_header = dict(integrity.get("header", {}), manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest())
+        names = archive.namelist()
+        metadata = {"manifest.json", "signature.sig", "header.json"}
+        valid = (integrity.get("version") == 2 and header == expected_header and
+                 len(names) == len(set(names)) and set(names) == metadata | set(inventory)
+                 and not metadata.intersection(inventory))
+        if valid:
+            for name, digest in inventory.items():
+                with archive.open(name) as part:
+                    if hashlib.file_digest(part, "sha256").hexdigest() != digest:
+                        valid = False
+                        break
+        if not valid:
+            msg = "Archive integrity mismatch or legacy envelope; reissue required"
+    return dict(is_valid=valid, key_id=kid, diagnostics=msg, meta=header, manifest=manifest)
 
 
 @dataclass
@@ -42,6 +70,9 @@ class ZavKeyService:
         self._keys: Dict[str, KeyRecord] = {}
         self._active_key_id: Optional[str] = None
         self._storage_path: Optional[Path] = Path(storage_path) if storage_path else None
+        self._wrapping_key = (load_or_create_secret(self._storage_path.with_suffix(".kek"),
+                                lambda: AESGCM.generate_key(bit_length=256))
+                              if self._storage_path else AESGCM.generate_key(bit_length=256))
         if self._storage_path and self._storage_path.exists():
             self._load()
         if not self._active_key_id:
@@ -72,11 +103,15 @@ class ZavKeyService:
                 for kid, rec in self._keys.items()
             },
         }
-        self._storage_path.write_text(json.dumps(serialized, indent=2), encoding="utf-8")
-        try:
-            os.chmod(self._storage_path, 0o600)
-        except Exception:
-            pass
+        with tempfile.NamedTemporaryFile(dir=self._storage_path.parent, delete=False) as staged:
+            temp_path = Path(staged.name)
+            try:
+                staged.write(json.dumps(serialized).encode())
+                staged.flush()
+                os.fsync(staged.fileno())
+                os.replace(temp_path, self._storage_path)
+            finally:
+                temp_path.unlink(missing_ok=True)
 
     def _load(self):
         try:
@@ -97,9 +132,10 @@ class ZavKeyService:
             active = raw.get("active_key_id")
             if active in self._keys and not self._keys[active].is_revoked:
                 self._active_key_id = active
-        except Exception:
-            self._keys.clear()
-            self._active_key_id = None
+            else:
+                raise ValueError("Invalid active issuer key")
+        except (ValueError, KeyError, TypeError) as exc:
+            raise RuntimeError("Issuer keystore requires recovery") from exc
 
     def rotate_key(self, reason: str = "scheduled_rotation") -> str:
         priv = ed25519.Ed25519PrivateKey.generate()
@@ -249,12 +285,12 @@ def inspect_and_validate_audio(data: bytes, filename: str) -> Dict[str, Any]:
                 res["channels"] = ch
                 res["bit_depth"] = bits
                 res["subtype"] = "FLAC"
-                if sr == 44100 and bits in (16, 24):
+                if sr == 44100 and bits in (16, 24, 32):
                     res["is_valid"] = True
                     res["diagnostics"] = f"Valid FLAC {bits}-bit {sr}Hz"
                 else:
                     res["diagnostics"] = f"FLAC format: {bits}-bit {sr}Hz (valid FLAC container)"
-                    res["is_valid"] = True
+                    res["is_valid"] = False
                 return res
         res["diagnostics"] = "FLAC header streaminfo incomplete"
         return res
@@ -282,7 +318,8 @@ class ZavPackager:
         audio_assets: Dict[str, bytes],
         output_path: Path,
         key_id: Optional[str] = None,
-        expected_version: int = 1
+        expected_version: int = 1,
+        commit: bool = True
     ) -> Dict[str, Any]:
         """Transactionally emit an authentic package. Guarantees zero master bytes in delta."""
         if package_type not in ("full", "light", "delta"):
@@ -299,43 +336,40 @@ class ZavPackager:
         if existing:
             raise RuntimeError(f"Conflict: package {package_id} revision {revision} already emitted with state {existing[0]}")
 
-        manifest_bytes = json.dumps(public_manifest, sort_keys=True, separators=(",", ":")).encode("utf-8")
+        key_id = key_id or self.keys._active_key_id
+        header = dict(key_id=key_id, algorithm="Ed25519", revision=revision, package_type=package_type,
+                      signed_at=datetime.now(timezone.utc).isoformat())
+        priv_raw = json.dumps(private_payload, sort_keys=True, separators=(",", ":")).encode()
+        data_key, nonce, encrypted = self.keys.encrypt_private_payload(priv_raw)
+        _, wrap_nonce, wrapped = self.keys.encrypt_private_payload(data_key, self.keys._wrapping_key)
+        entries = {"private/payload.bin": encrypted, "private/nonce.bin": nonce,
+                   "private/wrapped-key.bin": wrap_nonce + wrapped}
+        if package_type == "full":
+            if not audio_assets:
+                raise ValueError("A full package requires a verified original master")
+            for fname, audio in audio_assets.items():
+                info = inspect_and_validate_audio(audio, fname)
+                if Path(fname).name != fname or not info["is_valid"]:
+                    raise ValueError(f"Invalid master {fname}: {info['diagnostics']}")
+                _, audio_nonce, ciphertext = self.keys.encrypt_private_payload(audio, data_key)
+                entries[f"masters/{fname}.enc"] = audio_nonce + ciphertext
+        elif package_type == "light":
+            refs = {name: hashlib.sha256(audio).hexdigest() for name, audio in audio_assets.items()}
+            entries["masters/asset_references.json"] = json.dumps(refs, sort_keys=True).encode()
+
+        integrity = dict(version=2, header=header, entries={
+            name: hashlib.sha256(value).hexdigest() for name, value in entries.items()
+        })
+        manifest = dict(public_manifest, package_id=package_id, revision=revision, archive_integrity=integrity)
+        manifest_bytes = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
         manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
         kid, signature = self.keys.sign_manifest(manifest_bytes, key_id)
-
-        priv_raw = json.dumps(private_payload, sort_keys=True, separators=(",", ":")).encode("utf-8")
-        data_key, nonce, encrypted_priv = self.keys.encrypt_private_payload(priv_raw)
-
-        with ZipFile(output_path, "w", compression=ZIP_STORED) as archive:
+        with ZipFile(output_path, "x", compression=ZIP_STORED) as archive:
+            for name, value in entries.items():
+                archive.writestr(name, value)
             archive.writestr("manifest.json", manifest_bytes)
             archive.writestr("signature.sig", signature)
-
-            sig_meta = {
-                "key_id": kid,
-                "algorithm": "Ed25519",
-                "manifest_sha256": manifest_sha256,
-                "revision": revision,
-                "package_type": package_type,
-                "signed_at": datetime.now(timezone.utc).isoformat()
-            }
-            archive.writestr("header.json", json.dumps(sig_meta, indent=2).encode("utf-8"))
-
-            archive.writestr("private/payload.bin", encrypted_priv)
-            archive.writestr("private/nonce.bin", nonce)
-
-            if package_type == "full":
-                for fname, raw_audio in audio_assets.items():
-                    ainfo = inspect_and_validate_audio(raw_audio, fname)
-                    if not ainfo["is_valid"]:
-                        raise ValueError(f"Asset {fname} invalid: {ainfo['diagnostics']}")
-                    archive.writestr(f"masters/{fname}", raw_audio)
-            elif package_type == "light":
-                refs = {
-                    fname: hashlib.sha256(raw_audio).hexdigest()
-                    for fname, raw_audio in audio_assets.items()
-                }
-                archive.writestr("masters/asset_references.json", json.dumps(refs, indent=2).encode("utf-8"))
-
+            archive.writestr("header.json", json.dumps(dict(header, manifest_sha256=manifest_sha256)))
         package_bytes = output_path.read_bytes()
         package_sha256 = hashlib.sha256(package_bytes).hexdigest()
 
@@ -345,7 +379,8 @@ class ZavPackager:
                 manifest_sha256, package_sha256, key_identifier, state
             ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'released')
         """, (package_id, client_id, revision, previous_revision, f"zav-{package_type}", manifest_sha256, package_sha256, kid))
-        self.conn.commit()
+        if commit:
+            self.conn.commit()
 
         return {
             "package_id": package_id,
@@ -355,22 +390,10 @@ class ZavPackager:
             "manifest_sha256": manifest_sha256,
             "key_id": kid,
             "byte_size": len(package_bytes),
-            "data_key_hex": data_key.hex(),
+
         }
 
     def verify_package(self, package_path: Path) -> Dict[str, Any]:
         """Verifies package integrity, signature, and non-revocation status."""
         with ZipFile(package_path, "r") as z:
-            manifest_bytes = z.read("manifest.json")
-            sig_bytes = z.read("signature.sig")
-            meta = json.loads(z.read("header.json"))
-            kid = meta["key_id"]
-
-            is_valid, msg = self.keys.verify_manifest(manifest_bytes, kid, sig_bytes)
-            return {
-                "is_valid": is_valid,
-                "key_id": kid,
-                "diagnostics": msg,
-                "meta": meta,
-                "manifest": json.loads(manifest_bytes.decode("utf-8")),
-            }
+            return verify_archive(z, self.keys.verify_manifest)

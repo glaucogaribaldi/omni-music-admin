@@ -26,7 +26,7 @@ from ledger_settlement import ZavLedgerSettlementManager
 from nft_attestation import ZavNftAttestationService
 from decoder_workstation import ZavRevisionResolver, ZavDecoderClient
 from test_backtest_bt04 import make_wav_pcm
-from test_backtest_bt08 import create_dummy_zav_package
+from test_backtest_bt08 import FIXTURE_ISSUER, create_dummy_zav_package
 
 class BacktestBT09Tests(unittest.TestCase):
     def setUp(self):
@@ -50,7 +50,8 @@ class BacktestBT09Tests(unittest.TestCase):
         self.keys = ZavKeyService()
         self.packager = ZavPackager(self.keys, self.conn)
         self.resolver = ZavRevisionResolver()
-        self.decoder = ZavDecoderClient(self.resolver, self.root / "decoder_storage")
+        self.decoder = ZavDecoderClient(self.resolver, self.root / "decoder_storage",
+            {k._active_key_id: k.get_public_bytes(k._active_key_id) for k in (self.keys, FIXTURE_ISSUER)})
         
         # Baseline testing subjects in subjects table for C-00001
         self.conn.execute("""

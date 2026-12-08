@@ -40,7 +40,7 @@ BRIDGES = {
 
 def migrate(conn):
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version not in (0, 1, 2, 3, 4):
+    if version not in (0, 1, 2, 3, 4, 5):
         raise ValueError(f"Versione schema sconosciuta: {version}")
     if version == 0:
         conn.execute("CREATE UNIQUE INDEX oma_catalog_client ON catalogs(cliente_id,catalogo_id)")
@@ -124,6 +124,21 @@ def migrate(conn):
                     conn.execute(statement)
                     statement = ""
         conn.execute("PRAGMA user_version=4")
+    if version < 5:
+        conn.execute("""CREATE TABLE zav_verified_accounts (
+            cliente_id TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(user_id),
+            soggetto_id TEXT NOT NULL, premium INTEGER NOT NULL DEFAULT 0 CHECK(premium IN (0,1)),
+            PRIMARY KEY(cliente_id,user_id),
+            FOREIGN KEY(cliente_id,soggetto_id) REFERENCES subjects(cliente_id,soggetto_id))""")
+        conn.execute("""CREATE TABLE zav_master_permissions (
+            cliente_id TEXT NOT NULL, soggetto_id TEXT NOT NULL, registrazione_id TEXT NOT NULL,
+            territory TEXT NOT NULL, capability TEXT NOT NULL CHECK(capability IN ('deliver','download_original')),
+            valid_from TEXT NOT NULL, valid_to TEXT CHECK(valid_to IS NULL OR valid_to >= valid_from),
+            evidence_sha256 TEXT NOT NULL CHECK(length(evidence_sha256)=64),
+            PRIMARY KEY(cliente_id,soggetto_id,registrazione_id,territory,capability,valid_from),
+            FOREIGN KEY(cliente_id,soggetto_id) REFERENCES subjects(cliente_id,soggetto_id),
+            FOREIGN KEY(cliente_id,registrazione_id) REFERENCES recordings(cliente_id,registrazione_id))""")
+        conn.execute("PRAGMA user_version=5")
     if conn.execute("PRAGMA foreign_key_check").fetchone():
         raise ValueError("Violazione dei collegamenti fra cataloghi, soggetti o repertori")
     if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":

@@ -3,10 +3,11 @@ import json
 import tempfile
 import shutil
 import ftplib
+from master_media import read_original, permits_master
 from distribution import asset_summary, decorate, upload, save_release, media_root
 from auth import authenticate_request, verify_client_access, generate_session_token
 from cwr_engine import build_cwr_v22_payload, parse_cwr_ack, apply_ack_to_database, compute_cwr_share
-from zav_api import enrich_overview_metrics, handle_extended_get, handle_extended_post
+from zav_api import verify_public_copy, enrich_overview_metrics, handle_extended_get, handle_extended_post
 import hashlib
 import os
 import time
@@ -97,6 +98,9 @@ class OMARequestHandler(BaseHTTPRequestHandler):
         conn = get_db()
         cur = conn.cursor()
         try:
+            if path == "/api/zav/public/verify":
+                verify_public_copy(self, conn, qs.get("sha256", [""])[0])
+                return
             client_filter = qs.get('cliente_id', [None])[0] or qs.get('client', [None])[0]
             try:
                 user_auth = self.check_auth(conn, require_write=False, target_client=client_filter)
@@ -129,7 +133,9 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     return
                 img_bytes = None
                 q_full = "full=1" in parsed.query
-                spool_img = Path(BASE_DIR) / "data" / "spool" / "covers" / f"{fid}.jpg"
+                spool_img = media_root(DB_PATH) / fid
+                if not spool_img.is_file():
+                    spool_img = Path(BASE_DIR) / "data" / "spool" / "covers" / f"{fid}.jpg"
                 if q_full and spool_img.exists():
                     img_bytes = spool_img.read_bytes()
                 elif row["thumbnail"]:
@@ -154,103 +160,53 @@ class OMARequestHandler(BaseHTTPRequestHandler):
 
             if path.startswith("/api/audio/"):
                 fid = path.split("/api/audio/")[1].split("?")[0].strip()
-                row = cur.execute("""SELECT m.file_id, m.original_name, m.cliente_id, m.byte_size, m.archive_path, m.state
-                    FROM media_files m WHERE m.file_id=? AND m.kind='audio' """, (fid,)).fetchone()
+                row = cur.execute("""SELECT m.file_id, m.cliente_id, m.original_name, m.byte_size AS bytes,
+                    m.sha256, m.archive_path, m.state AS archive_state, l.registrazione_id
+                    FROM media_files m JOIN recording_files l USING(cliente_id,file_id)
+                    WHERE m.file_id=? AND m.kind='audio' LIMIT 1""", (fid,)).fetchone()
                 if not row:
                     self.send_error(404, "Audio asset not found")
                     return
-                media_cli = row["cliente_id"]
-                if not user_auth["is_global_admin"] and media_cli not in user_auth["accessible_clients"]:
-                    self.send_error(403, "Access denied to audio asset")
+                # A browser receiving original bytes can save them. Require an original-download grant.
+                if (not verify_client_access(user_auth, row["cliente_id"]) or
+                    not permits_master(conn, user_auth["user_id"], row["cliente_id"], row["registrazione_id"],
+                                       "WORLDWIDE", "download_original")):
+                    self.send_error(403, "Original master requires an explicit download grant")
                     return
-
-                audio_dir = Path(BASE_DIR) / "data" / "spool" / "audio"
-                candidates = [
-                    audio_dir / row["original_name"],
-                    audio_dir / f"{fid}.mp3",
-                    Path(BASE_DIR) / "data" / "spool" / fid,
-                    Path(BASE_DIR) / f"{fid}"
-                ]
-                audio_file = next((p for p in candidates if p.exists() and p.is_file()), None)
-                if not audio_file and audio_dir.exists():
-                    matched = [p for p in audio_dir.glob(f"*{fid}*") if p.is_file()]
-                    if matched:
-                        audio_file = matched[0]
-
-                if not audio_file:
-                    if row["archive_path"] and row["state"] in ("verified", "archived"):
-                        try:
-                            from media_archive import connection
-                            with connection() as ftp:
-                                spool_dl = audio_dir / f"{fid}.part"
-                                audio_dir.mkdir(parents=True, exist_ok=True)
-                                with open(spool_dl, "wb") as f_dst:
-                                    ftp.retrbinary("RETR " + row["archive_path"], f_dst.write, blocksize=262144)
-                                final_audio = audio_dir / f"{fid}.mp3"
-                                spool_dl.rename(final_audio)
-                                audio_file = final_audio
-                        except Exception:
-                            audio_file = None
-
-                if not audio_file or not audio_file.exists():
-                    self.send_error(404, "Audio file missing from local spool and remote archive")
+                try:
+                    raw = read_original(DB_PATH, row)
+                except (ValueError, OSError):
+                    self.send_error(409, "Verified original unavailable")
                     return
-
-                total_size = audio_file.stat().st_size
-                if total_size == 0:
-                    self.send_error(404, "Audio file is empty")
-                    return
-
-                ctype = "audio/mpeg" if audio_file.suffix.lower() == ".mp3" else ("audio/flac" if audio_file.suffix.lower() == ".flac" else "audio/wav")
-                range_header = self.headers.get("Range")
-
-                if range_header and range_header.startswith("bytes="):
-                    range_val = range_header[6:].strip()
-                    parts = range_val.split("-")
-                    try:
-                        start = int(parts[0]) if parts[0] else 0
-                        end = int(parts[1]) if len(parts) > 1 and parts[1] else total_size - 1
-                        if start >= total_size or end >= total_size or start > end:
-                            self.send_response(416, "Range Not Satisfiable")
-                            self.send_header("Content-Range", f"bytes */{total_size}")
-                            self.end_headers()
-                            return
-                        content_length = (end - start) + 1
-                        self.send_response(206, "Partial Content")
-                        self.send_cors_headers()
-                        self.send_header("Content-Type", ctype)
-                        self.send_header("Accept-Ranges", "bytes")
-                        self.send_header("Content-Range", f"bytes {start}-{end}/{total_size}")
-                        self.send_header("Content-Length", str(content_length))
-                        self.send_header("Cache-Control", "private, max-age=86400")
+                import mimetypes
+                ctype = mimetypes.guess_type(row["original_name"])[0] or "application/octet-stream"
+                size = len(raw)
+                byte_range = self.headers.get("Range")
+                start, end = 0, size - 1
+                if byte_range:
+                    import re
+                    match = re.fullmatch(r"bytes=([0-9]*)-([0-9]*)", byte_range)
+                    if match and any(match.groups()):
+                        lo, hi = match.groups()
+                        start = int(lo) if lo else max(0, size-int(hi))
+                        end = min(end,int(hi)) if lo and hi else end
+                    else:
+                        start = size
+                    if start > end:
+                        self.send_response(416)
+                        self.send_header("Content-Range", f"bytes */{size}")
                         self.end_headers()
-                        with open(audio_file, "rb") as f:
-                            f.seek(start)
-                            remaining = content_length
-                            while remaining > 0:
-                                chunk_size = min(65536, remaining)
-                                chunk = f.read(chunk_size)
-                                if not chunk:
-                                    break
-                                self.wfile.write(chunk)
-                                remaining -= len(chunk)
                         return
-                    except (ValueError, IndexError):
-                        pass
-
-                self.send_response(200)
+                self.send_response(206 if byte_range else 200)
                 self.send_cors_headers()
                 self.send_header("Content-Type", ctype)
                 self.send_header("Accept-Ranges", "bytes")
-                self.send_header("Content-Length", str(total_size))
-                self.send_header("Cache-Control", "private, max-age=86400")
+                self.send_header("Cache-Control", "private, no-store")
+                if byte_range:
+                    self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                self.send_header("Content-Length", str(end-start+1))
                 self.end_headers()
-                with open(audio_file, "rb") as f:
-                    while True:
-                        chunk = f.read(65536)
-                        if not chunk:
-                            break
-                        self.wfile.write(chunk)
+                self.wfile.write(memoryview(raw)[start:end+1])
                 return
 
             if path == "/api/overview":
@@ -1022,7 +978,7 @@ if __name__ == "__main__":
         if not os.environ.get("OMA_DB_PATH") or Path(DB_PATH).resolve() == Path(BASE_DIR,"data/oma.db").resolve():
             raise SystemExit("Select a separate staging database.")
         with get_db() as check:
-            if check.execute("PRAGMA user_version").fetchone()[0]!=3 or not check.execute("SELECT 1 FROM clients WHERE cliente_id=?",(edit_client,)).fetchone():
+            if check.execute("PRAGMA user_version").fetchone()[0] not in (3, 4, 5) or not check.execute("SELECT 1 FROM clients WHERE cliente_id=?",(edit_client,)).fetchone():
                 raise SystemExit("Select a migrated database and a valid staging client.")
     host = "127.0.0.1" if edit_client else "0.0.0.0"
     srv = ThreadingHTTPServer((host, port), OMARequestHandler)

@@ -58,6 +58,13 @@ class HttpIntegrationLiveTests(unittest.TestCase):
 
             conn.execute("INSERT OR REPLACE INTO client_access (cliente_id, user_id, role) VALUES ('C-00001', 'test.client_a@ephemeral.internal', 'catalog_manager')")
             conn.execute("INSERT OR REPLACE INTO client_access (cliente_id, user_id, role) VALUES ('C-00002', 'test.client_b@ephemeral.internal', 'catalog_manager')")
+            partner = "test.partner@ephemeral.internal"
+            conn.execute("INSERT INTO users VALUES (?,?,?,0)", (partner,"test:ephemeral","partner"))
+            conn.execute("INSERT INTO client_access (cliente_id,user_id,role) VALUES ('C-00001',?,'catalog_manager')", (partner,))
+            conn.executemany("INSERT INTO zav_verified_accounts VALUES ('C-00001',?,?,?)",
+                [("test.client_a@ephemeral.internal","S-00001",1),(partner,"S-00007",0)])
+            creds[partner] = hash_password("Partner_fixture")
+            (cls.config_dir / "user_credentials.json").write_text(json.dumps(creds))
         conn.close()
 
         # 3. Patch module globals to point to ephemeral files
@@ -201,6 +208,28 @@ class HttpIntegrationLiveTests(unittest.TestCase):
         hdr_b = {"Authorization": f"Bearer {token_b}", "X-OMA-Client": "C-00002"}
         hdr_adm = {"Authorization": f"Bearer {token_admin}", "X-OMA-Client": "C-00001"}
 
+        from test_backtest_bt04 import make_wav_pcm
+        raw = make_wav_pcm()
+        with sqlite3.connect(self.db_path) as db:
+            tracks = db.execute("SELECT registrazione_id FROM tracklist WHERE uscita_id='U-00001'").fetchall()
+            for (recording,) in tracks:
+                for capability, territory in (("deliver","FR"),("download_original","WORLDWIDE")):
+                    db.execute("INSERT INTO zav_master_permissions VALUES ('C-00001','S-00001',?,?,?,?,NULL,?)",
+                               (recording, territory, capability, "2020-01-01", "a"*64))
+        st_empty, _ = self._http_request("POST", "/api/zav/packages/emit", {
+            "package_type": "full", "territory":"FR", "release_ids": ["U-00001"]}, headers=hdr_a)
+        self.assertEqual(st_empty, 422)
+        for (rid,) in tracks:
+            req = urllib.request.Request(f"{self.base_url}/api/media?entity=recording&owner={rid}&kind=audio&name=original.wav",
+                                         data=raw, headers={**hdr_a, "Content-Type":"audio/wav"})
+            with urllib.request.urlopen(req, timeout=5) as response:
+                self.assertEqual(response.status, 201)
+                fid = json.load(response)["file_id"]
+        media = urllib.request.Request(f"{self.base_url}/api/audio/{fid}", headers={**hdr_a, "Range":"bytes=0-31"})
+        with urllib.request.urlopen(media) as response:
+            self.assertEqual(response.status, 206)
+            self.assertEqual(response.read(), raw[:32])
+
         # 1. Emit v1 Full (.zav) with ERN 4.3.2 XSD + CWR v2.2 double-check gate
         st, emitted = self._http_request("POST", "/api/zav/packages/emit", {
             "package_id": "ZAV-HTTP-001",
@@ -255,6 +284,13 @@ class HttpIntegrationLiveTests(unittest.TestCase):
             self.assertEqual(dl_resp.headers.get("X-Package-SHA256"), emitted["package_sha256"])
             self.assertEqual(hashlib.sha256(raw_zip).hexdigest(), emitted["package_sha256"])
 
+        status, public = self._http_request("GET", "/api/zav/public/verify?sha256=" + emitted["package_sha256"])
+        self.assertEqual(status, 200)
+        self.assertTrue(public["has_update"])
+        self.assertTrue(public["is_signature_valid"])
+        self.assertNotIn("archive_integrity", public["public_manifest"])
+        self.assertNotIn("revocation_reason", public)
+
         # 7. Non-admin cannot revoke (403); Global Admin revokes rev 1 -> status becomes revoked
         st_rev_deny, _ = self._http_request("POST", "/api/zav/packages/revoke", {
             "package_id": "ZAV-HTTP-001", "revision": 1, "reason": "Test attempt"
@@ -264,6 +300,8 @@ class HttpIntegrationLiveTests(unittest.TestCase):
         st_rev_ok, rev_res = self._http_request("POST", "/api/zav/packages/revoke", {
             "package_id": "ZAV-HTTP-001", "revision": 1, "reason": "Superseded by v2 mandate"
         }, headers=hdr_adm)
+        st_gone, _ = self._http_request("GET", "/api/zav/packages/ZAV-HTTP-001/1/download", headers=hdr_a)
+        self.assertEqual(st_gone, 410)
         self.assertEqual(st_rev_ok, 200)
         self.assertEqual(rev_res["state"], "revoked")
 
@@ -303,13 +341,19 @@ class HttpIntegrationLiveTests(unittest.TestCase):
         self.assertEqual(st_u, 200)
         self.assertEqual(upd["version"], 2)
 
+        partner_token = self._login("test.partner@ephemeral.internal", "Partner_fixture")
+        hdr_partner = {"Authorization": f"Bearer {partner_token}", "X-OMA-Client": "C-00001"}
+        denied, _ = self._http_request("POST", "/api/zav/agreements", {
+            "action":"accept", "agreement_id":"AGR-HTTP-SUB-1", "version":2, "partner_id":p2
+        }, headers=hdr_a)
+        self.assertEqual(denied, 403)
         st_acc, acc = self._http_request("POST", "/api/zav/agreements", {
             "action": "accept",
             "agreement_id": "AGR-HTTP-SUB-1",
             "version": 2,
             "partner_id": p2,
             "on_date": "2026-02-01"
-        }, headers=hdr_a)
+        }, headers=hdr_partner)
         self.assertEqual(st_acc, 200)
         self.assertEqual(acc["status"], "accepted")
 
@@ -350,6 +394,8 @@ class HttpIntegrationLiveTests(unittest.TestCase):
         hdr_a = {"Authorization": f"Bearer {token_a}", "X-OMA-Client": "C-00001"}
 
         # 1. Open neutral dispute room on 10% slice -> propose 6/4 retroactive -> unanimous approval -> durable instruction created
+        st_c, _ = self._http_request("POST", "/api/zav/disputes", {"action":"consent"}, headers=hdr_a)
+        self.assertEqual(st_c, 200)
         st_o, opened = self._http_request("POST", "/api/zav/disputes", {
             "action": "open",
             "case_id": "DSP-HTTP-01",
@@ -375,12 +421,14 @@ class HttpIntegrationLiveTests(unittest.TestCase):
         }, headers=hdr_a)
         self.assertEqual(st_pr, 201)
 
+        partner_token = self._login("test.partner@ephemeral.internal", "Partner_fixture")
+        hdr_partner = {"Authorization": f"Bearer {partner_token}", "X-OMA-Client": "C-00001"}
         st_ap, settled = self._http_request("POST", "/api/zav/disputes", {
             "action": "approve",
             "case_id": "DSP-HTTP-01",
             "version": 1,
             "party_id": "S-00007"
-        }, headers=hdr_a)
+        }, headers=hdr_partner)
         self.assertEqual(st_ap, 200)
         self.assertEqual(settled["status"], "settled")
         self.assertIn("durable_instruction", settled)

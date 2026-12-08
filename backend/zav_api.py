@@ -16,8 +16,10 @@ import json
 import os
 from pathlib import Path
 import sqlite3
-import struct
-import tempfile
+import re
+from master_media import read_original, permits_master
+from zipfile import BadZipFile
+from distribution import current
 import urllib.parse
 import uuid
 
@@ -55,19 +57,46 @@ def _get_zav_spool_dir(db_path: str) -> Path:
     return d
 
 
-def _make_valid_silence_wav_44k1_16bit(duration_ms: int = 100) -> bytes:
-    """Generates a deterministic valid 44.1 kHz 16-bit stereo PCM WAV frame for catalog tracks without uploaded raw PCM."""
-    sample_rate = 44100
-    num_channels = 2
-    bits_per_sample = 16
-    num_samples = max(441, int(sample_rate * duration_ms / 1000))
-    byte_rate = sample_rate * num_channels * (bits_per_sample // 8)
-    block_align = num_channels * (bits_per_sample // 8)
-    pcm_data = b"\x00" * (num_samples * block_align)
-    fmt_chunk = struct.pack("<4sIHHIIHH", b"fmt ", 16, 1, num_channels, sample_rate, byte_rate, block_align, bits_per_sample)
-    data_chunk = struct.pack("<4sI", b"data", len(pcm_data)) + pcm_data
-    riff_header = struct.pack("<4sI4s", b"RIFF", 4 + len(fmt_chunk) + len(data_chunk), b"WAVE")
-    return riff_header + fmt_chunk + data_chunk
+def _catalog_audio(conn, db_path, client, recording):
+    asset = current(conn, "recording", recording, client, "audio")
+    if not asset:
+        raise ValueError(f"No original master uploaded for {recording}")
+    raw = read_original(db_path, asset)
+    return recording + (".flac" if raw.startswith(b"fLaC") else ".wav"), raw
+
+
+def verify_public_copy(handler, conn, digest):
+    if not re.fullmatch(r"[a-f0-9]{64}", digest):
+        handler.send_json({"error": "SHA-256 of the received file required"}, 400)
+        return
+    row = conn.execute("""SELECT s.*, a.file_path FROM package_snapshots s
+        JOIN zav_package_artifacts a USING(package_id, revision, cliente_id)
+        WHERE s.package_sha256=?""", (digest,)).fetchone()
+    if not row:
+        handler.send_json({"error": "Unrecognized package"}, 404)
+        return
+    try:
+        path = Path(row["file_path"])
+        with path.open("rb") as stream:
+            if hashlib.file_digest(stream, "sha256").hexdigest() != digest:
+                raise ValueError("Archive digest mismatch")
+        check = ZavPackager(_get_key_service(), conn).verify_package(path)
+    except (OSError, KeyError, ValueError, BadZipFile):
+        handler.send_json({"error": "Issuer copy unavailable or invalid"}, 409)
+        return
+    if not check["is_valid"]:
+        handler.send_json({"error": "Envelope requires reissue"}, 409)
+        return
+    manifest = check["manifest"]
+    latest = conn.execute("SELECT max(revision) FROM package_snapshots WHERE package_id=?",
+                          (row["package_id"],)).fetchone()[0]
+    revoked = row["state"] != "released"
+    fields = ("profile","issuer","issued_at","package_id","revision","releases","recordings","works")
+    handler.send_json(dict(package_id=row["package_id"], revision=row["revision"], latest_revision=latest,
+                           has_update=not revoked and latest > row["revision"], is_revoked=revoked,
+                           is_signature_valid=not revoked, key_id=check["key_id"],
+                           diagnostics="Revision withdrawn" if revoked else check["diagnostics"],
+                           public_manifest={k:manifest[k] for k in fields if k in manifest}))
 
 
 def _rows(cursor_rows):
@@ -300,11 +329,20 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
         if not verify_client_access(user_auth, row["cliente_id"], require_write=False):
             handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
             return True
+        if row["state"] != "released":
+            handler.send_json({"error": "Revision withdrawn"}, 410)
+            return True
         fpath = Path(row["file_path"])
         if not fpath.is_file():
             handler.send_json({"error": "Package archive missing from spool"}, 404)
             return True
         raw = fpath.read_bytes()
+        if hashlib.sha256(raw).hexdigest() != row["package_sha256"]:
+            handler.send_json({"error": "Archive digest mismatch"}, 409)
+            return True
+        if not ZavPackager(_get_key_service(), conn).verify_package(fpath)["is_valid"]:
+            handler.send_json({"error": "Envelope requires reissue"}, 409)
+            return True
         ext_map = {"full": ".zav", "light": ".zavlight", "delta": ".zavdelta"}
         ext = ext_map.get(row["package_type"], ".zav")
         fname = f"{pkg_id}_rev{rev}{ext}"
@@ -317,6 +355,14 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
         handler.end_headers()
         handler.wfile.write(raw)
         return True
+
+    if path in ("/api/zav/agreements", "/api/zav/disputes", "/api/zav/territories"):
+        bound = conn.execute("SELECT soggetto_id FROM zav_verified_accounts WHERE cliente_id=? AND user_id=?",
+                             (client_filter, user_auth["user_id"])).fetchone()
+        if not bound:
+            handler.send_json({"error": "Select a catalog with verified representation"}, 403)
+            return True
+        party = bound[0]
 
     # 6. ZAV Agreements, Right Grants, Ledger Events & NFT Attestations
     if path == "/api/zav/agreements":
@@ -383,6 +429,14 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                 )
             for att in attestations:
                 att.pop("private_salt", None)
+        grants = [g for g in grants if party in (g["grantor_id"], g["grantee_id"])]
+        visible_versions = {(g["agreement_id"], g["agreement_version"]) for g in grants}
+        agrs = [a for a in agrs if party in (a["initiator_id"], a["partner_id"])
+                or (a["agreement_id"], a["version"]) in visible_versions]
+        visible_versions.update((a["agreement_id"], a["version"]) for a in agrs)
+        attestations = [a for a in attestations if (a["agreement_id"], a["agreement_version"]) in visible_versions]
+        events = [e for e in events if e["object_type"] == "agreement"
+                  and (e["object_id"], e["expected_version"]) in visible_versions]
         handler.send_json({
             "agreements": agrs,
             "right_grants": grants,
@@ -423,6 +477,7 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                 p,
             ).fetchall()
         )
+        rows = [r for r in rows if party in (r["grantor_id"], r["grantee_id"])]
         for r in rows:
             excluded = {t.strip().upper() for t in (r.get("territories_excluded") or "").split(",") if t.strip()}
             included_raw = [t.strip().upper() for t in (r.get("territories_included") or "").split(",") if t.strip()]
@@ -464,6 +519,7 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                 params,
             ).fetchall()
         )
+        cases = [c for c in cases if party in json.loads(c["participants_json"])]
         for c in cases:
             cid = c["case_id"]
             c["territories"] = json.loads(c.pop("territories_json", "[]"))
@@ -514,7 +570,11 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                 )
         consents = []
         if _has_table(conn, "zav_reachability_consents"):
-            consents = _rows(cur.execute("SELECT * FROM zav_reachability_consents").fetchall())
+            consents = _rows(cur.execute("SELECT * FROM zav_reachability_consents WHERE user_id=?", (party,)))
+        case_ids = {c["case_id"] for c in cases}
+        adjustments = [a for a in adjustments if a["case_id"] in case_ids]
+        instruction_ids = {a["instruction_id"] for a in adjustments}
+        rectifications = [r for r in rectifications if r["instruction_id"] in instruction_ids]
         handler.send_json({
             "cases": cases,
             "adjustments": adjustments,
@@ -533,6 +593,14 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
     conn = sqlite3.connect(Path(db_path).resolve().as_uri() + "?mode=rw", uri=True)
     conn.execute("PRAGMA foreign_keys=ON")
     conn.row_factory = sqlite3.Row
+    def verified_subject(claim=None, premium=False):
+        row = conn.execute("""SELECT soggetto_id,premium FROM zav_verified_accounts
+            WHERE cliente_id=? AND user_id=?""", (client, user_auth["user_id"])).fetchone()
+        if not row or (claim and claim != row[0]) or (premium and not row[1]):
+            raise PermissionError("Verified catalog representation required for this action")
+        return row[0]
+
+    out_path = None
     try:
         # 1. Normalized CSV Royalty Statement Import (HTTP JSON wrapper around import_statement logic)
         if path == "/api/royalties/import":
@@ -621,6 +689,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
 
         # 2. Emit Signed & Double-Checked ZAV Package (.zav / .zavlight / .zavdelta)
         if path == "/api/zav/packages/emit":
+            verified_subject(premium=True)
             pkg_type = (payload.get("package_type") or "light").strip().lower()
             if pkg_type not in ("full", "light", "delta"):
                 handler.send_json({"error": "package_type must be full, light or delta"}, 400)
@@ -638,6 +707,13 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             recipient_society = (payload.get("recipient_society") or "SIAE").strip().upper()
             package_id = (payload.get("package_id") or f"ZAV-{client}-{uuid.uuid4().hex[:8].upper()}").strip()
 
+            if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", package_id):
+                raise ValueError("Invalid package identifier")
+            conn.execute("BEGIN IMMEDIATE")
+            owner = conn.execute("SELECT cliente_id FROM package_snapshots WHERE package_id=? LIMIT 1", (package_id,)).fetchone()
+            if owner and owner[0] != client:
+                raise PermissionError("Package belongs to a different tenant")
+
             # Determine next revision automatically if not explicitly provided
             prev_row = conn.execute(
                 "SELECT MAX(revision) AS max_rev FROM package_snapshots WHERE package_id=?",
@@ -645,6 +721,9 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             ).fetchone()
             prev_rev = int(prev_row["max_rev"]) if (prev_row and prev_row["max_rev"] is not None) else None
             revision = int(payload.get("revision") or ((prev_rev or 0) + 1))
+
+            if revision != (prev_rev or 0) + 1:
+                raise RuntimeError("Revision must immediately follow the last issued revision")
 
             # Auto-discover linked works from selected releases if work_ids omitted
             if release_ids and not work_ids:
@@ -657,14 +736,6 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                     [client] + release_ids,
                 ).fetchall()
                 work_ids = [r["opera_id"] for r in linked_w]
-                if not work_ids:
-                    fallback_w = conn.execute(
-                        "SELECT opera_id FROM works WHERE cliente_id=? ORDER BY opera_id LIMIT 1",
-                        (client,),
-                    ).fetchone()
-                    if fallback_w:
-                        work_ids = [fallback_w["opera_id"]]
-
             # Auto-discover a release if only work_ids given (so both ERN and CWR double-check gates run!)
             if work_ids and not release_ids:
                 q_marks = ",".join("?" for _ in work_ids)
@@ -676,13 +747,15 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                     [client] + work_ids,
                 ).fetchall()
                 release_ids = [r["uscita_id"] for r in linked_r]
-                if not release_ids:
-                    fallback_r = conn.execute(
-                        "SELECT uscita_id FROM releases WHERE cliente_id=? ORDER BY uscita_id LIMIT 1",
-                        (client,),
-                    ).fetchone()
-                    if fallback_r:
-                        release_ids = [fallback_r["uscita_id"]]
+            if not release_ids or not work_ids:
+                raise ValueError("A linked release and work are required for dual validation")
+            rel_params = ",".join("?" for _ in release_ids)
+            links = conn.execute(f"""SELECT DISTINCT tl.uscita_id, rw.opera_id FROM tracklist tl
+                JOIN recording_works rw USING(cliente_id, registrazione_id)
+                WHERE tl.cliente_id=? AND tl.uscita_id IN ({rel_params})""", [client, *release_ids]).fetchall()
+            selected = [(r, w) for r, w in links if w in work_ids]
+            if {r for r, w in selected} != set(release_ids) or {w for r, w in selected} != set(work_ids):
+                raise ValueError("Selected releases and works must have documented catalog links")
 
             xsd_path = Path(os.environ.get("OMA_ERN_XSD", str(DEFAULT_ERN_XSD)))
             adapter = ZavPartnerAdapter(conn, client, recipient, xsd_path if xsd_path.exists() else None)
@@ -781,23 +854,21 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             }
 
             # Build encrypted private payload (agreements, territorial grants, validation receipts, CWR/ERN hashes)
-            grants_rows = _rows(
-                conn.execute(
-                    "SELECT * FROM right_grants WHERE cliente_id=? ORDER BY created_at DESC",
-                    (client,),
-                ).fetchall()
-            )
-            agreements_rows = _rows(
-                conn.execute(
-                    "SELECT agreement_id, version, agreement_type, initiator_id, partner_id, status, effective_from, effective_to, document_sha256 FROM agreements WHERE cliente_id=?",
-                    (client,),
-                ).fetchall()
-            )
+            rec_ids = sorted({t["registrazione_id"] for t in tracks_rows})
+            grant_scope = f"""cliente_id=? AND ((object_type='work' AND object_id IN ({','.join('?' for _ in work_ids)}))
+                OR (object_type='recording' AND object_id IN ({','.join('?' for _ in rec_ids)})))"""
+            params = [client, *work_ids, *rec_ids]
+            grants_rows = _rows(conn.execute(f"SELECT * FROM right_grants WHERE {grant_scope}", params))
+            agreements_rows = _rows(conn.execute(f"""SELECT agreement_id, version, agreement_type, initiator_id,
+                partner_id, status, effective_from, effective_to, document_sha256 FROM agreements
+                WHERE cliente_id=? AND (agreement_id, version) IN
+                (SELECT agreement_id, agreement_version FROM right_grants WHERE {grant_scope})""", [client, *params]))
             private_payload = {
                 "recipient": recipient,
                 "cliente_id": client,
                 "agreements": agreements_rows,
                 "territorial_grants": grants_rows,
+                "partner_messages_b64": {k: base64.b64encode(v).decode("ascii") for k, v in delivered_payloads.items()},
                 "validation_receipts": [asdict(r) for r in receipts],
                 "cwr_v22_sha256": cwr_pkg["payload_sha256"],
             }
@@ -805,17 +876,17 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             # Prepare audio assets (0 bytes for delta; validated WAV/FLAC for full/light)
             audio_assets = {}
             if pkg_type in ("full", "light"):
-                seen_recs = set()
-                for t in tracks_rows:
-                    rid = t["registrazione_id"]
-                    if rid in seen_recs:
+                for rid in rec_ids:
+                    if pkg_type == "full" and not permits_master(conn, user_auth["user_id"], client, rid, territory, "deliver"):
+                        raise PermissionError(f"No documented delivery authority on {rid} for {territory}")
+                    if pkg_type == "light" and not current(conn, "recording", rid, client, "audio"):
                         continue
-                    seen_recs.add(rid)
-                    audio_assets[f"{rid}.wav"] = _make_valid_silence_wav_44k1_16bit(100)
+                    name, raw = _catalog_audio(conn, db_path, client, rid)
+                    audio_assets[name] = raw
 
             ext_map = {"full": ".zav", "light": ".zavlight", "delta": ".zavdelta"}
             out_dir = _get_zav_spool_dir(db_path)
-            out_path = out_dir / f"{package_id}_rev{revision}{ext_map[pkg_type]}"
+            out_path = out_dir / f"{uuid.uuid4().hex}{ext_map[pkg_type]}"
 
             key_service = _get_key_service()
             packager = ZavPackager(key_service, conn)
@@ -829,6 +900,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 private_payload=private_payload,
                 audio_assets=audio_assets,
                 output_path=out_path,
+                commit=False,
             )
 
             with conn:
@@ -853,7 +925,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                     ),
                 )
 
-            emitted.pop("data_key_hex", None)
+            out_path = None
             emitted["recipient"] = recipient
             emitted["release_ids"] = release_ids
             emitted["work_ids"] = work_ids
@@ -864,63 +936,21 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
 
         # 3. Inspect & Verify a ZAV Package (Workstation Decoder Endpoint)
         if path == "/api/zav/packages/inspect":
-            key_service = _get_key_service()
-            packager = ZavPackager(key_service, conn)
-            tmp_file = None
-            try:
-                if payload.get("package_b64"):
-                    raw_zip = base64.b64decode(payload["package_b64"])
-                    tmp = tempfile.NamedTemporaryFile(prefix="zav-inspect-", suffix=".zav", delete=False)
-                    tmp.write(raw_zip)
-                    tmp.close()
-                    tmp_file = Path(tmp.name)
-                    target_path = tmp_file
-                else:
-                    pkg_id = (payload.get("package_id") or "").strip()
-                    rev = int(payload.get("revision") or 1)
-                    art = conn.execute(
-                        "SELECT * FROM zav_package_artifacts WHERE package_id=? AND revision=?",
-                        (pkg_id, rev),
-                    ).fetchone()
-                    if not art:
-                        handler.send_json({"error": "Package artifact not found"}, 404)
-                        return True
-                    if not verify_client_access(user_auth, art["cliente_id"], require_write=False):
-                        handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
-                        return True
-                    target_path = Path(art["file_path"])
-
-                verification = packager.verify_package(target_path)
-                manifest = verification["manifest"]
-                p_id = manifest.get("package_id", "")
-                p_rev = int(manifest.get("revision", 1))
-                snap = conn.execute(
-                    "SELECT * FROM package_snapshots WHERE package_id=? AND revision=?",
-                    (p_id, p_rev),
-                ).fetchone()
-                latest = conn.execute(
-                    "SELECT MAX(revision) AS max_rev FROM package_snapshots WHERE package_id=?",
-                    (p_id,),
-                ).fetchone()
-                is_revoked = bool(snap and snap["state"] == "revoked")
-                latest_rev = int(latest["max_rev"]) if (latest and latest["max_rev"]) else p_rev
-                handler.send_json({
-                    "package_id": p_id,
-                    "revision": p_rev,
-                    "latest_revision": latest_rev,
-                    "has_update": (latest_rev > p_rev) and not is_revoked,
-                    "is_signature_valid": verification["is_valid"] and not is_revoked,
-                    "is_revoked": is_revoked,
-                    "revocation_reason": snap["revocation_reason"] if snap else None,
-                    "key_id": verification["key_id"],
-                    "diagnostics": "REVOKED: " + (snap["revocation_reason"] or "revoked by issuer") if is_revoked else verification["diagnostics"],
-                    "header": verification["meta"],
-                    "public_manifest": manifest,
-                })
+            if payload.get("package_b64"):
+                raw_zip = base64.b64decode(payload["package_b64"], validate=True)
+                verify_public_copy(handler, conn, hashlib.sha256(raw_zip).hexdigest())
                 return True
-            finally:
-                if tmp_file and tmp_file.exists():
-                    tmp_file.unlink(missing_ok=True)
+            pkg_id = (payload.get("package_id") or "").strip()
+            rev = int(payload.get("revision") or 1)
+            snap = conn.execute("SELECT * FROM package_snapshots WHERE package_id=? AND revision=?",
+                                (pkg_id, rev)).fetchone()
+            if not snap:
+                handler.send_json({"error": "Package artifact not found"}, 404)
+            elif not verify_client_access(user_auth, snap["cliente_id"]):
+                handler.send_json({"error": "Tenant isolation block"}, 403)
+            else:
+                verify_public_copy(handler, conn, snap["package_sha256"])
+            return True
 
         # 4. Global Admin Package Revocation
         if path == "/api/zav/packages/revoke":
@@ -957,7 +987,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             if action == "propose":
                 agr_id = (payload.get("agreement_id") or f"AGR-{uuid.uuid4().hex[:8].upper()}").strip()
                 form_type = (payload.get("form_type") or "SUB").strip().upper()
-                initiator_id = (payload.get("initiator_id") or "").strip()
+                initiator_id = verified_subject(payload.get("initiator_id"), premium=True)
                 partner_id = (payload.get("partner_id") or "").strip()
                 eff_from = (payload.get("effective_from") or date.today().isoformat()).strip()
                 eff_to = (payload.get("effective_to") or "").strip() or None
@@ -995,13 +1025,14 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
 
             if action == "update_terms":
                 agr_id = (payload.get("agreement_id") or "").strip()
-                row_chk = conn.execute("SELECT cliente_id, effective_from FROM agreements WHERE agreement_id=? ORDER BY version DESC LIMIT 1", (agr_id,)).fetchone()
+                row_chk = conn.execute("SELECT cliente_id, effective_from, initiator_id FROM agreements WHERE agreement_id=? ORDER BY version DESC LIMIT 1", (agr_id,)).fetchone()
                 if not row_chk:
                     handler.send_json({"error": "Agreement not found"}, 404)
                     return True
-                if not verify_client_access(user_auth, row_chk["cliente_id"], require_write=True):
+                if row_chk["cliente_id"] != client or not verify_client_access(user_auth, client, require_write=True):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
+                verified_subject(row_chk["initiator_id"])
                 new_terms = payload.get("terms") if isinstance(payload.get("terms"), dict) else {}
                 new_ver = agr_engine.update_terms(agr_id, new_terms, user_auth["user_id"])
                 with conn:
@@ -1030,10 +1061,10 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 if not row_chk:
                     handler.send_json({"error": "Agreement version not found"}, 404)
                     return True
-                if not verify_client_access(user_auth, row_chk["cliente_id"], require_write=True):
+                if row_chk["cliente_id"] != client or not verify_client_access(user_auth, client, require_write=True):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
-                partner_id = (payload.get("partner_id") or row_chk["partner_id"]).strip()
+                partner_id = verified_subject(row_chk["partner_id"])
                 on_date = (payload.get("on_date") or date.today().isoformat()).strip()
                 res = agr_engine.accept_agreement(agr_id, ver, partner_id, on_date)
                 if not res.get("idempotent"):
@@ -1060,12 +1091,14 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             if action == "register_historical":
                 agr_id = (payload.get("agreement_id") or f"AGR-HIST-{uuid.uuid4().hex[:8].upper()}").strip()
                 form_type = (payload.get("form_type") or "PUB").strip().upper()
-                initiator_id = (payload.get("initiator_id") or "").strip()
+                initiator_id = verified_subject(payload.get("initiator_id"), premium=True)
                 partner_id = (payload.get("partner_id") or "").strip()
                 eff_from = (payload.get("effective_from") or date.today().isoformat()).strip()
                 eff_to = (payload.get("effective_to") or "").strip() or None
                 terms = payload.get("terms") if isinstance(payload.get("terms"), dict) else {}
-                doc_bytes = base64.b64decode(payload["document_b64"]) if payload.get("document_b64") else json.dumps(terms, sort_keys=True).encode("utf-8")
+                doc_bytes = base64.b64decode(payload.get("document_b64") or "", validate=True)
+                if not doc_bytes:
+                    raise ValueError("Original signed document required")
                 res = agr_engine.register_signed_historical(
                     agreement_id=agr_id,
                     form_type=form_type,
@@ -1087,7 +1120,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 obj_type = (payload.get("object_type") or "work").strip()
                 obj_id = (payload.get("object_id") or "").strip()
                 right_type = (payload.get("right_type") or "publishing_admin").strip()
-                grantor_id = (payload.get("grantor_id") or "").strip()
+                grantor_id = verified_subject(payload.get("grantor_id"), premium=True)
                 grantee_id = (payload.get("grantee_id") or "").strip()
                 scope = (payload.get("territory_scope") or "REGIONAL").strip().upper()
                 included = (payload.get("territories_included") or "IT").strip().upper()
@@ -1097,18 +1130,27 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 valid_from = (payload.get("valid_from") or date.today().isoformat()).strip()
                 valid_to = (payload.get("valid_to") or "").strip() or None
 
-                if exclusive:
-                    clash = conn.execute(
-                        """SELECT grant_id FROM right_grants
-                           WHERE cliente_id=? AND object_id=? AND right_type=? AND exclusive=1
-                             AND right_status IN ('declared', 'confirmed')
-                             AND (valid_to IS NULL OR valid_to >= ?)
-                             AND (territory_scope='WORLDWIDE' OR territories_included LIKE ?)""",
-                        (client, obj_id, right_type, valid_from, f"%{included}%"),
-                    ).fetchone()
-                    if clash:
-                        handler.send_json({"error": f"Conflicting exclusive grant active: {clash['grant_id']}"}, 409)
-                        return True
+                agreement = conn.execute("""SELECT initiator_id, partner_id FROM agreements
+                    WHERE cliente_id=? AND agreement_id=? AND version=? AND status='accepted'""",
+                    (client, agr_id, ver)).fetchone()
+                if not agreement or tuple(agreement) != (grantor_id, grantee_id):
+                    raise PermissionError("Grant requires the matching accepted agreement and parties")
+                conn.execute("BEGIN IMMEDIATE")
+                active = conn.execute("""SELECT * FROM right_grants
+                    WHERE cliente_id=? AND object_type=? AND object_id=? AND right_type=?
+                      AND (exclusive=1 OR ?=1) AND right_status IN ('declared','confirmed','disputed')
+                      AND (valid_to IS NULL OR valid_to >= ?) AND (? IS NULL OR valid_from <= ?)""",
+                    (client,obj_type,obj_id,right_type,exclusive,valid_from,valid_to,valid_to))
+                def regions(value):
+                    return {c.strip().upper() for c in value.split(",") if c.strip()}
+                for other in active:
+                    omitted = regions(excluded) | regions(other["territories_excluded"] or "")
+                    left, right = regions(included), regions(other["territories_included"])
+                    global_left = scope == "WORLDWIDE" or "WORLDWIDE" in left
+                    global_right = other["territory_scope"] == "WORLDWIDE" or "WORLDWIDE" in right
+                    common = right if global_left else left if global_right else left & right
+                    if (global_left and global_right) or common - omitted:
+                        raise RuntimeError(f"Overlapping exclusive grant: {other['grant_id']}")
 
                 with conn:
                     conn.execute(
@@ -1145,16 +1187,19 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             if action == "mint_nft":
                 agr_id = (payload.get("agreement_id") or "").strip()
                 ver = int(payload.get("version") or 1)
-                wallet = (payload.get("owner_wallet") or "0x71C7656EC7ab88b098defB751B7401B5f6d8976F").strip()
+                wallet = (payload.get("owner_wallet") or "").strip()
+                if not re.fullmatch(r"0x[0-9a-fA-F]{40}", wallet):
+                    raise ValueError("Supply the beneficiary wallet address")
                 agr_row = conn.execute("SELECT cliente_id FROM agreements WHERE agreement_id=? AND version=?", (agr_id, ver)).fetchone()
                 if not agr_row:
                     handler.send_json({"error": "Agreement not found"}, 404)
                     return True
-                if not verify_client_access(user_auth, agr_row["cliente_id"], require_write=True):
+                if agr_row["cliente_id"] != client or not verify_client_access(user_auth, client, require_write=True):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
+                verified_subject(conn.execute("SELECT initiator_id FROM agreements WHERE agreement_id=? AND version=?", (agr_id, ver)).fetchone()[0])
                 minted = nft_service.queue_and_mint_attestation(agr_id, ver, wallet)
-                handler.send_json(minted, 201)
+                handler.send_json(dict(minted, network_mode="local_simulation"), 201)
                 return True
 
             if action == "verify_nft":
@@ -1180,7 +1225,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             lm = ZavLedgerSettlementManager(conn)
 
             if action == "consent":
-                party_id = (payload.get("party_id") or user_auth["user_id"]).strip()
+                party_id = verified_subject(payload.get("party_id"), premium=True)
                 ver = (payload.get("consent_version") or "v2026.1").strip()
                 dm.register_premium_reachability_consent(party_id, ver)
                 handler.send_json({"ok": True, "party_id": party_id, "consent_version": ver})
@@ -1188,13 +1233,11 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
 
             if action == "open":
                 case_id = (payload.get("case_id") or f"DSP-{uuid.uuid4().hex[:8].upper()}").strip()
-                initiator_id = (payload.get("initiator_id") or user_auth["user_id"]).strip()
-                if payload.get("auto_consent", True):
-                    dm.register_premium_reachability_consent(initiator_id, "v2026.1")
+                initiator_id = verified_subject(payload.get("initiator_id"), premium=True)
                 territories = payload.get("territories")
                 if isinstance(territories, str):
                     territories = [t.strip().upper() for t in territories.split(",") if t.strip()]
-                participants = payload.get("participants")
+                participants = payload.get("participants") or []
                 if isinstance(participants, str):
                     participants = [p.strip() for p in participants.split(",") if p.strip()]
                 if initiator_id not in participants:
@@ -1230,10 +1273,10 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 if not case_chk:
                     handler.send_json({"error": "Dispute case not found"}, 404)
                     return True
-                if not verify_client_access(user_auth, case_chk["cliente_id"], require_write=True):
+                if case_chk["cliente_id"] != client or not verify_client_access(user_auth, client, require_write=True):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
-                sender_id = (payload.get("sender_id") or "").strip()
+                sender_id = verified_subject(payload.get("sender_id"))
                 text = (payload.get("text") or "").strip()
                 msg = dm.post_message(case_id, sender_id, text)
                 handler.send_json(msg, 201)
@@ -1245,10 +1288,10 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 if not case_chk:
                     handler.send_json({"error": "Dispute case not found"}, 404)
                     return True
-                if not verify_client_access(user_auth, case_chk["cliente_id"], require_write=True):
+                if case_chk["cliente_id"] != client or not verify_client_access(user_auth, client, require_write=True):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
-                proposer_id = (payload.get("proposer_id") or "").strip()
+                proposer_id = verified_subject(payload.get("proposer_id"))
                 shares = payload.get("shares_breakdown") if isinstance(payload.get("shares_breakdown"), dict) else {}
                 shares_clean = {str(k): float(v) for k, v in shares.items()}
                 eff_mode = (payload.get("effective_mode") or "future").strip()
@@ -1270,11 +1313,11 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 if not case_chk:
                     handler.send_json({"error": "Dispute case not found"}, 404)
                     return True
-                if not verify_client_access(user_auth, case_chk["cliente_id"], require_write=True):
+                if case_chk["cliente_id"] != client or not verify_client_access(user_auth, client, require_write=True):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
                 ver = int(payload.get("version") or 1)
-                party_id = (payload.get("party_id") or "").strip()
+                party_id = verified_subject(payload.get("party_id"))
                 res = dm.approve_proposal(case_id, ver, party_id)
                 if res.get("status") == "settled" and res.get("effective_mode") == "retroactive" and res.get("adjustment_instruction"):
                     ai = res["adjustment_instruction"]
@@ -1300,11 +1343,11 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 if not case_chk:
                     handler.send_json({"error": "Dispute case not found"}, 404)
                     return True
-                if not verify_client_access(user_auth, case_chk["cliente_id"], require_write=True):
+                if case_chk["cliente_id"] != client or not verify_client_access(user_auth, client, require_write=True):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
                 ver = int(payload.get("version") or 1)
-                party_id = (payload.get("party_id") or "").strip()
+                party_id = verified_subject(payload.get("party_id"))
                 reason = (payload.get("reason") or "Terms rejected").strip()
                 res = dm.reject_proposal(case_id, ver, party_id, reason)
                 handler.send_json(res)
@@ -1317,7 +1360,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 if not inst_chk:
                     handler.send_json({"error": "Adjustment instruction not found"}, 404)
                     return True
-                if not verify_client_access(user_auth, inst_chk["cliente_id"], require_write=True):
+                if inst_chk["cliente_id"] != client or not verify_client_access(user_auth, client, require_write=True):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
                 res = lm.apply_adjustment_to_ledger(inst_id, riga_id)
@@ -1330,7 +1373,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
     except PermissionError as exc:
         handler.send_json({"error": str(exc), "code": "PERMISSION_DENIED"}, 403)
         return True
-    except (ValueError, KeyError) as exc:
+    except (ValueError, KeyError, BadZipFile) as exc:
         handler.send_json({"error": str(exc), "code": "VALIDATION_ERROR"}, 422)
         return True
     except sqlite3.IntegrityError as exc:
@@ -1341,5 +1384,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
         return True
     finally:
         conn.close()
+        if out_path is not None:
+            out_path.unlink(missing_ok=True)
 
     return False

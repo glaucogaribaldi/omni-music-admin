@@ -119,7 +119,11 @@ class BacktestBT04Tests(unittest.TestCase):
         from zipfile import ZipFile
         with ZipFile(full_pkg_path, "r") as z:
             for fname, original_bytes in self.audio_assets.items():
-                extracted = z.read(f"masters/{fname}")
+                wrapped = z.read("private/wrapped-key.bin")
+                key = self.keys.decrypt_private_payload(self.keys._wrapping_key, wrapped[:12], wrapped[12:])
+                encrypted = z.read(f"masters/{fname}.enc")
+                self.assertNotIn(f"masters/{fname}", z.namelist())
+                extracted = self.keys.decrypt_private_payload(key, encrypted[:12], encrypted[12:])
                 self.assertEqual(len(extracted), len(original_bytes))
                 self.assertEqual(hashlib.sha256(extracted).hexdigest(), hashlib.sha256(original_bytes).hexdigest())
     

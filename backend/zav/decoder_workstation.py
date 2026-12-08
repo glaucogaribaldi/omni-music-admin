@@ -11,6 +11,9 @@ Implements:
 from dataclasses import dataclass, asdict, field
 from datetime import datetime, timezone, date
 import hashlib
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+from .packager import verify_archive
 import io
 import json
 import os
@@ -44,6 +47,7 @@ class ZavRevisionResolver:
     def __init__(self):
         self._packages: Dict[str, Dict[str, Any]] = {}
         self._is_server_up: bool = True
+        self.entitlements = set()  # Explicit (package_id, revision, user_id) grants in this test resolver.
     
     def set_server_status(self, is_up: bool):
         self._is_server_up = is_up
@@ -99,7 +103,8 @@ class ZavRevisionResolver:
 
 class ZavDecoderClient:
     """Desktop reader and player client for macOS, Windows, and Linux."""
-    def __init__(self, resolver: ZavRevisionResolver, app_storage_dir: Path):
+    def __init__(self, resolver: ZavRevisionResolver, app_storage_dir: Path, trusted_keys=None):
+        self.trusted_keys = dict(trusted_keys or {})
         self.resolver = resolver
         self.storage_dir = app_storage_dir
         self.storage_dir.mkdir(parents=True, exist_ok=True)
@@ -109,6 +114,15 @@ class ZavDecoderClient:
         self.current_file_path: Optional[Path] = None
         self.cover_cache: Dict[str, bytes] = {} # ISRC -> artwork bytes
     
+    def _verify_signature(self, data, kid, signature):
+        if kid not in self.trusted_keys:
+            return False, "Unknown issuer"
+        try:
+            Ed25519PublicKey.from_public_bytes(self.trusted_keys[kid]).verify(signature, data)
+            return True, "Verified signature"
+        except (InvalidSignature, ValueError):
+            return False, "Invalid signature"
+
     def open_package(
         self, file_path: Path, is_online: bool = True,
         auth_user_id: Optional[str] = None, is_read_only: bool = False
@@ -116,11 +130,9 @@ class ZavDecoderClient:
         """Opens a ZAV package. Enforces offline security and online live verification."""
         self.current_file_path = file_path
         with ZipFile(file_path, "r") as z:
-            manifest_raw = z.read("manifest.json")
-            manifest = json.loads(manifest_raw)
-            sig_bytes = z.read("signature.sig")
-            header_meta = json.loads(z.read("header.json"))
-        
+            verification = verify_archive(z, self._verify_signature)
+            manifest = verification["manifest"]
+
         package_id = manifest["package_id"]
         local_revision = manifest["revision"]
         profile = manifest.get("profile", "")
@@ -129,11 +141,7 @@ class ZavDecoderClient:
         if profile.startswith("zav-future-unsupported"):
             raise ValueError(f"Unknown or unsupported package profile '{profile}'. Please upgrade ZAV Decoder.")
         
-        # Local signature verification simulation
-        computed_hash = hashlib.sha256(manifest_raw).hexdigest()
-        is_sig_valid = (header_meta.get("manifest_sha256") == computed_hash)
-        
-        if not is_sig_valid:
+        if not verification["is_valid"]:
             self.state = DecoderState(
                 package_id=package_id, local_revision=local_revision,
                 is_online=is_online, is_authenticated=bool(auth_user_id),
@@ -169,6 +177,10 @@ class ZavDecoderClient:
             )
             return self.state
         
+        if status_info["status"] == "unknown_package":
+            self.state = DecoderState(package_id, local_revision, True, bool(auth_user_id), auth_user_id,
+                                      False, False, "public", display_status="Unknown package")
+            return self.state
         if status_info["is_revoked"]:
             self.state = DecoderState(
                 package_id=package_id, local_revision=local_revision,
@@ -187,7 +199,8 @@ class ZavDecoderClient:
             local_revision = target_rev
         
         # Authenticated online user can access private view
-        active_view = "private" if auth_user_id else "public"
+        authorized = (package_id, local_revision, auth_user_id) in self.resolver.entitlements
+        active_view = "private" if auth_user_id and authorized else "public"
         self.state = DecoderState(
             package_id=package_id, local_revision=local_revision,
             is_online=True, is_authenticated=bool(auth_user_id),
@@ -203,16 +216,30 @@ class ZavDecoderClient:
         """Performs atomic differential update or creates managed copy on read-only files."""
         delta_bytes = self.resolver.get_update_payload(package_id, from_rev, to_rev)
         
+        with ZipFile(io.BytesIO(delta_bytes)) as archive:
+            checked = verify_archive(archive, self._verify_signature)
+        target_manifest = checked["manifest"]
+        status = self.resolver.check_status(package_id, to_rev)
+        if (not checked["is_valid"] or target_manifest["package_id"] != package_id
+                or target_manifest["revision"] != to_rev or status["status"] != "current"):
+            raise ValueError("Update identity, revision or signature mismatch")
         target_dest = self.current_file_path
         if is_read_only:
-            # Write to decoder managed storage
-            target_dest = self.managed_copies_dir / f"{package_id}_rev{to_rev}.zav"
-        
-        # Atomic write: write to temp file then rename
-        tmp_file = target_dest.with_suffix(".tmp_download")
-        tmp_file.write_bytes(delta_bytes)
-        os.replace(tmp_file, target_dest)
-        
+            safe_id = hashlib.sha256(package_id.encode()).hexdigest()
+            target_dest = self.managed_copies_dir / f"{safe_id}_rev{to_rev}.zav"
+        with tempfile.NamedTemporaryFile(dir=target_dest.parent, delete=False) as staged:
+            temp_path = Path(staged.name)
+            try:
+                staged.write(delta_bytes)
+                staged.flush()
+                os.fsync(staged.fileno())
+            except BaseException:
+                temp_path.unlink(missing_ok=True)
+                raise
+        try:
+            os.replace(temp_path, target_dest)
+        finally:
+            temp_path.unlink(missing_ok=True)
         self.current_file_path = target_dest
         return target_dest
     
@@ -233,6 +260,8 @@ class ZavDecoderClient:
         if current_date > expiry_date:
             if self.state:
                 self.state.audio_playing = False
+                self.state.active_view = "public"
+                self.state.private_keys_cache.clear()
                 self.state.diagnostics = "Audio playback halted: delegation expired mid-session."
             return False
         return True

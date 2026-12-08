@@ -14,7 +14,9 @@ ROOT = Path(__file__).resolve().parents[1]
 import sys
 sys.path.insert(0, str(ROOT / "backend"))
 
+from unittest.mock import patch
 from auth import (
+    hash_password,
     generate_session_token, verify_session_token, authenticate_request,
     authenticate_credentials, verify_client_access, get_secret_key
 )
@@ -30,6 +32,13 @@ class ComprehensiveSecurityHardeningTests(unittest.TestCase):
         self.addCleanup(self.temp_dir.cleanup)
         self.root = Path(self.temp_dir.name)
         self.db_path = self.root / "stage_test.sqlite"
+
+        env = patch.dict(os.environ, {"OMA_CONFIG_DIR": str(self.root)})
+        env.start()
+        self.addCleanup(env.stop)
+        (self.root / "user_credentials.json").write_text(json.dumps({
+            "operator.client_a@pianodivino.com": hash_password("client_a_secret_proof")
+        }))
 
         # Build clean Schema 3 test DB
         migrate_copy(ROOT / "data/oma.db", self.db_path)
