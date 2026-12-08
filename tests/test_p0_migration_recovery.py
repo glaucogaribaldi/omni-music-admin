@@ -43,8 +43,12 @@ def _build_v4_snapshot(seed_db: Path, v4_target: Path):
     migrate_copy(seed_db, v4_target)
     conn = sqlite3.connect(v4_target)
     try:
-        conn.execute("DROP TABLE zav_master_permissions")
-        conn.execute("DROP TABLE zav_verified_accounts")
+        conn.execute("DROP TABLE IF EXISTS zav_client_plans")
+        conn.execute("DROP TABLE IF EXISTS zav_master_delegations")
+        conn.execute("DROP TABLE IF EXISTS zav_account_representations")
+        conn.execute("DROP TABLE IF EXISTS zav_subject_verifications")
+        conn.execute("DROP TABLE IF EXISTS zav_master_permissions")
+        conn.execute("DROP TABLE IF EXISTS zav_verified_accounts")
         conn.execute("PRAGMA user_version=4")
         conn.commit()
     finally:
@@ -69,7 +73,7 @@ class P0MigrationAndRecoveryTests(unittest.TestCase):
         v5_stage = self.work / "brody_v5_migrated.sqlite"
         report = migrate_db_to_v5_with_report(v4_copy, v5_stage)
         self.assertEqual(report["before"]["user_version"], 4)
-        self.assertEqual(report["after"]["user_version"], 5)
+        self.assertGreaterEqual(report["after"]["user_version"], 5)
         self.assertEqual(report["after"]["foreign_key_errors"], 0)
         self.assertEqual(report["after"]["integrity_check"], "ok")
         self.assertEqual(report["after"]["counts"]["recordings"], 12000)

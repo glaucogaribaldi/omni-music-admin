@@ -105,8 +105,8 @@ def migrate_db_to_v5_with_report(source_db: Path, target_db: Path) -> Dict[str, 
     for tbl, prev_count in before["counts"].items():
         if prev_count is not None and after["counts"].get(tbl) != prev_count:
             raise RuntimeError(f"Count drift on table {tbl}: {prev_count} != {after['counts'].get(tbl)}")
-    if after["user_version"] != 5 or after["foreign_key_errors"] != 0 or after["integrity_check"] != "ok":
-        raise RuntimeError("Target database failed Schema v5 post-migration invariants")
+    if after["user_version"] < 5 or after["foreign_key_errors"] != 0 or after["integrity_check"] != "ok":
+        raise RuntimeError("Target database failed post-migration invariants")
     return {"before": before, "after": after}
 
 

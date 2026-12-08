@@ -18,6 +18,18 @@ from pathlib import Path
 import sqlite3
 import re
 from master_media import read_original, permits_master
+from access_control import (
+    check_commercial_track_threshold,
+    get_active_subject_ids,
+    get_user_representations,
+    grant_master_delegation,
+    has_scoped_client_access,
+    is_catalog_operator,
+    resolve_acting_subject,
+    revoke_master_delegation,
+    revoke_representation_or_verification,
+    verify_and_register_subject,
+)
 from zipfile import BadZipFile
 from distribution import current
 import urllib.parse
@@ -326,7 +338,7 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
         if not row:
             handler.send_json({"error": "Package artifact not found"}, 404)
             return True
-        if not verify_client_access(user_auth, row["cliente_id"], require_write=False):
+        if not has_scoped_client_access(conn, user_auth, row["cliente_id"]):
             handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
             return True
         if row["state"] != "released":
@@ -356,13 +368,52 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
         handler.wfile.write(raw)
         return True
 
+    # 5b. Multiple Verified Representations & Documented Master Delegations
+    if path == "/api/zav/identity/representations":
+        include_inactive = qs.get("include_inactive", ["0"])[0] in ("1", "true", "yes")
+        reps = get_user_representations(
+            conn,
+            user_auth["user_id"],
+            client_id=None if client_filter in (None, "ALL", "NONE") else client_filter,
+            include_inactive=include_inactive,
+        )
+        handler.send_json({"user_id": user_auth["user_id"], "total": len(reps), "representations": reps})
+        return True
+
+    if path == "/api/zav/delegations":
+        if not _has_table(conn, "zav_master_delegations"):
+            handler.send_json({"total": 0, "delegations": []})
+            return True
+        if is_catalog_operator(conn, user_auth, client_filter):
+            rows = _rows(
+                cur.execute(
+                    f"SELECT * FROM zav_master_delegations {where_cli} ORDER BY created_at DESC",
+                    params,
+                ).fetchall()
+            )
+        else:
+            sids = get_active_subject_ids(conn, user_auth, client_filter)
+            if not sids:
+                handler.send_json({"error": "Verified representation required", "code": "SUBJECT_SCOPE_REQUIRED"}, 403)
+                return True
+            q_s = ",".join("?" for _ in sids)
+            s_list = sorted(sids)
+            rows = _rows(
+                cur.execute(
+                    f"""SELECT * FROM zav_master_delegations
+                        WHERE cliente_id=? AND (grantor_soggetto_id IN ({q_s}) OR grantee_soggetto_id IN ({q_s}))
+                        ORDER BY created_at DESC""",
+                    [client_filter, *s_list, *s_list],
+                ).fetchall()
+            )
+        handler.send_json({"total": len(rows), "delegations": rows})
+        return True
+
     if path in ("/api/zav/agreements", "/api/zav/disputes", "/api/zav/territories"):
-        bound = conn.execute("SELECT soggetto_id FROM zav_verified_accounts WHERE cliente_id=? AND user_id=?",
-                             (client_filter, user_auth["user_id"])).fetchone()
-        if not bound:
+        active_sids = get_active_subject_ids(conn, user_auth, client_filter)
+        if not active_sids:
             handler.send_json({"error": "Select a catalog with verified representation"}, 403)
             return True
-        party = bound[0]
 
     # 6. ZAV Agreements, Right Grants, Ledger Events & NFT Attestations
     if path == "/api/zav/agreements":
@@ -429,9 +480,9 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                 )
             for att in attestations:
                 att.pop("private_salt", None)
-        grants = [g for g in grants if party in (g["grantor_id"], g["grantee_id"])]
+        grants = [g for g in grants if g["grantor_id"] in active_sids or g["grantee_id"] in active_sids]
         visible_versions = {(g["agreement_id"], g["agreement_version"]) for g in grants}
-        agrs = [a for a in agrs if party in (a["initiator_id"], a["partner_id"])
+        agrs = [a for a in agrs if a["initiator_id"] in active_sids or a["partner_id"] in active_sids
                 or (a["agreement_id"], a["version"]) in visible_versions]
         visible_versions.update((a["agreement_id"], a["version"]) for a in agrs)
         attestations = [a for a in attestations if (a["agreement_id"], a["agreement_version"]) in visible_versions]
@@ -477,7 +528,7 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                 p,
             ).fetchall()
         )
-        rows = [r for r in rows if party in (r["grantor_id"], r["grantee_id"])]
+        rows = [r for r in rows if r["grantor_id"] in active_sids or r["grantee_id"] in active_sids]
         for r in rows:
             excluded = {t.strip().upper() for t in (r.get("territories_excluded") or "").split(",") if t.strip()}
             included_raw = [t.strip().upper() for t in (r.get("territories_included") or "").split(",") if t.strip()]
@@ -519,7 +570,7 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                 params,
             ).fetchall()
         )
-        cases = [c for c in cases if party in json.loads(c["participants_json"])]
+        cases = [c for c in cases if bool(active_sids.intersection(json.loads(c["participants_json"])))]
         for c in cases:
             cid = c["case_id"]
             c["territories"] = json.loads(c.pop("territories_json", "[]"))
@@ -569,8 +620,9 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                     ).fetchall()
                 )
         consents = []
-        if _has_table(conn, "zav_reachability_consents"):
-            consents = _rows(cur.execute("SELECT * FROM zav_reachability_consents WHERE user_id=?", (party,)))
+        if _has_table(conn, "zav_reachability_consents") and active_sids:
+            q_c = ",".join("?" for _ in active_sids)
+            consents = _rows(cur.execute(f"SELECT * FROM zav_reachability_consents WHERE user_id IN ({q_c})", sorted(active_sids)))
         case_ids = {c["case_id"] for c in cases}
         adjustments = [a for a in adjustments if a["case_id"] in case_ids]
         instruction_ids = {a["instruction_id"] for a in adjustments}
@@ -594,14 +646,99 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
     conn.execute("PRAGMA foreign_keys=ON")
     conn.row_factory = sqlite3.Row
     def verified_subject(claim=None, premium=False):
-        row = conn.execute("""SELECT soggetto_id,premium FROM zav_verified_accounts
-            WHERE cliente_id=? AND user_id=?""", (client, user_auth["user_id"])).fetchone()
-        if not row or (claim and claim != row[0]) or (premium and not row[1]):
-            raise PermissionError("Verified catalog representation required for this action")
-        return row[0]
+        eff_claim = claim or handler.headers.get("X-OMA-Subject") or payload.get("acting_subject_id")
+        rep = resolve_acting_subject(conn, user_auth, client, claimed_subject=eff_claim, require_premium=premium)
+        return rep["soggetto_id"]
 
     out_path = None
     try:
+        # 0. Free Identity Verification, Multi-Representation Revocation, Master Delegations & Commercial 13-Track Plan Gate
+        if path == "/api/zav/identity/verify":
+            target_cli = (payload.get("cliente_id") or client or "").strip()
+            if not target_cli:
+                handler.send_json({"error": "cliente_id is required for subject verification"}, 400)
+                return True
+            target_uid = (payload.get("user_id") or user_auth["user_id"]).strip()
+            if target_uid != user_auth["user_id"] and not is_catalog_operator(conn, user_auth, target_cli):
+                handler.send_json({"error": "Cannot verify another account without operator privileges", "code": "PERMISSION_DENIED"}, 403)
+                return True
+            req_premium = bool(payload.get("premium", False))
+            if req_premium and not is_catalog_operator(conn, user_auth, target_cli):
+                handler.send_json({"error": "Self-verification is free tier only; Premium activation requires operator/billing approval", "code": "PREMIUM_APPROVAL_REQUIRED"}, 403)
+                return True
+            res = verify_and_register_subject(
+                conn=conn,
+                client_id=target_cli,
+                user_id=target_uid,
+                soggetto_id=(payload.get("soggetto_id") or "").strip(),
+                subject_type=(payload.get("subject_type") or "individual").strip(),
+                proof_type=(payload.get("proof_type") or "id_document").strip(),
+                proof_sha256=(payload.get("proof_sha256") or "").strip(),
+                access_scope=(payload.get("access_scope") or "rightsholder").strip(),
+                premium=req_premium,
+                representative_soggetto_id=(payload.get("representative_soggetto_id") or "").strip() or None,
+                sample_titles=payload.get("sample_titles"),
+                valid_from=payload.get("valid_from"),
+                valid_to=payload.get("valid_to"),
+            )
+            handler.send_json(res, 201)
+            return True
+
+        if path == "/api/zav/identity/revoke":
+            target_cli = (payload.get("cliente_id") or client or "").strip()
+            target_uid = (payload.get("user_id") or "").strip() or None
+            sogg_id = (payload.get("soggetto_id") or "").strip()
+            reason = (payload.get("reason") or "Revoked").strip()
+            if not is_catalog_operator(conn, user_auth, target_cli) and target_uid != user_auth["user_id"]:
+                handler.send_json({"error": "Not authorized to revoke this representation", "code": "PERMISSION_DENIED"}, 403)
+                return True
+            res = revoke_representation_or_verification(conn, target_cli, target_uid, sogg_id, reason)
+            handler.send_json(res)
+            return True
+
+        if path == "/api/zav/delegations":
+            action = (payload.get("action") or "grant").strip()
+            if action == "grant":
+                res = grant_master_delegation(
+                    conn=conn,
+                    client_id=client,
+                    grantor_user_auth=user_auth,
+                    grantor_soggetto_id=(payload.get("grantor_soggetto_id") or handler.headers.get("X-OMA-Subject") or "").strip() or None,
+                    grantee_soggetto_id=(payload.get("grantee_soggetto_id") or "").strip(),
+                    recording_id=(payload.get("recording_id") or "").strip(),
+                    territory=(payload.get("territory") or "").strip(),
+                    capability=(payload.get("capability") or "").strip(),
+                    valid_from=(payload.get("valid_from") or date.today().isoformat()).strip(),
+                    valid_to=(payload.get("valid_to") or "").strip() or None,
+                    evidence_sha256=(payload.get("evidence_sha256") or "").strip(),
+                    can_subdelegate=bool(payload.get("can_subdelegate", False)),
+                    on_date=(payload.get("on_date") or "").strip() or None,
+                )
+                handler.send_json(res, 201)
+                return True
+            if action == "revoke":
+                del_id = (payload.get("delegation_id") or "").strip()
+                reason = (payload.get("reason") or "Revoked by grantor").strip()
+                res = revoke_master_delegation(conn, client, user_auth, del_id, reason)
+                handler.send_json(res)
+                return True
+            handler.send_json({"error": f"Unsupported delegation action: {action}"}, 400)
+            return True
+
+        if path == "/api/zav/catalog/plan-check":
+            track_count = int(payload.get("track_count") or 0)
+            reps = get_user_representations(conn, user_auth["user_id"], client)
+            is_prem = any(r["premium"] for r in reps)
+            allowed, info = check_commercial_track_threshold(conn, client, track_count, user_is_premium=is_prem)
+            if not allowed:
+                handler.send_json({
+                    "error": f"Commercial 13-track threshold exceeded: {track_count} tracks requested on {info['plan_tier']} plan (limit {info['max_tracks']})",
+                    "code": "PLAN_TRACK_LIMIT_EXCEEDED",
+                    **info,
+                }, 403)
+                return True
+            handler.send_json(info)
+            return True
         # 1. Normalized CSV Royalty Statement Import (HTTP JSON wrapper around import_statement logic)
         if path == "/api/royalties/import":
             csv_text = (payload.get("csv_text") or "").strip()
@@ -854,7 +991,20 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             }
 
             # Build encrypted private payload (agreements, territorial grants, validation receipts, CWR/ERN hashes)
+            # Enforce commercial 13-track threshold on ZAV package emission
             rec_ids = sorted({t["registrazione_id"] for t in tracks_rows})
+            reps_emit = get_user_representations(conn, user_auth["user_id"], client)
+            plan_allowed, plan_info = check_commercial_track_threshold(
+                conn, client, len(rec_ids), user_is_premium=any(r["premium"] for r in reps_emit)
+            )
+            if not plan_allowed:
+                handler.send_json({
+                    "error": f"Commercial 13-track threshold exceeded: {len(rec_ids)} tracks in package on {plan_info['plan_tier']} plan (max {plan_info['max_tracks']})",
+                    "code": "PLAN_TRACK_LIMIT_EXCEEDED",
+                    **plan_info,
+                }, 403)
+                return True
+
             grant_scope = f"""cliente_id=? AND ((object_type='work' AND object_id IN ({','.join('?' for _ in work_ids)}))
                 OR (object_type='recording' AND object_id IN ({','.join('?' for _ in rec_ids)})))"""
             params = [client, *work_ids, *rec_ids]
@@ -946,7 +1096,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                                 (pkg_id, rev)).fetchone()
             if not snap:
                 handler.send_json({"error": "Package artifact not found"}, 404)
-            elif not verify_client_access(user_auth, snap["cliente_id"]):
+            elif not has_scoped_client_access(conn, user_auth, snap["cliente_id"]):
                 handler.send_json({"error": "Tenant isolation block"}, 403)
             else:
                 verify_public_copy(handler, conn, snap["package_sha256"])
@@ -1029,7 +1179,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 if not row_chk:
                     handler.send_json({"error": "Agreement not found"}, 404)
                     return True
-                if row_chk["cliente_id"] != client or not verify_client_access(user_auth, client, require_write=True):
+                if row_chk["cliente_id"] != client or not has_scoped_client_access(conn, user_auth, client):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
                 verified_subject(row_chk["initiator_id"])
@@ -1061,7 +1211,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 if not row_chk:
                     handler.send_json({"error": "Agreement version not found"}, 404)
                     return True
-                if row_chk["cliente_id"] != client or not verify_client_access(user_auth, client, require_write=True):
+                if row_chk["cliente_id"] != client or not has_scoped_client_access(conn, user_auth, client):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
                 partner_id = verified_subject(row_chk["partner_id"])
@@ -1194,7 +1344,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 if not agr_row:
                     handler.send_json({"error": "Agreement not found"}, 404)
                     return True
-                if agr_row["cliente_id"] != client or not verify_client_access(user_auth, client, require_write=True):
+                if agr_row["cliente_id"] != client or not has_scoped_client_access(conn, user_auth, client):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
                 verified_subject(conn.execute("SELECT initiator_id FROM agreements WHERE agreement_id=? AND version=?", (agr_id, ver)).fetchone()[0])
@@ -1273,7 +1423,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 if not case_chk:
                     handler.send_json({"error": "Dispute case not found"}, 404)
                     return True
-                if case_chk["cliente_id"] != client or not verify_client_access(user_auth, client, require_write=True):
+                if case_chk["cliente_id"] != client or not has_scoped_client_access(conn, user_auth, client):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
                 sender_id = verified_subject(payload.get("sender_id"))
@@ -1288,7 +1438,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 if not case_chk:
                     handler.send_json({"error": "Dispute case not found"}, 404)
                     return True
-                if case_chk["cliente_id"] != client or not verify_client_access(user_auth, client, require_write=True):
+                if case_chk["cliente_id"] != client or not has_scoped_client_access(conn, user_auth, client):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
                 proposer_id = verified_subject(payload.get("proposer_id"))
@@ -1313,7 +1463,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 if not case_chk:
                     handler.send_json({"error": "Dispute case not found"}, 404)
                     return True
-                if case_chk["cliente_id"] != client or not verify_client_access(user_auth, client, require_write=True):
+                if case_chk["cliente_id"] != client or not has_scoped_client_access(conn, user_auth, client):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
                 ver = int(payload.get("version") or 1)
@@ -1343,7 +1493,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 if not case_chk:
                     handler.send_json({"error": "Dispute case not found"}, 404)
                     return True
-                if case_chk["cliente_id"] != client or not verify_client_access(user_auth, client, require_write=True):
+                if case_chk["cliente_id"] != client or not has_scoped_client_access(conn, user_auth, client):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
                 ver = int(payload.get("version") or 1)

@@ -40,7 +40,7 @@ BRIDGES = {
 
 def migrate(conn):
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version not in (0, 1, 2, 3, 4, 5):
+    if version not in (0, 1, 2, 3, 4, 5, 6):
         raise ValueError(f"Versione schema sconosciuta: {version}")
     if version == 0:
         conn.execute("CREATE UNIQUE INDEX oma_catalog_client ON catalogs(cliente_id,catalogo_id)")
@@ -139,6 +139,68 @@ def migrate(conn):
             FOREIGN KEY(cliente_id,soggetto_id) REFERENCES subjects(cliente_id,soggetto_id),
             FOREIGN KEY(cliente_id,registrazione_id) REFERENCES recordings(cliente_id,registrazione_id))""")
         conn.execute("PRAGMA user_version=5")
+    if version < 6:
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_subject_verifications (
+            verification_id TEXT PRIMARY KEY NOT NULL,
+            cliente_id TEXT NOT NULL,
+            soggetto_id TEXT NOT NULL,
+            subject_type TEXT NOT NULL CHECK(subject_type IN ('individual','company')),
+            status TEXT NOT NULL CHECK(status IN ('pending','verified','revoked','rejected')),
+            proof_type TEXT NOT NULL,
+            proof_sha256 TEXT NOT NULL CHECK(length(proof_sha256)=64),
+            representative_soggetto_id TEXT,
+            verified_at TEXT,
+            revoked_at TEXT,
+            revocation_reason TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY(cliente_id, soggetto_id) REFERENCES subjects(cliente_id, soggetto_id)
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_account_representations (
+            rep_id TEXT PRIMARY KEY NOT NULL,
+            cliente_id TEXT NOT NULL,
+            user_id TEXT NOT NULL REFERENCES users(user_id),
+            soggetto_id TEXT NOT NULL,
+            access_scope TEXT NOT NULL DEFAULT 'rightsholder' CHECK(access_scope IN ('operator','rightsholder','external_partner')),
+            premium INTEGER NOT NULL DEFAULT 0 CHECK(premium IN (0,1)),
+            status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','revoked')),
+            evidence_sha256 TEXT NOT NULL CHECK(length(evidence_sha256)=64),
+            valid_from TEXT NOT NULL,
+            valid_to TEXT CHECK(valid_to IS NULL OR valid_to >= valid_from),
+            revoked_at TEXT,
+            revocation_reason TEXT,
+            UNIQUE(cliente_id, user_id, soggetto_id),
+            FOREIGN KEY(cliente_id, soggetto_id) REFERENCES subjects(cliente_id, soggetto_id)
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_master_delegations (
+            delegation_id TEXT PRIMARY KEY NOT NULL,
+            cliente_id TEXT NOT NULL,
+            grantor_soggetto_id TEXT NOT NULL,
+            grantee_soggetto_id TEXT NOT NULL,
+            registrazione_id TEXT NOT NULL,
+            territory TEXT NOT NULL,
+            capability TEXT NOT NULL CHECK(capability IN ('preview_listen','deliver','download_original')),
+            can_subdelegate INTEGER NOT NULL DEFAULT 0 CHECK(can_subdelegate IN (0,1)),
+            parent_delegation_id TEXT REFERENCES zav_master_delegations(delegation_id),
+            evidence_sha256 TEXT NOT NULL CHECK(length(evidence_sha256)=64),
+            valid_from TEXT NOT NULL,
+            valid_to TEXT CHECK(valid_to IS NULL OR valid_to >= valid_from),
+            status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','revoked')),
+            revoked_at TEXT,
+            revocation_reason TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY(cliente_id, grantor_soggetto_id) REFERENCES subjects(cliente_id, soggetto_id),
+            FOREIGN KEY(cliente_id, grantee_soggetto_id) REFERENCES subjects(cliente_id, soggetto_id),
+            FOREIGN KEY(cliente_id, registrazione_id) REFERENCES recordings(cliente_id, registrazione_id)
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_client_plans (
+            cliente_id TEXT PRIMARY KEY NOT NULL REFERENCES clients(cliente_id),
+            plan_tier TEXT NOT NULL DEFAULT 'free' CHECK(plan_tier IN ('free','pro','enterprise')),
+            max_tracks INTEGER NOT NULL DEFAULT 13 CHECK(max_tracks >= 1),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )""")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_rep_user ON zav_account_representations(user_id, cliente_id, status)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_del_grantee ON zav_master_delegations(cliente_id, grantee_soggetto_id, registrazione_id, status)")
+        conn.execute("PRAGMA user_version=6")
     if conn.execute("PRAGMA foreign_key_check").fetchone():
         raise ValueError("Violazione dei collegamenti fra cataloghi, soggetti o repertori")
     if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":

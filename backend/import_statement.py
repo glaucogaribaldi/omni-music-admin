@@ -20,7 +20,7 @@ def ingest(db, source, catalog, provider, account, period):
     try:
         conn.execute("PRAGMA foreign_keys=ON")
         conn.execute("BEGIN IMMEDIATE")
-        if conn.execute("PRAGMA user_version").fetchone()[0] not in (1, 2, 3, 4, 5):
+        if conn.execute("PRAGMA user_version").fetchone()[0] not in (1, 2, 3, 4, 5, 6):
             raise ValueError("È richiesta una copia migrata")
         result = conn.execute("SELECT cliente_id FROM catalogs WHERE catalogo_id=?", (catalog,)).fetchone()
         if result is None:

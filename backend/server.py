@@ -4,6 +4,17 @@ import tempfile
 import shutil
 import ftplib
 from master_media import read_original, permits_master
+from access_control import (
+    build_distinct_audio_preview,
+    filter_legacy_contracts_for_subject,
+    filter_royalties_for_subject,
+    get_active_subject_ids,
+    get_user_representations,
+    has_scoped_client_access,
+    is_catalog_operator,
+    subject_linked_recordings,
+    subject_linked_works,
+)
 from distribution import asset_summary, decorate, upload, save_release, media_root
 from auth import authenticate_request, verify_client_access, generate_session_token
 from cwr_engine import build_cwr_v22_payload, parse_cwr_ack, apply_ack_to_database, compute_cwr_share
@@ -45,19 +56,46 @@ def work_interests(conn, work_id):
         WHERE ws.opera_id=? ORDER BY ws.id""",(work_id,)))
 
 class OMARequestHandler(BaseHTTPRequestHandler):
-    def check_auth(self, conn, require_write=False, target_client=None):
+    SCOPED_GET_PREFIXES = (
+        "/api/audio/",
+        "/api/recordings",
+        "/api/works",
+        "/api/royalties",
+        "/api/governance",
+        "/api/zav/",
+    )
+    SCOPED_POST_PREFIXES = (
+        "/api/zav/agreements",
+        "/api/zav/disputes",
+        "/api/zav/delegations",
+        "/api/zav/identity/",
+        "/api/zav/packages/emit",
+        "/api/zav/packages/inspect",
+        "/api/zav/catalog/plan-check",
+    )
+
+    def check_auth(self, conn, require_write=False, target_client=None, allow_scoped_partner=False):
         user_auth = authenticate_request(self.headers, conn)
         if not user_auth:
             raise PermissionError('Authentication required. Invalid or missing session token.')
-        if target_client and not verify_client_access(user_auth, target_client, require_write=require_write):
-            uid = user_auth.get('user_id')
-            raise ValueError(f'Access denied: user {uid} is not authorized for client {target_client}.')
+        if target_client:
+            if allow_scoped_partner:
+                allowed = has_scoped_client_access(conn, user_auth, target_client, require_operator=False)
+            else:
+                allowed = verify_client_access(user_auth, target_client, require_write=require_write)
+            if not allowed:
+                uid = user_auth.get('user_id')
+                raise ValueError(f'Access denied: user {uid} is not authorized for client {target_client}.')
+        elif not user_auth.get('is_global_admin'):
+            if not allow_scoped_partner and not user_auth.get('accessible_clients'):
+                uid = user_auth.get('user_id')
+                raise ValueError(f'Access denied: user {uid} has no catalog access.')
         return user_auth
     def log_message(self, format, *args):
         pass
 
-    CORS_ALLOW_HEADERS = "Content-Type, Authorization, X-OMA-Client, X-OMA-User, X-OMA-Token, X-OMA-Role, Range"
-    CORS_EXPOSE_HEADERS = "Content-Range, Accept-Ranges, Content-Disposition, X-Package-SHA256, X-Payload-SHA256"
+    CORS_ALLOW_HEADERS = "Content-Type, Authorization, X-OMA-Client, X-OMA-User, X-OMA-Token, X-OMA-Role, X-OMA-Subject, Range"
+    CORS_EXPOSE_HEADERS = "Content-Range, Accept-Ranges, Content-Disposition, X-Package-SHA256, X-Payload-SHA256, X-OMA-Audio-Kind, X-OMA-Original-Bytes"
 
     def send_cors_headers(self):
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -101,9 +139,10 @@ class OMARequestHandler(BaseHTTPRequestHandler):
             if path == "/api/zav/public/verify":
                 verify_public_copy(self, conn, qs.get("sha256", [""])[0])
                 return
-            client_filter = qs.get('cliente_id', [None])[0] or qs.get('client', [None])[0]
+            client_filter = qs.get('cliente_id', [None])[0] or qs.get('client', [None])[0] or self.headers.get('X-OMA-Client')
+            allow_scoped = any(path.startswith(pref) for pref in self.SCOPED_GET_PREFIXES)
             try:
-                user_auth = self.check_auth(conn, require_write=False, target_client=client_filter)
+                user_auth = self.check_auth(conn, require_write=False, target_client=client_filter, allow_scoped_partner=allow_scoped)
             except PermissionError as pe:
                 self.send_json({'error': str(pe), 'code': 'AUTH_REQUIRED'}, 401)
                 return
@@ -115,7 +154,11 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                 return
             if not client_filter or client_filter == 'ALL':
                 if not user_auth['is_global_admin']:
-                    client_filter = user_auth['accessible_clients'][0] if user_auth['accessible_clients'] else 'NONE'
+                    if user_auth['accessible_clients']:
+                        client_filter = user_auth['accessible_clients'][0]
+                    else:
+                        reps = get_user_representations(conn, user_auth['user_id'])
+                        client_filter = reps[0]['cliente_id'] if reps else 'NONE'
                 else:
                     client_filter = 'ALL'
 
@@ -158,6 +201,38 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                 self.wfile.write(img_bytes)
                 return
 
+            if path.startswith("/api/audio/") and path.endswith("/preview"):
+                fid = path[len("/api/audio/"):-len("/preview")].strip("/")
+                req_territory = (qs.get("territory", ["WORLDWIDE"])[0] or "WORLDWIDE").strip().upper()
+                row = cur.execute("""SELECT m.file_id, m.cliente_id, m.original_name, m.byte_size AS bytes,
+                    m.sha256, m.archive_path, m.state AS archive_state, l.registrazione_id
+                    FROM media_files m JOIN recording_files l USING(cliente_id,file_id)
+                    WHERE m.file_id=? AND m.kind='audio' LIMIT 1""", (fid,)).fetchone()
+                if not row:
+                    self.send_error(404, "Audio asset not found")
+                    return
+                if (not has_scoped_client_access(conn, user_auth, row["cliente_id"]) or
+                    not permits_master(conn, user_auth["user_id"], row["cliente_id"], row["registrazione_id"],
+                                       req_territory, "preview_listen")):
+                    self.send_error(403, "Audio preview requires an active preview_listen permission for this territory")
+                    return
+                try:
+                    raw_orig = read_original(DB_PATH, row)
+                except (ValueError, OSError):
+                    self.send_error(409, "Verified original unavailable")
+                    return
+                preview_bytes = build_distinct_audio_preview(raw_orig, row["registrazione_id"], req_territory)
+                self.send_response(200)
+                self.send_cors_headers()
+                self.send_header("Content-Type", "audio/wav")
+                self.send_header("X-OMA-Audio-Kind", "preview-derivative")
+                self.send_header("X-OMA-Original-Bytes", "redacted")
+                self.send_header("Cache-Control", "private, no-store")
+                self.send_header("Content-Length", str(len(preview_bytes)))
+                self.end_headers()
+                self.wfile.write(preview_bytes)
+                return
+
             if path.startswith("/api/audio/"):
                 fid = path.split("/api/audio/")[1].split("?")[0].strip()
                 row = cur.execute("""SELECT m.file_id, m.cliente_id, m.original_name, m.byte_size AS bytes,
@@ -168,7 +243,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     self.send_error(404, "Audio asset not found")
                     return
                 # A browser receiving original bytes can save them. Require an original-download grant.
-                if (not verify_client_access(user_auth, row["cliente_id"]) or
+                if (not has_scoped_client_access(conn, user_auth, row["cliente_id"]) or
                     not permits_master(conn, user_auth["user_id"], row["cliente_id"], row["registrazione_id"],
                                        "WORLDWIDE", "download_original")):
                     self.send_error(403, "Original master requires an explicit download grant")
@@ -278,6 +353,15 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                 if client_filter != "ALL":
                     conds.append("r.cliente_id = ?")
                     params.append(client_filter)
+                if not is_catalog_operator(conn, user_auth, client_filter):
+                    sids = get_active_subject_ids(conn, user_auth, client_filter)
+                    linked_recs = subject_linked_recordings(conn, client_filter, sids)
+                    if not linked_recs:
+                        self.send_json({"total": 0, "limit": limit, "offset": offset, "items": []})
+                        return
+                    rec_q = ",".join("?" for _ in linked_recs)
+                    conds.append(f"r.registrazione_id IN ({rec_q})")
+                    params.extend(sorted(linked_recs))
                 if versione:
                     conds.append("r.versione = ?")
                     params.append(versione)
@@ -335,6 +419,12 @@ class OMARequestHandler(BaseHTTPRequestHandler):
 
                 r_id = rec_d["registrazione_id"]
                 cat_id = rec_d["catalogo_id"]
+                operator_view = is_catalog_operator(conn, user_auth, rec_d["cliente_id"])
+                if not operator_view:
+                    sids = get_active_subject_ids(conn, user_auth, rec_d["cliente_id"])
+                    if r_id not in subject_linked_recordings(conn, rec_d["cliente_id"], sids):
+                        self.send_json({"error": "Recording is outside your verified rightsholder scope.", "code": "SUBJECT_SCOPE_BLOCK"}, 403)
+                        return
 
                 # Linked works ("Opere interpretate")
                 works = rows_to_list(cur.execute("""
@@ -401,6 +491,19 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                         ORDER BY nr.vista,nr.rapporto_id
                     """, (r_id, rec_d["cliente_id"])).fetchall())
 
+                if not operator_view:
+                    _, royalty_lines, royalty_allocations, active_split = filter_royalties_for_subject(
+                        conn, rec_d["cliente_id"], user_auth, [], royalty_lines, royalty_allocations, active_split
+                    )
+                    _, _, _, general_split = filter_royalties_for_subject(
+                        conn, rec_d["cliente_id"], user_auth, [], [], [], general_split
+                    )
+                    _, _, _, exception_split = filter_royalties_for_subject(
+                        conn, rec_d["cliente_id"], user_auth, [], [], [], exception_split
+                    )
+                    sids_rec = get_active_subject_ids(conn, user_auth, rec_d["cliente_id"])
+                    neighboring_rights = [nr for nr in neighboring_rights if nr.get("soggetto_id") in sids_rec]
+
                 self.send_json({
                     "recording": rec_d,
                     "assets":asset_summary(conn,"recording",r_id,rec_d["cliente_id"]),
@@ -430,6 +533,15 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                 if client_filter != "ALL":
                     conds.append("w.cliente_id = ?")
                     params.append(client_filter)
+                if not is_catalog_operator(conn, user_auth, client_filter):
+                    sids = get_active_subject_ids(conn, user_auth, client_filter)
+                    linked_w = subject_linked_works(conn, client_filter, sids)
+                    if not linked_w:
+                        self.send_json({"total": 0, "limit": limit, "offset": offset, "items": []})
+                        return
+                    w_q = ",".join("?" for _ in linked_w)
+                    conds.append(f"w.opera_id IN ({w_q})")
+                    params.extend(sorted(linked_w))
                 if quick_filter == "missing_iswc":
                     conds.append("(w.iswc_test = '' OR w.iswc_test IS NULL)")
                 elif quick_filter == "test_cases":
@@ -467,6 +579,11 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     return
 
                 oid = wd["opera_id"]
+                if not is_catalog_operator(conn, user_auth, wd["cliente_id"]):
+                    sids = get_active_subject_ids(conn, user_auth, wd["cliente_id"])
+                    if oid not in subject_linked_works(conn, wd["cliente_id"], sids):
+                        self.send_json({"error": "Work is outside your verified rightsholder scope.", "code": "SUBJECT_SCOPE_BLOCK"}, 403)
+                        return
                 codes = rows_to_list(cur.execute("SELECT * FROM work_codes WHERE opera_id = ?", (oid,)).fetchall())
                 shares = work_interests(conn, oid)
                 replicas = {}
@@ -589,6 +706,14 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     params
                 ).fetchall())
 
+                try:
+                    imports, lines, allocations, rules = filter_royalties_for_subject(
+                        conn, client_filter, user_auth, imports, lines, allocations, rules
+                    )
+                except PermissionError as pe:
+                    self.send_json({"error": str(pe), "code": "SUBJECT_SCOPE_REQUIRED"}, 403)
+                    return
+
                 # Build beneficiary statements for reverse navigation ("prospetto beneficiario -> righe -> ISRC -> opera")
                 by_beneficiary = {}
                 for a in allocations:
@@ -625,6 +750,13 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                 events = rows_to_list(cur.execute(f"SELECT * FROM booking_events {w_cli} ORDER BY data_evento", params).fetchall())
                 approvals = rows_to_list(cur.execute(f"SELECT * FROM admin_approvals {w_cli} ORDER BY approval_id", params).fetchall())
                 tasks = rows_to_list(cur.execute("SELECT * FROM subagent_tasks ORDER BY task_id").fetchall())
+                try:
+                    contracts, events, approvals, tasks = filter_legacy_contracts_for_subject(
+                        conn, client_filter, user_auth, contracts, events, approvals, tasks
+                    )
+                except PermissionError as pe:
+                    self.send_json({"error": str(pe), "code": "SUBJECT_SCOPE_REQUIRED"}, 403)
+                    return
                 self.send_json({
                     "admin_globale": "Giacomo Zavattoni",
                     "contracts": contracts,
@@ -690,8 +822,20 @@ class OMARequestHandler(BaseHTTPRequestHandler):
         q_cli = urllib.parse.parse_qs(parsed.query).get('cliente_id', [None])[0] or urllib.parse.parse_qs(parsed.query).get('client', [None])[0]
         hdr_cli = self.headers.get('X-OMA-Client')
         target_client = hdr_cli or q_cli
+        allow_scoped_post = any(path.startswith(pref) for pref in self.SCOPED_POST_PREFIXES)
+        # Allow any authenticated user (even with zero prior rights) to submit a free identity verification request
+        is_free_verify_post = (path == "/api/zav/identity/verify")
         try:
-            user_auth = self.check_auth(conn_auth, require_write=True, target_client=target_client)
+            user_auth = self.check_auth(
+                conn_auth,
+                require_write=not allow_scoped_post,
+                target_client=None if is_free_verify_post else target_client,
+                allow_scoped_partner=(allow_scoped_post or is_free_verify_post),
+            )
+            if not target_client and not user_auth['accessible_clients']:
+                reps_post = get_user_representations(conn_auth, user_auth['user_id'])
+                if reps_post:
+                    target_client = reps_post[0]['cliente_id']
         except PermissionError as pe:
             conn_auth.close()
             self.send_json({'error': str(pe), 'code': 'AUTH_REQUIRED'}, 401)
@@ -708,7 +852,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
             conn_auth.close()
 
         client = target_client or (user_auth['accessible_clients'][0] if user_auth['accessible_clients'] else None)
-        if not client:
+        if not client and not is_free_verify_post:
             self.send_json({'error': 'Client tenant context required.', 'code': 'CLIENT_REQUIRED'}, 400)
             return
         write_path = path in ('/api/works', '/api/recordings', '/api/releases', '/api/media', '/api/ern-test')
@@ -978,7 +1122,7 @@ if __name__ == "__main__":
         if not os.environ.get("OMA_DB_PATH") or Path(DB_PATH).resolve() == Path(BASE_DIR,"data/oma.db").resolve():
             raise SystemExit("Select a separate staging database.")
         with get_db() as check:
-            if check.execute("PRAGMA user_version").fetchone()[0] not in (3, 4, 5) or not check.execute("SELECT 1 FROM clients WHERE cliente_id=?",(edit_client,)).fetchone():
+            if check.execute("PRAGMA user_version").fetchone()[0] not in (3, 4, 5, 6) or not check.execute("SELECT 1 FROM clients WHERE cliente_id=?",(edit_client,)).fetchone():
                 raise SystemExit("Select a migrated database and a valid staging client.")
     host = "127.0.0.1" if edit_client else "0.0.0.0"
     srv = ThreadingHTTPServer((host, port), OMARequestHandler)
