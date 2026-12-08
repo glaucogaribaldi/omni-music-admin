@@ -1,0 +1,242 @@
+<?xml version='1.0' encoding='utf-8'?>
+<ern:NewReleaseMessage xmlns:ern="http://ddex.net/xml/ern/432" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://ddex.net/xml/ern/432 http://ddex.net/xml/ern/432/release-notification.xsd" AvsVersionId="12" LanguageAndScriptCode="en">
+  <MessageHeader>
+    <MessageId>d49cc42f4a4e48cca3ca030fe4ef7d1e</MessageId>
+    <MessageSender>
+      <PartyId>PADPIDAOMATEST</PartyId>
+    </MessageSender>
+    <MessageRecipient>
+      <PartyId>PADPIDADSPTEST</PartyId>
+    </MessageRecipient>
+    <MessageCreatedDateTime>2026-12-08T14:14:13+00:00</MessageCreatedDateTime>
+    <MessageControlType>TestMessage</MessageControlType>
+  </MessageHeader>
+  <PartyList>
+    <Party>
+      <PartyReference>P1</PartyReference>
+      <PartyName>
+        <FullName>Artista Demo 001</FullName>
+      </PartyName>
+    </Party>
+    <Party>
+      <PartyReference>P2</PartyReference>
+      <PartyName>
+        <FullName>Artista Demo 007</FullName>
+      </PartyName>
+    </Party>
+    <Party>
+      <PartyReference>P3</PartyReference>
+      <PartyName>
+        <FullName>Studio Band</FullName>
+      </PartyName>
+    </Party>
+    <Party>
+      <PartyReference>P4</PartyReference>
+      <PartyName>
+        <FullName>Test Label</FullName>
+      </PartyName>
+    </Party>
+  </PartyList>
+  <ResourceList>
+    <SoundRecording>
+      <ResourceReference>A1</ResourceReference>
+      <Type>MusicalWorkSoundRecording</Type>
+      <SoundRecordingEdition>
+        <ResourceId>
+          <ISRC>ZZTST2600001</ISRC>
+        </ResourceId>
+        <TechnicalDetails>
+          <TechnicalResourceDetailsReference>T1</TechnicalResourceDetailsReference>
+          <DeliveryFile>
+            <Type>AudioFile</Type>
+            <AudioCodecType>PCM</AudioCodecType>
+            <NumberOfChannels>2</NumberOfChannels>
+            <SamplingRate UnitOfMeasure="Hz">44100</SamplingRate>
+            <BitsPerSample>16</BitsPerSample>
+            <File>
+              <URI>resources/38fce137-7502-42b3-a491-ce3c7d84b8cf.wav</URI>
+              <HashSum>
+                <Algorithm>SHA2</Algorithm>
+                <Parameter>256</Parameter>
+                <HashSumValue>4057d79667b576cff0a0c2a32dc8c1eb80c2cdedf9b52d1de53d37c02b2e647c</HashSumValue>
+              </HashSum>
+              <FileSize>176444</FileSize>
+            </File>
+          </DeliveryFile>
+        </TechnicalDetails>
+      </SoundRecordingEdition>
+      <DisplayTitleText>Seta del porto · 001</DisplayTitleText>
+      <DisplayTitle>
+        <TitleText>Seta del porto · 001</TitleText>
+      </DisplayTitle>
+      <DisplayArtistName>Artista Demo 001</DisplayArtistName>
+      <DisplayArtist SequenceNumber="1">
+        <ArtistPartyReference>P1</ArtistPartyReference>
+        <DisplayArtistRole>MainArtist</DisplayArtistRole>
+      </DisplayArtist>
+      <Duration>PT1.000000S</Duration>
+    </SoundRecording>
+    <SoundRecording>
+      <ResourceReference>A2</ResourceReference>
+      <Type>MusicalWorkSoundRecording</Type>
+      <SoundRecordingEdition>
+        <ResourceId>
+          <ISRC>ZZTST2600007</ISRC>
+        </ResourceId>
+        <TechnicalDetails>
+          <TechnicalResourceDetailsReference>T2</TechnicalResourceDetailsReference>
+          <DeliveryFile>
+            <Type>AudioFile</Type>
+            <AudioCodecType>PCM</AudioCodecType>
+            <NumberOfChannels>2</NumberOfChannels>
+            <SamplingRate UnitOfMeasure="Hz">44100</SamplingRate>
+            <BitsPerSample>16</BitsPerSample>
+            <File>
+              <URI>resources/11377027-d9c4-4574-81a6-267f62f0652c.wav</URI>
+              <HashSum>
+                <Algorithm>SHA2</Algorithm>
+                <Parameter>256</Parameter>
+                <HashSumValue>4057d79667b576cff0a0c2a32dc8c1eb80c2cdedf9b52d1de53d37c02b2e647c</HashSumValue>
+              </HashSum>
+              <FileSize>176444</FileSize>
+            </File>
+          </DeliveryFile>
+        </TechnicalDetails>
+      </SoundRecordingEdition>
+      <DisplayTitleText>Acqua del porto · 001</DisplayTitleText>
+      <DisplayTitle>
+        <TitleText>Acqua del porto · 001</TitleText>
+      </DisplayTitle>
+      <DisplayArtistName>Artista Demo 007</DisplayArtistName>
+      <DisplayArtist SequenceNumber="1">
+        <ArtistPartyReference>P2</ArtistPartyReference>
+        <DisplayArtistRole>MainArtist</DisplayArtistRole>
+      </DisplayArtist>
+      <Duration>PT1.000000S</Duration>
+    </SoundRecording>
+    <Image>
+      <ResourceReference>A3</ResourceReference>
+      <Type>FrontCoverImage</Type>
+      <ResourceId>
+        <ProprietaryId Namespace="PADPIDAOMATEST">5bd18bd3-6abf-4073-9a70-7e7e807e44d2</ProprietaryId>
+      </ResourceId>
+      <TechnicalDetails>
+        <TechnicalResourceDetailsReference>T3</TechnicalResourceDetailsReference>
+        <ImageCodecType>JPEG</ImageCodecType>
+        <ImageHeight UnitOfMeasure="Pixel">640</ImageHeight>
+        <ImageWidth UnitOfMeasure="Pixel">640</ImageWidth>
+        <File>
+          <URI>resources/5bd18bd3-6abf-4073-9a70-7e7e807e44d2.jpg</URI>
+          <HashSum>
+            <Algorithm>SHA2</Algorithm>
+            <Parameter>256</Parameter>
+            <HashSumValue>66423b6e6bc1bfe38f9b95c888583df55750518cf5cb6cbe232758304246a6e7</HashSumValue>
+          </HashSum>
+          <FileSize>7029</FileSize>
+        </File>
+      </TechnicalDetails>
+    </Image>
+    <Image>
+      <ResourceReference>A4</ResourceReference>
+      <Type>FrontCoverImage</Type>
+      <ResourceId>
+        <ProprietaryId Namespace="PADPIDAOMATEST">1d2ca242-abd2-47bc-a774-e1b7ad9453a1</ProprietaryId>
+      </ResourceId>
+      <TechnicalDetails>
+        <TechnicalResourceDetailsReference>T4</TechnicalResourceDetailsReference>
+        <ImageCodecType>JPEG</ImageCodecType>
+        <ImageHeight UnitOfMeasure="Pixel">640</ImageHeight>
+        <ImageWidth UnitOfMeasure="Pixel">640</ImageWidth>
+        <File>
+          <URI>resources/1d2ca242-abd2-47bc-a774-e1b7ad9453a1.jpg</URI>
+          <HashSum>
+            <Algorithm>SHA2</Algorithm>
+            <Parameter>256</Parameter>
+            <HashSumValue>09ebda4ea5e2e66569ac941ad898a763d5c7435a3118be6b14651bf099a52434</HashSumValue>
+          </HashSum>
+          <FileSize>7028</FileSize>
+        </File>
+      </TechnicalDetails>
+    </Image>
+  </ResourceList>
+  <ReleaseList>
+    <Release>
+      <ReleaseReference>R0</ReleaseReference>
+      <ReleaseType>Album</ReleaseType>
+      <ReleaseId>
+        <ICPN>012345678905</ICPN>
+      </ReleaseId>
+      <DisplayTitleText>Studio Sessions</DisplayTitleText>
+      <DisplayTitle>
+        <TitleText>Studio Sessions</TitleText>
+      </DisplayTitle>
+      <DisplayArtistName>Studio Band</DisplayArtistName>
+      <DisplayArtist SequenceNumber="1">
+        <ArtistPartyReference>P3</ArtistPartyReference>
+        <DisplayArtistRole>MainArtist</DisplayArtistRole>
+      </DisplayArtist>
+      <ReleaseLabelReference>P4</ReleaseLabelReference>
+      <DisplayGenre>
+        <GenreText>Jazz</GenreText>
+      </DisplayGenre>
+      <ReleaseDate>2026-12-10</ReleaseDate>
+      <ResourceGroup>
+        <ResourceGroup ResourceGroupType="Component">
+          <SequenceNumber>1</SequenceNumber>
+          <ResourceGroupContentItem>
+            <SequenceNumber>1</SequenceNumber>
+            <ReleaseResourceReference>A1</ReleaseResourceReference>
+          </ResourceGroupContentItem>
+        </ResourceGroup>
+        <ResourceGroup ResourceGroupType="Component">
+          <SequenceNumber>2</SequenceNumber>
+          <ResourceGroupContentItem>
+            <SequenceNumber>1</SequenceNumber>
+            <ReleaseResourceReference>A2</ReleaseResourceReference>
+          </ResourceGroupContentItem>
+        </ResourceGroup>
+        <LinkedReleaseResourceReference LinkDescription="CoverArt">A3</LinkedReleaseResourceReference>
+      </ResourceGroup>
+    </Release>
+    <TrackRelease>
+      <ReleaseReference>R1</ReleaseReference>
+      <ReleaseId>
+        <ProprietaryId Namespace="PADPIDAOMATEST">distribution-demo-R-00001</ProprietaryId>
+      </ReleaseId>
+      <ReleaseResourceReference>A1</ReleaseResourceReference>
+      <LinkedReleaseResourceReference LinkDescription="CoverArt">A4</LinkedReleaseResourceReference>
+      <ReleaseLabelReference>P4</ReleaseLabelReference>
+      <DisplayGenre>
+        <GenreText>Jazz</GenreText>
+      </DisplayGenre>
+    </TrackRelease>
+    <TrackRelease>
+      <ReleaseReference>R2</ReleaseReference>
+      <ReleaseId>
+        <ProprietaryId Namespace="PADPIDAOMATEST">distribution-demo-R-00007</ProprietaryId>
+      </ReleaseId>
+      <ReleaseResourceReference>A2</ReleaseResourceReference>
+      <ReleaseLabelReference>P4</ReleaseLabelReference>
+      <DisplayGenre>
+        <GenreText>Jazz</GenreText>
+      </DisplayGenre>
+    </TrackRelease>
+  </ReleaseList>
+  <DealList>
+    <ReleaseDeal>
+      <DealReleaseReference>R0</DealReleaseReference>
+      <DealReleaseReference>R1</DealReleaseReference>
+      <DealReleaseReference>R2</DealReleaseReference>
+      <Deal>
+        <DealTerms>
+          <TerritoryCode>IT</TerritoryCode>
+          <ValidityPeriod>
+            <StartDate>2026-12-10</StartDate>
+          </ValidityPeriod>
+          <CommercialModelType>SubscriptionModel</CommercialModelType>
+          <UseType>OnDemandStream</UseType>
+        </DealTerms>
+      </Deal>
+    </ReleaseDeal>
+  </DealList>
+</ern:NewReleaseMessage>
