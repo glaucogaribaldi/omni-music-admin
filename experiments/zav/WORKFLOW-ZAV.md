@@ -91,6 +91,8 @@ Implementare i sette form inglesi per royalty split, distribuzione, licenza mast
 
 **Uscita.** Riconciliazione verificabile sorgente → riga → diritto → beneficiario → estratto, con differenza zero per valuta dopo gli arrotondamenti espliciti. Ogni importo sospeso ha motivo e provenienza.
 
+**Estensione NFT di fase 7.** Prima della chiusura eseguire [7A + 7B e BT07-NFT](FASE-07-NFT.md). Il backtest contabile resta obbligatorio e distinto dalla prova blockchain. Registrare risultati e ambiente nel checkpoint FASE-07 e fermarsi.
+
 ## Fase 8 — Connettere workstation, decoder e distribuzione della release
 
 **Dipendenze.** Fasi 3–7, risolutore delle revisioni raggiungibile, client desktop, credenziali API test e host di collaudo per ogni OS.

@@ -7,3 +7,5 @@ Parti dalla radice del repository sul branch di incubazione. Leggi la [mappa tec
 Il primo comando di smoke test del laboratorio è `python3 -B demo.py` dalla cartella `experiments/zav/`. La fase 1 include anche la suite OMA. Il [copione finale](COLLAUDO-E-CONSEGNA.md) va letto all’inizio per preparare utenti, evidenze e ambienti necessari. Nessun verbale di esecuzione è implicito nella pubblicazione del piano.
 
 Usa Dischi Sotterranei come destinatario pilota e il questionario già compilato come base privata del campione. Verifica le deleghe sullo specifico master; implementa [contestazioni e sala trattative](CONTESTAZIONI.md) in fase 6 e collauda le rettifiche in fase 7. La fase 9 conserva UX completa, correzioni, report e passaggio conclusivo a OMA Master.
+
+**Ripresa dopo FASE-06.** Per l’autorizzazione “fase 7 + NFT”, leggere il [checkpoint 06](checkpoints/FASE-06.md), la sola fase 7 del workflow e l’[incarico NFT e ledger](FASE-07-NFT.md). Chiudere la sessione dopo il checkpoint 07, anche se la fase è riuscita. La fase 8 richiede un nuovo via libera.
