@@ -2,6 +2,10 @@
 
 Un editore italiano manda un brano a un partner francese. Il brano è già uscito su singolo e album. Il partner riceve sia un mandato editoriale sia una licenza master. Il 1° gennaio 2028 la licenza master è scaduta, mentre il mandato editoriale dura ancora un anno. Questa è la prima storia che il codice deve saper ricostruire.
 
+## Piano definitivo di integrazione
+
+Aprire la [mappa tecnica](MAPPA-ZAV.md) per entità, API e dipendenze; seguire il [workflow in otto fasi](WORKFLOW-ZAV.md) per costruzione e backtest. Il [copione di collaudo e consegna](COLLAUDO-E-CONSEGNA.md) comprende simulazione UX, report finale e passaggio conclusivo a OMA Master.
+
 ## Avvio in un minuto
 
 Dalla radice del repository, con Python 3.9 o successivo, senza installare pacchetti:
@@ -22,7 +26,7 @@ Per conservare la bozza, esegui `python3 -B demo.py --out esempio.zavdraft` sceg
 | Capire cosa succede online, offline e per territorio | [Decoder e accordi territoriali](DECODER-E-TERRITORI.md) |
 | Seguire verifica dei titolari, contratti e flussi economici | [Schemi di identità e rendicontazione](IDENTITA-E-RENDICONTI.md) |
 | Conoscere le decisioni di prodotto già prese | [Specifica e permessi](SPEC.md) |
-| Vedere ordine del lavoro e prove di accettazione | [Piano di costruzione](TASKS.md) |
+| Vedere ordine del lavoro e prove di accettazione | [Workflow definitivo](WORKFLOW-ZAV.md) |
 | Cambiare il catalogo o le date della demo | [Catalogo](examples/public.json) e [mandati](examples/mandates.json) |
 | Capire come gira il prototipo | [Archivio](draft.py), [proiezione dei mandati](mandates.py), [test](test_zav.py) |
 

@@ -1,12 +1,7 @@
-# OpenClaw · primo incarico
+# Missione OpenClaw · integrare ZAV in OMA
 
-Usa questo testo per avviare il lavoro.
+Parti dalla radice del repository sul branch di incubazione. Leggi la [mappa tecnica](MAPPA-ZAV.md) e usa il [workflow definitivo in otto fasi](WORKFLOW-ZAV.md) come fonte per ordine, dipendenze, backtest e chiusura. Le [schede S0–S6](TASKS.md) sono materiale tecnico di supporto.
 
-> Apri il repository glaucogaribaldi/omni-music-admin sul branch incubator/zav-agent-kit. Lavora in experiments/zav. Leggi README.md e SPEC.md, esegui la demo e i test, poi prendi la scheda S1 di TASKS.md. Usa come primo caso “Lettere dal porto”, pubblicato come singolo e come traccia 7 dell’album. Consegna gli adattatori e le prove indicate in S1. Usa la versione di OMA disponibile nel checkout e registra il commit esatto rispetto al quale hai eseguito il collaudo.
+> Realizza l’integrazione ZAV in OMA seguendo le otto fasi. Inizia dalla baseline del checkout e registra gli SHA. Per ogni fase produci componenti, prove riproducibili, risultati attesi e osservati. Correggi gli scostamenti prima di passare alle dipendenze successive. Sviluppa su branch e staging con dati sintetici e traccia gli eventuali blocchi reali. In fase 8 simula l’intera esperienza da utente, correggi gli errori, ripeti il ciclo da zero e consegna il report di tutte le funzioni con suggerimenti. Come ultima operazione costruisci e collauda l’agente OpenClaw dedicato OMA Master e completa la consegna amministrativa secondo il protocollo, conservando il recupero del proprietario umano.
 
-## Modalità di lavoro
-
-1. Esegui `python3 -B demo.py` e `python3 -B -m unittest -v` dalla cartella del laboratorio. Conserva questa prova come riferimento durante le modifiche.
-2. Leggi il codice OMA richiamato dalla scheda e i test dei relativi chiamanti. Usa copie temporanee dei dati sintetici per gli adattatori. Le integrazioni applicative, i flussi di produzione e il deploy restano una fase successiva.
-3. Mantieni codice, fixture, test e note della scheda sotto `experiments/zav/`. Verifica il diff rispetto al punto di partenza. Conserva gli output temporanei dei validatori fuori dal repository, salvo campioni sintetici utili e riproducibili.
-4. Al termine lascia un breve resoconto con commit di base, comando per ripetere il collaudo, prove riuscite, prove bloccate e prossimo compito. Se un controllo esterno manca, identifica lo strumento e il messaggio interessato. Il prossimo agente deve poter riprendere da qui.
+Il primo comando di smoke test del laboratorio è `python3 -B demo.py` dalla cartella `experiments/zav/`. La fase 1 include anche la suite OMA. Il [copione finale](COLLAUDO-E-CONSEGNA.md) va letto all’inizio per preparare utenti, evidenze e ambienti necessari. Nessun verbale di esecuzione è implicito nella pubblicazione del piano.

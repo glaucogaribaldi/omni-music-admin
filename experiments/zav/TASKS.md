@@ -1,10 +1,20 @@
-# Piano di costruzione
+# Schede tecniche del laboratorio
+
+Il [workflow definitivo in otto fasi](WORKFLOW-ZAV.md) stabilisce ordine, dipendenze e criteri di chiusura. Queste schede conservano i dettagli tecnici del kit iniziale.
+
+| Scheda | Fasi del workflow definitivo |
+|---|---|
+| S0, S1 | 1–3, baseline, modello dati e validatori |
+| S2 | 4, emissione e revisioni |
+| S3, S4 | 5–6, identità, accordi e contabilità |
+| S5 | 7, workstation e decoder |
+| S6 | 8, UX, correzioni, report e amministrazione |
 
 ## S0 · Giro locale disponibile
 
 Eseguire la demo e i test descritti nel README. Due opere, due registrazioni, due release, un mandato editoriale e una licenza master. La fixture di eventi è ordinata, in memoria e affidabile per costruzione. L'identificativo attore della fixture non è un'identità autenticata. Il profilo draft contiene un manifesto pubblico con campi ammessi espliciti. Gli ID di opere e registrazioni sono distinti nel dataset. L'estensione ufficiale è riservata.
 
-## S1 · Prima scheda da prendere | Adattatori OMA e doppio controllo
+## S1 · Adattatori OMA e doppio controllo
 
 **Ingresso.** Snapshot sintetico autorizzato, destinatario, insieme di opere e release, revisione. Creare un adapter nell'incubatore. Partire da `backend/ern.py`, dai test `tests/test_distribution.py` e da `build_cwr_v22_payload` in `backend/cwr_engine.py`, usato da `tests/test_cwr_v22.py`. Verificare firme, formati e dipendenze sul checkout. `backend/cwr_sync.py` riguarda il registro Sheets. Individuare gli effettivi controlli esterni e il modo per ripeterli.
 
