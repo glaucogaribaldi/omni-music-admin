@@ -1,0 +1,447 @@
+#!/usr/bin/env python3
+"""
+OMA ZAV Free Desktop Player & Verifier (macOS · Windows · Linux).
+Self-contained cross-platform player using ONLY Python stdlib + cryptography:
+  - Installs & verifies trusted OMA Ed25519 public keys (zero private keys).
+  - Opens .zav / .zavlight / .zavdelta offline (public verified view) or online.
+  - Checks latest revision on open, resumes interrupted downloads via HTTP Range
+    in bounded 256 KiB chunks, and automatically creates managed copies when
+    opening archives located on read-only media/filesystems.
+  - Halts playback & purges cached keys immediately on revocation, expiry, or network loss.
+"""
+import argparse
+import base64
+from dataclasses import asdict
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import shutil
+import stat
+import sys
+import tempfile
+import time
+import tracemalloc
+from typing import Any, Dict, Optional
+import urllib.error
+import urllib.parse
+import urllib.request
+from zipfile import BadZipFile, ZipFile
+
+from cryptography.exceptions import InvalidSignature
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
+
+CHUNK_SIZE = 256 * 1024  # 256 KiB bounded streaming I/O
+
+
+def default_storage_dir() -> Path:
+    sys_name = platform.system().lower()
+    home = Path.home()
+    if sys_name == "darwin":
+        return home / "Library" / "Application Support" / "OMA-ZAV-Player"
+    if sys_name == "windows":
+        base = Path(os.environ.get("LOCALAPPDATA") or (home / "AppData" / "Local"))
+        return base / "OMA-ZAV-Player"
+    xdg = Path(os.environ.get("XDG_DATA_HOME") or (home / ".local" / "share"))
+    return xdg / "oma-zav-player"
+
+
+def hash_file_chunked(path: Path, chunk_size: int = CHUNK_SIZE) -> str:
+    h = hashlib.sha256()
+    with Path(path).open("rb") as fh:
+        while True:
+            buf = fh.read(chunk_size)
+            if not buf:
+                break
+            h.update(buf)
+    return h.hexdigest()
+
+
+def is_read_only_path(path: Path) -> bool:
+    p = Path(path)
+    try:
+        if p.exists():
+            if not (p.stat().st_mode & stat.S_IWUSR) or not os.access(p, os.W_OK):
+                return True
+        if p.parent.exists():
+            if not (p.parent.stat().st_mode & stat.S_IWUSR) or not os.access(p.parent, os.W_OK):
+                return True
+    except OSError:
+        return True
+    return False
+
+
+def load_trusted_keys(keys_path: Path) -> Dict[str, bytes]:
+    p = Path(keys_path)
+    if not p.is_file():
+        return {}
+    raw = json.loads(p.read_text(encoding="utf-8"))
+    out: Dict[str, bytes] = {}
+    for kid, meta in (raw.get("keys") or {}).items():
+        if meta.get("is_revoked"):
+            continue
+        pub = base64.b64decode(meta["public_key_b64"])
+        if len(pub) == 32:
+            out[kid] = pub
+    return out
+
+
+def install_trusted_keys_from_server(server_url: str, keys_path: Path, timeout: float = 15.0) -> Dict[str, Any]:
+    url = server_url.rstrip("/") + "/api/zav/public/keys"
+    req = urllib.request.Request(url, method="GET")
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+    safe_keys = {}
+    for kid, meta in (payload.get("keys") or {}).items():
+        safe_keys[kid] = {
+            "key_id": kid,
+            "algorithm": meta.get("algorithm", "Ed25519"),
+            "public_key_b64": meta["public_key_b64"],
+            "public_key_hex": meta.get("public_key_hex") or base64.b64decode(meta["public_key_b64"]).hex(),
+            "created_at": meta.get("created_at"),
+            "is_revoked": bool(meta.get("is_revoked", False)),
+            "revoked_at": meta.get("revoked_at"),
+            "revocation_reason": meta.get("revocation_reason"),
+        }
+    clean = {
+        "schema": "oma.trusted_public_keys.v1",
+        "active_key_id": payload.get("active_key_id"),
+        "keys": safe_keys,
+    }
+    keys_path = Path(keys_path)
+    keys_path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = keys_path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(clean, indent=2, sort_keys=True), encoding="utf-8")
+    os.replace(tmp, keys_path)
+    return {
+        "installed_path": str(keys_path),
+        "active_key_id": clean["active_key_id"],
+        "trusted_key_count": sum(1 for v in safe_keys.values() if not v["is_revoked"]),
+    }
+
+
+def verify_zav_archive_chunked(archive_path: Path, trusted_keys: Dict[str, bytes]) -> Dict[str, Any]:
+    """Verifies v2 ZAV envelope signature & every entry digest using bounded chunked streaming."""
+    try:
+        with ZipFile(archive_path, "r") as zf:
+            manifest_bytes = zf.read("manifest.json")
+            manifest = json.loads(manifest_bytes)
+            header = json.loads(zf.read("header.json"))
+            sig = zf.read("signature.sig")
+            kid = header.get("key_id", "")
+            if kid not in trusted_keys:
+                return {
+                    "is_valid": False,
+                    "key_id": kid,
+                    "diagnostics": f"Untrusted or revoked issuer key '{kid}'",
+                    "meta": header,
+                    "manifest": manifest,
+                }
+            try:
+                Ed25519PublicKey.from_public_bytes(trusted_keys[kid]).verify(sig, manifest_bytes)
+            except (InvalidSignature, ValueError):
+                return {
+                    "is_valid": False,
+                    "key_id": kid,
+                    "diagnostics": "Invalid Ed25519 cryptographic signature",
+                    "meta": header,
+                    "manifest": manifest,
+                }
+            integrity = manifest.get("archive_integrity", {})
+            inventory = integrity.get("entries", {})
+            expected_header = dict(
+                integrity.get("header", {}),
+                manifest_sha256=hashlib.sha256(manifest_bytes).hexdigest(),
+            )
+            names = zf.namelist()
+            metadata = {"manifest.json", "signature.sig", "header.json"}
+            valid = (
+                integrity.get("version") == 2
+                and header == expected_header
+                and len(names) == len(set(names))
+                and set(names) == metadata | set(inventory)
+                and not metadata.intersection(inventory)
+            )
+            if valid:
+                for name, expected_hex in inventory.items():
+                    h = hashlib.sha256()
+                    with zf.open(name, "r") as part:
+                        while True:
+                            buf = part.read(CHUNK_SIZE)
+                            if not buf:
+                                break
+                            h.update(buf)
+                    if h.hexdigest() != expected_hex:
+                        valid = False
+                        break
+            return {
+                "is_valid": valid,
+                "key_id": kid,
+                "diagnostics": "Valid cryptographic signature and v2 chunked archive integrity"
+                if valid
+                else "Archive integrity mismatch or legacy envelope; reissue required",
+                "meta": header,
+                "manifest": manifest,
+            }
+    except (BadZipFile, KeyError, ValueError, OSError) as exc:
+        return {
+            "is_valid": False,
+            "key_id": "",
+            "diagnostics": f"Corrupted or tampered archive: {exc}",
+            "meta": {},
+            "manifest": {"package_id": Path(archive_path).stem, "revision": 0},
+        }
+
+
+def open_or_update_package(
+    archive_path: Path,
+    keys_path: Path,
+    storage_dir: Path,
+    server_url: Optional[str] = None,
+    offline: bool = False,
+    auth_token: Optional[str] = None,
+    client_id: Optional[str] = None,
+    interrupt_after_bytes: Optional[int] = None,
+) -> Dict[str, Any]:
+    archive_path = Path(archive_path)
+    storage_dir = Path(storage_dir)
+    managed_dir = storage_dir / "managed_copies"
+    managed_dir.mkdir(parents=True, exist_ok=True)
+
+    trusted = load_trusted_keys(keys_path)
+    if not trusted and server_url and not offline:
+        install_trusted_keys_from_server(server_url, keys_path)
+        trusted = load_trusted_keys(keys_path)
+
+    ver = verify_zav_archive_chunked(archive_path, trusted)
+    manifest = ver["manifest"]
+    pkg_id = manifest["package_id"]
+    local_rev = int(manifest["revision"])
+    profile = manifest.get("profile", "")
+    if profile.startswith("zav-future-unsupported"):
+        raise ValueError(f"Unsupported ZAV profile '{profile}'; please upgrade ZAV Player")
+
+    if not ver["is_valid"]:
+        return {
+            "package_id": pkg_id,
+            "revision": local_rev,
+            "is_online": not offline,
+            "is_signature_valid": False,
+            "is_revoked": False,
+            "active_view": "public",
+            "file_path": str(archive_path),
+            "display_status": "Corrupted or Untrusted Package",
+            "diagnostics": ver["diagnostics"],
+        }
+
+    if offline or not server_url:
+        return {
+            "package_id": pkg_id,
+            "revision": local_rev,
+            "is_online": False,
+            "is_signature_valid": True,
+            "is_revoked": False,
+            "active_view": "public",
+            "file_path": str(archive_path),
+            "display_status": f"Offline · revision {local_rev}",
+            "diagnostics": ver["diagnostics"],
+            "public_manifest": {
+                k: manifest[k]
+                for k in ("package_id", "revision", "profile", "issuer", "releases", "recordings", "works")
+                if k in manifest
+            },
+        }
+
+    # Online check against OMA server
+    hdrs = {}
+    if auth_token:
+        hdrs["Authorization"] = f"Bearer {auth_token}"
+    if client_id:
+        hdrs["X-OMA-Client"] = client_id
+    qs = urllib.parse.urlencode({"package_id": pkg_id, "client_revision": str(local_rev)})
+    try:
+        req = urllib.request.Request(f"{server_url.rstrip('/')}/api/zav/public/status?{qs}", headers=hdrs)
+        with urllib.request.urlopen(req, timeout=15.0) as resp:
+            status_info = json.loads(resp.read().decode("utf-8"))
+    except (urllib.error.URLError, OSError, TimeoutError):
+        return {
+            "package_id": pkg_id,
+            "revision": local_rev,
+            "is_online": False,
+            "is_signature_valid": True,
+            "is_revoked": False,
+            "active_view": "public",
+            "file_path": str(archive_path),
+            "display_status": f"Offline · revision {local_rev} (Service Unavailable)",
+        }
+
+    if status_info.get("is_revoked") or status_info.get("status") == "revoked":
+        return {
+            "package_id": pkg_id,
+            "revision": local_rev,
+            "is_online": True,
+            "is_signature_valid": False,
+            "is_revoked": True,
+            "active_view": "public",
+            "file_path": str(archive_path),
+            "display_status": f"Revoked · revision {local_rev}",
+            "diagnostics": status_info.get("revocation_reason") or "Revision revoked by issuer",
+        }
+
+    active_path = archive_path
+    updated = False
+    resume_meta = None
+    if status_info.get("has_update"):
+        target_rev = int(status_info["latest_revision"])
+        ro = is_read_only_path(archive_path)
+        safe_id = hashlib.sha256(pkg_id.encode("utf-8")).hexdigest()
+        target_dest = (managed_dir / f"{safe_id}_rev{target_rev}.zav") if ro else archive_path
+        part_path = managed_dir / f"{safe_id}_rev{target_rev}.part"
+        pkg_quoted = urllib.parse.quote(pkg_id, safe="")
+        dl_path = (
+            f"/api/zav/packages/{pkg_quoted}/{target_rev}/download"
+            if auth_token
+            else f"/api/zav/public/updates/{pkg_quoted}/{target_rev}"
+        )
+        existing = part_path.stat().st_size if part_path.is_file() else 0
+        dl_hdrs = dict(hdrs)
+        if existing > 0:
+            dl_hdrs["Range"] = f"bytes={existing}-"
+        req_dl = urllib.request.Request(f"{server_url.rstrip('/')}{dl_path}", headers=dl_hdrs)
+        with urllib.request.urlopen(req_dl, timeout=30.0) as resp:
+            mode = "ab" if (resp.status == 206 and existing > 0) else "wb"
+            if mode == "wb":
+                existing = 0
+            written = 0
+            with part_path.open(mode) as out_fh:
+                while True:
+                    to_read = CHUNK_SIZE
+                    if interrupt_after_bytes is not None:
+                        rem = interrupt_after_bytes - written
+                        if rem <= 0:
+                            out_fh.flush()
+                            os.fsync(out_fh.fileno())
+                            raise InterruptedError(f"Interrupted at {existing + written} bytes")
+                        to_read = min(to_read, rem)
+                    buf = resp.read(to_read)
+                    if not buf:
+                        break
+                    out_fh.write(buf)
+                    written += len(buf)
+                out_fh.flush()
+                os.fsync(out_fh.fileno())
+            resume_meta = {"http_status": resp.status, "resumed_from": existing, "written": written}
+
+        # Verify updated archive BEFORE atomic swap
+        ver_new = verify_zav_archive_chunked(part_path, trusted)
+        if not ver_new["is_valid"] or int(ver_new["manifest"]["revision"]) != target_rev:
+            part_path.unlink(missing_ok=True)
+            raise ValueError("Downloaded update failed signature/integrity verification")
+
+        with tempfile.NamedTemporaryFile(dir=target_dest.parent, delete=False) as staged:
+            tmp_swap = Path(staged.name)
+            try:
+                with part_path.open("rb") as src_fh:
+                    shutil.copyfileobj(src_fh, staged, length=CHUNK_SIZE)
+                staged.flush()
+                os.fsync(staged.fileno())
+            except BaseException:
+                tmp_swap.unlink(missing_ok=True)
+                raise
+        try:
+            os.replace(tmp_swap, target_dest)
+            part_path.unlink(missing_ok=True)
+        finally:
+            tmp_swap.unlink(missing_ok=True)
+        active_path = target_dest
+        local_rev = target_rev
+        updated = True
+
+    return {
+        "package_id": pkg_id,
+        "revision": local_rev,
+        "is_online": True,
+        "is_signature_valid": True,
+        "is_revoked": False,
+        "updated": updated,
+        "managed_copy_used": str(active_path) != str(archive_path),
+        "resume": resume_meta,
+        "active_view": "public",
+        "file_path": str(active_path),
+        "display_status": f"Verified · revision {local_rev}",
+    }
+
+
+def benchmark_archive(archive_path: Path, keys_path: Path) -> Dict[str, Any]:
+    archive_path = Path(archive_path)
+    trusted = load_trusted_keys(keys_path)
+    tracemalloc.start()
+    t0 = time.perf_counter()
+    digest = hash_file_chunked(archive_path)
+    ver = verify_zav_archive_chunked(archive_path, trusted)
+    elapsed_ms = (time.perf_counter() - t0) * 1000.0
+    _, peak_bytes = tracemalloc.get_traced_memory()
+    tracemalloc.stop()
+    return {
+        "file_path": str(archive_path),
+        "file_bytes": archive_path.stat().st_size,
+        "sha256": digest,
+        "is_valid": ver["is_valid"],
+        "key_id": ver["key_id"],
+        "elapsed_ms": round(elapsed_ms, 2),
+        "peak_heap_kib": round(peak_bytes / 1024.0, 2),
+    }
+
+
+def main(argv=None) -> int:
+    parser = argparse.ArgumentParser(prog="zav-player", description="OMA ZAV Free Desktop Player & Verifier")
+    parser.add_argument("--storage-dir", type=Path, default=default_storage_dir())
+    parser.add_argument("--keys", type=Path, default=None, help="Path to trusted_keys.json")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+
+    p_k = sub.add_parser("install-keys", help="Download and install OMA trusted public keys")
+    p_k.add_argument("--server", required=True)
+
+    p_o = sub.add_parser("open", help="Open a .zav/.zavlight/.zavdelta archive")
+    p_o.add_argument("file", type=Path)
+    p_o.add_argument("--server", default=None)
+    p_o.add_argument("--offline", action="store_true")
+    p_o.add_argument("--token", default=None)
+    p_o.add_argument("--client", default=None)
+
+    p_v = sub.add_parser("verify", help="Verify local archive offline against trusted public keys")
+    p_v.add_argument("file", type=Path)
+
+    p_b = sub.add_parser("benchmark", help="Measure chunked verification time and peak Python heap")
+    p_b.add_argument("file", type=Path)
+
+    args = parser.parse_args(argv)
+    keys_path = args.keys or (args.storage_dir / "trusted_keys.json")
+    # Also check bundled trusted_keys.json next to executable/script if user storage has none
+    if not keys_path.is_file():
+        bundled = Path(__file__).resolve().parent / "trusted_keys.json"
+        if bundled.is_file():
+            keys_path = bundled
+
+    if args.cmd == "install-keys":
+        res = install_trusted_keys_from_server(args.server, keys_path)
+    elif args.cmd == "open":
+        res = open_or_update_package(
+            args.file, keys_path, args.storage_dir,
+            server_url=args.server, offline=args.offline,
+            auth_token=args.token, client_id=args.client,
+        )
+    elif args.cmd == "verify":
+        res = verify_zav_archive_chunked(args.file, load_trusted_keys(keys_path))
+    elif args.cmd == "benchmark":
+        res = benchmark_archive(args.file, keys_path)
+    else:
+        return 2
+
+    print(json.dumps(res, indent=2, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

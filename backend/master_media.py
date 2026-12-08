@@ -1,9 +1,44 @@
-"""Original master retrieval and explicit catalog permissions (including delegations & revocations) for protected audio."""
+"""Original master retrieval, chunked SHA-256 verification, Range streaming, and explicit catalog permissions."""
 from datetime import date
 import ftplib
 import hashlib
 import io
+from pathlib import Path
+import tempfile
 from distribution import media_root
+
+STREAM_CHUNK_SIZE = 256 * 1024  # 256 KiB bounded streaming chunks
+
+
+def hash_file_chunked(path: Path, chunk_size: int = STREAM_CHUNK_SIZE) -> str:
+    h = hashlib.sha256()
+    with Path(path).open("rb") as fh:
+        while True:
+            chunk = fh.read(chunk_size)
+            if not chunk:
+                break
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def stream_file_range(path: Path, start: int, end: int, out_stream, chunk_size: int = STREAM_CHUNK_SIZE) -> int:
+    """Streams inclusive byte range [start, end] from path to out_stream in bounded chunks."""
+    remaining = max(0, (end - start) + 1)
+    sent = 0
+    with Path(path).open("rb") as fh:
+        fh.seek(start)
+        while remaining > 0:
+            chunk = fh.read(min(chunk_size, remaining))
+            if not chunk:
+                break
+            try:
+                out_stream.write(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                break
+            n = len(chunk)
+            remaining -= n
+            sent += n
+    return sent
 
 
 def _has_table(conn, name):
@@ -73,21 +108,45 @@ def permits_master(conn, user, client, recording, territory, capability, on_date
     return False
 
 
-def read_original(db_path, asset):
+def resolve_original_file(db_path, asset):
+    """Returns (file_path, is_temp_file) after bounded-memory chunked size & SHA-256 verification.
+    Caller must unlink file_path when is_temp_file is True."""
     local = media_root(db_path) / asset["file_id"]
     if local.is_file():
-        raw = local.read_bytes()
-    elif asset["archive_state"] in ("verified", "archived") and asset["archive_path"]:
+        size = local.stat().st_size
+        if size != asset["bytes"] or hash_file_chunked(local) != asset["sha256"]:
+            raise ValueError(f"Master failed catalog digest check for {asset['file_id']}")
+        return local, False
+    if asset["archive_state"] in ("verified", "archived") and asset["archive_path"]:
         from media_archive import connection
-        buf = io.BytesIO()
+        tmp = tempfile.NamedTemporaryFile(prefix="oma-master-", delete=False)
+        tmp_path = Path(tmp.name)
+        h = hashlib.sha256()
+        total = 0
         try:
+            def _write_chunk(chunk):
+                nonlocal total
+                tmp.write(chunk)
+                h.update(chunk)
+                total += len(chunk)
             with connection() as ftp:
-                ftp.retrbinary("RETR " + asset["archive_path"], buf.write)
-        except ftplib.all_errors as exc:
+                ftp.retrbinary("RETR " + asset["archive_path"], _write_chunk, blocksize=STREAM_CHUNK_SIZE)
+            tmp.close()
+        except (ftplib.all_errors, OSError) as exc:
+            tmp.close()
+            tmp_path.unlink(missing_ok=True)
             raise ValueError(f"Original master unavailable for {asset['file_id']}") from exc
-        raw = buf.getvalue()
-    else:
-        raise ValueError(f"Original master unavailable for {asset['file_id']}")
-    if len(raw) != asset["bytes"] or hashlib.sha256(raw).hexdigest() != asset["sha256"]:
-        raise ValueError(f"Master failed catalog digest check for {asset['file_id']}")
-    return raw
+        if total != asset["bytes"] or h.hexdigest() != asset["sha256"]:
+            tmp_path.unlink(missing_ok=True)
+            raise ValueError(f"Master failed catalog digest check for {asset['file_id']}")
+        return tmp_path, True
+    raise ValueError(f"Original master unavailable for {asset['file_id']}")
+
+
+def read_original(db_path, asset):
+    fpath, is_temp = resolve_original_file(db_path, asset)
+    try:
+        return fpath.read_bytes()
+    finally:
+        if is_temp:
+            fpath.unlink(missing_ok=True)

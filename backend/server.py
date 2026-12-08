@@ -3,7 +3,7 @@ import json
 import tempfile
 import shutil
 import ftplib
-from master_media import read_original, permits_master
+from master_media import permits_master, read_original, resolve_original_file, stream_file_range
 from access_control import (
     build_distinct_audio_preview,
     filter_legacy_contracts_for_subject,
@@ -18,7 +18,15 @@ from access_control import (
 from distribution import asset_summary, decorate, upload, save_release, media_root
 from auth import authenticate_request, verify_client_access, generate_session_token
 from cwr_engine import build_cwr_v22_payload, parse_cwr_ack, apply_ack_to_database, compute_cwr_share
-from zav_api import verify_public_copy, enrich_overview_metrics, handle_extended_get, handle_extended_post
+from zav_api import (
+    enrich_overview_metrics,
+    handle_extended_get,
+    handle_extended_post,
+    serve_public_keys,
+    serve_public_status,
+    serve_public_update,
+    verify_public_copy,
+)
 import hashlib
 import os
 import time
@@ -141,6 +149,15 @@ class OMARequestHandler(BaseHTTPRequestHandler):
             if path == "/api/zav/public/verify":
                 verify_public_copy(self, conn, qs.get("sha256", [""])[0])
                 return
+            if path == "/api/zav/public/keys":
+                serve_public_keys(self)
+                return
+            if path == "/api/zav/public/status":
+                serve_public_status(self, conn, qs)
+                return
+            if path.startswith("/api/zav/public/updates/"):
+                serve_public_update(self, conn, path)
+                return
             client_filter = qs.get('cliente_id', [None])[0] or qs.get('client', [None])[0] or self.headers.get('X-OMA-Client')
             allow_scoped = any(path.startswith(pref) for pref in self.SCOPED_GET_PREFIXES)
             try:
@@ -251,39 +268,44 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     self.send_error(403, "Original master requires an explicit download grant")
                     return
                 try:
-                    raw = read_original(DB_PATH, row)
+                    audio_path, is_tmp_audio = resolve_original_file(DB_PATH, row)
                 except (ValueError, OSError):
                     self.send_error(409, "Verified original unavailable")
                     return
-                import mimetypes
-                ctype = mimetypes.guess_type(row["original_name"])[0] or "application/octet-stream"
-                size = len(raw)
-                byte_range = self.headers.get("Range")
-                start, end = 0, size - 1
-                if byte_range:
-                    import re
-                    match = re.fullmatch(r"bytes=([0-9]*)-([0-9]*)", byte_range)
-                    if match and any(match.groups()):
-                        lo, hi = match.groups()
-                        start = int(lo) if lo else max(0, size-int(hi))
-                        end = min(end,int(hi)) if lo and hi else end
-                    else:
-                        start = size
-                    if start > end:
-                        self.send_response(416)
-                        self.send_header("Content-Range", f"bytes */{size}")
-                        self.end_headers()
-                        return
-                self.send_response(206 if byte_range else 200)
-                self.send_cors_headers()
-                self.send_header("Content-Type", ctype)
-                self.send_header("Accept-Ranges", "bytes")
-                self.send_header("Cache-Control", "private, no-store")
-                if byte_range:
-                    self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
-                self.send_header("Content-Length", str(end-start+1))
-                self.end_headers()
-                self.wfile.write(memoryview(raw)[start:end+1])
+                try:
+                    import mimetypes
+                    ctype = mimetypes.guess_type(row["original_name"])[0] or "application/octet-stream"
+                    size = audio_path.stat().st_size
+                    byte_range = self.headers.get("Range")
+                    start, end = 0, size - 1
+                    if byte_range:
+                        import re
+                        match = re.fullmatch(r"bytes=([0-9]*)-([0-9]*)", byte_range)
+                        if match and any(match.groups()):
+                            lo, hi = match.groups()
+                            start = int(lo) if lo else max(0, size - int(hi))
+                            end = min(end, int(hi)) if lo and hi else end
+                        else:
+                            start = size
+                        if start > end or start >= size:
+                            self.send_response(416)
+                            self.send_header("Content-Range", f"bytes */{size}")
+                            self.end_headers()
+                            return
+                    self.send_response(206 if byte_range else 200)
+                    self.send_cors_headers()
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Accept-Ranges", "bytes")
+                    self.send_header("Cache-Control", "private, no-store")
+                    if byte_range:
+                        self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+                    self.send_header("Content-Length", str(end - start + 1))
+                    self.end_headers()
+                    if size > 0:
+                        stream_file_range(audio_path, start, end, self.wfile)
+                finally:
+                    if is_tmp_audio:
+                        audio_path.unlink(missing_ok=True)
                 return
 
             if path == "/api/overview":

@@ -10,9 +10,14 @@ from .adapters import (
 )
 from .packager import (
     KeyRecord,
+    STREAM_CHUNK_SIZE,
     ZavKeyService,
     ZavPackager,
+    decrypt_stream_chunked,
+    encrypt_stream_chunked,
+    hash_file_chunked,
     inspect_and_validate_audio,
+    inspect_and_validate_audio_file,
 )
 from .agreements import (
     VALID_FORMS,
@@ -37,4 +42,9 @@ from .decoder_workstation import (
     DecoderState,
     ZavRevisionResolver,
     ZavDecoderClient,
+)
+from .http_resolver import (
+    HttpZavRevisionResolver,
+    load_trusted_public_keys,
+    save_trusted_public_keys,
 )

@@ -18,7 +18,7 @@ from pathlib import Path
 import sqlite3
 import tempfile
 import re
-from master_media import read_original, permits_master
+from master_media import hash_file_chunked, permits_master, read_original, resolve_original_file, stream_file_range
 from access_control import (
     check_commercial_track_threshold,
     get_active_subject_ids,
@@ -98,12 +98,190 @@ def _get_zav_spool_dir(db_path: str) -> Path:
     return d
 
 
-def _catalog_audio(conn, db_path, client, recording):
+def _catalog_audio_path(conn, db_path, client, recording):
+    """Returns (archive_entry_name, Path, is_temp) using bounded-memory chunked verification."""
     asset = current(conn, "recording", recording, client, "audio")
     if not asset:
         raise ValueError(f"No original master uploaded for {recording}")
-    raw = read_original(db_path, asset)
-    return recording + (".flac" if raw.startswith(b"fLaC") else ".wav"), raw
+    fpath, is_temp = resolve_original_file(db_path, asset)
+    with fpath.open("rb") as fh:
+        magic = fh.read(4)
+    ext = ".flac" if magic == b"fLaC" else ".wav"
+    return recording + ext, fpath, is_temp
+
+
+def _parse_single_byte_range(header_val: str, total_size: int):
+    if not header_val:
+        return None
+    m = re.fullmatch(r"bytes=([0-9]*)-([0-9]*)", header_val.strip())
+    if not m or not any(m.groups()):
+        return ("invalid", total_size)
+    lo, hi = m.groups()
+    if lo:
+        start = int(lo)
+        end = min(total_size - 1, int(hi)) if hi else (total_size - 1)
+    else:
+        suffix = int(hi)
+        if suffix <= 0:
+            return ("invalid", total_size)
+        start = max(0, total_size - suffix)
+        end = total_size - 1
+    if start >= total_size or start > end:
+        return ("invalid", total_size)
+    return (start, end)
+
+
+def _stream_verified_package(handler, conn, row, fpath: Path, pkg_id: str, rev: int):
+    """Verifies package SHA-256 (chunked) and v2 signature, then streams via HTTP Range (256 KiB chunks)."""
+    if not fpath.is_file():
+        handler.send_json({"error": "Package archive missing from spool"}, 404)
+        return True
+    actual_sha = hash_file_chunked(fpath)
+    if actual_sha != row["package_sha256"]:
+        handler.send_json({"error": "Archive digest mismatch"}, 409)
+        return True
+    if not ZavPackager(_get_key_service(), conn).verify_package(fpath)["is_valid"]:
+        handler.send_json({"error": "Envelope requires reissue"}, 409)
+        return True
+    size = fpath.stat().st_size
+    ext_map = {"full": ".zav", "light": ".zavlight", "delta": ".zavdelta"}
+    ext = ext_map.get(row["package_type"], ".zav")
+    fname = f"{pkg_id}_rev{rev}{ext}"
+
+    byte_range = handler.headers.get("Range")
+    parsed_range = _parse_single_byte_range(byte_range, size) if byte_range else None
+    if parsed_range and parsed_range[0] == "invalid":
+        handler.send_response(416)
+        handler.send_cors_headers()
+        handler.send_header("Content-Range", f"bytes */{size}")
+        handler.send_header("Content-Length", "0")
+        handler.end_headers()
+        return True
+
+    if parsed_range:
+        start, end = parsed_range
+        handler.send_response(206)
+        handler.send_cors_headers()
+        handler.send_header("Content-Type", "application/zip")
+        handler.send_header("Content-Disposition", f'attachment; filename="{fname}"')
+        handler.send_header("Accept-Ranges", "bytes")
+        handler.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        handler.send_header("Content-Length", str((end - start) + 1))
+        handler.send_header("X-Package-SHA256", actual_sha)
+        handler.end_headers()
+        stream_file_range(fpath, start, end, handler.wfile)
+    else:
+        handler.send_response(200)
+        handler.send_cors_headers()
+        handler.send_header("Content-Type", "application/zip")
+        handler.send_header("Content-Disposition", f'attachment; filename="{fname}"')
+        handler.send_header("Accept-Ranges", "bytes")
+        handler.send_header("Content-Length", str(size))
+        handler.send_header("X-Package-SHA256", actual_sha)
+        handler.end_headers()
+        if size > 0:
+            stream_file_range(fpath, 0, size - 1, handler.wfile)
+    return True
+
+
+def serve_public_keys(handler):
+    """Serves ONLY public Ed25519 issuer verification keys for desktop players (never private keys)."""
+    ks = _get_key_service()
+    handler.send_json(ks.export_public_keyring())
+
+
+def serve_public_status(handler, conn: sqlite3.Connection, qs: dict):
+    """Public read-only package revision & revocation check for free desktop players."""
+    pkg_id = (qs.get("package_id", [""])[0] or "").strip()
+    if not pkg_id:
+        handler.send_json({"error": "package_id query parameter is required"}, 400)
+        return
+    try:
+        client_rev = int(qs.get("client_revision", ["1"])[0])
+    except ValueError:
+        handler.send_json({"error": "client_revision must be an integer"}, 400)
+        return
+    if not _has_table(conn, "package_snapshots"):
+        handler.send_json({"status": "unknown_package", "package_id": pkg_id})
+        return
+    revs = _rows(
+        conn.execute(
+            """SELECT s.package_id, s.revision, s.state, s.package_sha256, s.manifest_sha256,
+                      s.revocation_reason, a.package_type, a.byte_size
+               FROM package_snapshots s
+               LEFT JOIN zav_package_artifacts a ON s.package_id=a.package_id AND s.revision=a.revision
+               WHERE s.package_id=? ORDER BY s.revision ASC""",
+            (pkg_id,),
+        ).fetchall()
+    )
+    if not revs:
+        handler.send_json({"status": "unknown_package", "package_id": pkg_id})
+        return
+    released_revs = [r for r in revs if r["state"] == "released"]
+    latest_row = released_revs[-1] if released_revs else revs[-1]
+    latest_rev = int(latest_row["revision"])
+    target_row = next((r for r in revs if int(r["revision"]) == client_rev), None)
+    if not target_row:
+        handler.send_json({"status": "unknown_package", "package_id": pkg_id, "client_revision": client_rev})
+        return
+    is_revoked = target_row["state"] != "released"
+    has_update = (latest_rev > client_rev) and not is_revoked and latest_row["state"] == "released"
+    pkg_type = latest_row.get("package_type") or "light"
+    public_dl = (
+        f"/api/zav/public/updates/{urllib.parse.quote(pkg_id)}/{latest_rev}"
+        if pkg_type in ("light", "delta")
+        else None
+    )
+    handler.send_json({
+        "package_id": pkg_id,
+        "client_revision": client_rev,
+        "latest_revision": latest_rev,
+        "latest_package_type": pkg_type,
+        "latest_package_sha256": latest_row["package_sha256"],
+        "latest_byte_size": latest_row.get("byte_size"),
+        "public_update_url": public_dl,
+        "authenticated_download_url": f"/api/zav/packages/{urllib.parse.quote(pkg_id)}/{latest_rev}/download",
+        "has_update": has_update,
+        "is_revoked": is_revoked,
+        "revocation_reason": target_row.get("revocation_reason"),
+        "status": "revoked" if is_revoked else ("update_available" if has_update else "current"),
+    })
+
+
+def serve_public_update(handler, conn: sqlite3.Connection, path: str):
+    """Serves light/delta revision updates over chunked HTTP Range for anonymous free players.
+    Full packages containing encrypted masters remain strictly behind authenticated download."""
+    middle = path[len("/api/zav/public/updates/"):].strip("/")
+    parts = middle.split("/")
+    if len(parts) != 2:
+        handler.send_json({"error": "Invalid public update path"}, 400)
+        return
+    pkg_id = urllib.parse.unquote(parts[0])
+    try:
+        rev = int(parts[1])
+    except ValueError:
+        handler.send_json({"error": "Invalid package revision"}, 400)
+        return
+    row = conn.execute(
+        """SELECT s.cliente_id, s.package_sha256, s.state, a.package_type, a.file_path
+           FROM package_snapshots s
+           JOIN zav_package_artifacts a ON s.package_id=a.package_id AND s.revision=a.revision
+           WHERE s.package_id=? AND s.revision=?""",
+        (pkg_id, rev),
+    ).fetchone()
+    if not row:
+        handler.send_json({"error": "Package artifact not found"}, 404)
+        return
+    if row["state"] != "released":
+        handler.send_json({"error": "Revision withdrawn"}, 410)
+        return
+    if row["package_type"] == "full":
+        handler.send_json(
+            {"error": "Full packages require authenticated download", "code": "AUTH_REQUIRED_FOR_FULL"},
+            403,
+        )
+        return
+    _stream_verified_package(handler, conn, row, Path(row["file_path"]), pkg_id, rev)
 
 
 def verify_public_copy(handler, conn, digest):
@@ -373,29 +551,7 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
         if row["state"] != "released":
             handler.send_json({"error": "Revision withdrawn"}, 410)
             return True
-        fpath = Path(row["file_path"])
-        if not fpath.is_file():
-            handler.send_json({"error": "Package archive missing from spool"}, 404)
-            return True
-        raw = fpath.read_bytes()
-        if hashlib.sha256(raw).hexdigest() != row["package_sha256"]:
-            handler.send_json({"error": "Archive digest mismatch"}, 409)
-            return True
-        if not ZavPackager(_get_key_service(), conn).verify_package(fpath)["is_valid"]:
-            handler.send_json({"error": "Envelope requires reissue"}, 409)
-            return True
-        ext_map = {"full": ".zav", "light": ".zavlight", "delta": ".zavdelta"}
-        ext = ext_map.get(row["package_type"], ".zav")
-        fname = f"{pkg_id}_rev{rev}{ext}"
-        handler.send_response(200)
-        handler.send_cors_headers()
-        handler.send_header("Content-Type", "application/zip")
-        handler.send_header("Content-Disposition", f'attachment; filename="{fname}"')
-        handler.send_header("X-Package-SHA256", row["package_sha256"] or hashlib.sha256(raw).hexdigest())
-        handler.send_header("Content-Length", str(len(raw)))
-        handler.end_headers()
-        handler.wfile.write(raw)
-        return True
+        return _stream_verified_package(handler, conn, row, Path(row["file_path"]), pkg_id, rev)
 
     # 5b. Multiple Verified Representations & Documented Master Delegations
     if path == "/api/zav/identity/representations":
@@ -1366,35 +1522,42 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 "cwr_v22_sha256": cwr_pkg["payload_sha256"],
             }
 
-            # Prepare audio assets (0 bytes for delta; validated WAV/FLAC for full/light)
+            # Prepare audio assets using bounded-memory file paths (0 bytes for delta; chunked WAV/FLAC for full/light)
             audio_assets = {}
-            if pkg_type in ("full", "light"):
-                for rid in rec_ids:
-                    if pkg_type == "full" and not permits_master(conn, user_auth["user_id"], client, rid, territory, "deliver"):
-                        raise PermissionError(f"No documented delivery authority on {rid} for {territory}")
-                    if pkg_type == "light" and not current(conn, "recording", rid, client, "audio"):
-                        continue
-                    name, raw = _catalog_audio(conn, db_path, client, rid)
-                    audio_assets[name] = raw
+            temp_audio_paths = []
+            try:
+                if pkg_type in ("full", "light"):
+                    for rid in rec_ids:
+                        if pkg_type == "full" and not permits_master(conn, user_auth["user_id"], client, rid, territory, "deliver"):
+                            raise PermissionError(f"No documented delivery authority on {rid} for {territory}")
+                        if pkg_type == "light" and not current(conn, "recording", rid, client, "audio"):
+                            continue
+                        name, fpath_a, is_tmp = _catalog_audio_path(conn, db_path, client, rid)
+                        audio_assets[name] = fpath_a
+                        if is_tmp:
+                            temp_audio_paths.append(fpath_a)
 
-            ext_map = {"full": ".zav", "light": ".zavlight", "delta": ".zavdelta"}
-            out_dir = _get_zav_spool_dir(db_path)
-            out_path = out_dir / f"{uuid.uuid4().hex}{ext_map[pkg_type]}"
+                ext_map = {"full": ".zav", "light": ".zavlight", "delta": ".zavdelta"}
+                out_dir = _get_zav_spool_dir(db_path)
+                out_path = out_dir / f"{uuid.uuid4().hex}{ext_map[pkg_type]}"
 
-            key_service = _get_key_service()
-            packager = ZavPackager(key_service, conn)
-            emitted = packager.emit_package(
-                package_id=package_id,
-                revision=revision,
-                previous_revision=prev_rev,
-                client_id=client,
-                package_type=pkg_type,
-                public_manifest=public_manifest,
-                private_payload=private_payload,
-                audio_assets=audio_assets,
-                output_path=out_path,
-                commit=False,
-            )
+                key_service = _get_key_service()
+                packager = ZavPackager(key_service, conn)
+                emitted = packager.emit_package(
+                    package_id=package_id,
+                    revision=revision,
+                    previous_revision=prev_rev,
+                    client_id=client,
+                    package_type=pkg_type,
+                    public_manifest=public_manifest,
+                    private_payload=private_payload,
+                    audio_assets=audio_assets,
+                    output_path=out_path,
+                    commit=False,
+                )
+            finally:
+                for tp in temp_audio_paths:
+                    tp.unlink(missing_ok=True)
 
             with conn:
                 conn.execute(

@@ -19,11 +19,32 @@ import json
 import os
 from pathlib import Path
 import shutil
+import stat
 import sys
 import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 import uuid
 from zipfile import ZipFile, ZipInfo, ZIP_STORED
+
+
+def _is_path_read_only(file_path: Path) -> bool:
+    """Detects real read-only media/filesystems (e.g., 0444 file, 0555 mount/dir, EROFS)."""
+    p = Path(file_path)
+    try:
+        if p.exists():
+            mode = p.stat().st_mode
+            if not (mode & stat.S_IWUSR):
+                return True
+            if not os.access(p, os.W_OK):
+                return True
+        parent = p.parent
+        if parent.exists():
+            pmode = parent.stat().st_mode
+            if not (pmode & stat.S_IWUSR) or not os.access(parent, os.W_OK):
+                return True
+    except OSError:
+        return True
+    return False
 
 
 @dataclass
@@ -192,14 +213,18 @@ class ZavDecoderClient:
             )
             return self.state
         
-        # Handle differential update if available
+        # Handle differential / resumable update if available
+        effective_ro = bool(is_read_only) or _is_path_read_only(file_path)
         if status_info["has_update"]:
             target_rev = status_info["latest_revision"]
-            self.perform_differential_update(package_id, local_revision, target_rev, is_read_only)
+            self.perform_differential_update(package_id, local_revision, target_rev, effective_ro)
             local_revision = target_rev
-        
+
         # Authenticated online user can access private view
-        authorized = (package_id, local_revision, auth_user_id) in self.resolver.entitlements
+        if hasattr(self.resolver, "check_entitlement"):
+            authorized = bool(self.resolver.check_entitlement(package_id, local_revision, auth_user_id))
+        else:
+            authorized = (package_id, local_revision, auth_user_id) in self.resolver.entitlements
         active_view = "private" if auth_user_id and authorized else "public"
         self.state = DecoderState(
             package_id=package_id, local_revision=local_revision,
@@ -209,13 +234,69 @@ class ZavDecoderClient:
             display_status=f"Verified · revision {local_revision}"
         )
         return self.state
-    
+
     def perform_differential_update(
-        self, package_id: str, from_rev: int, to_rev: int, is_read_only: bool
+        self,
+        package_id: str,
+        from_rev: int,
+        to_rev: int,
+        is_read_only: bool,
+        interrupt_after_bytes: Optional[int] = None,
     ) -> Path:
-        """Performs atomic differential update or creates managed copy on read-only files."""
+        """Performs atomic differential or chunked Range-resumable update, or creates a managed
+        copy in local writable storage when the source file or directory is read-only."""
+        effective_ro = bool(is_read_only) or _is_path_read_only(self.current_file_path)
+        safe_id = hashlib.sha256(package_id.encode()).hexdigest()
+        target_dest = (
+            self.managed_copies_dir / f"{safe_id}_rev{to_rev}.zav"
+            if effective_ro
+            else self.current_file_path
+        )
+        part_path = self.managed_copies_dir / f"{safe_id}_rev{to_rev}.part"
+
+        if hasattr(self.resolver, "download_update_resumable"):
+            # Chunked streaming download with HTTP Range resume on .part file (O(chunk_size) RAM!)
+            self.resolver.download_update_resumable(
+                package_id,
+                from_rev,
+                to_rev,
+                part_path,
+                interrupt_after_bytes=interrupt_after_bytes,
+            )
+            with ZipFile(part_path, "r") as archive:
+                checked = verify_archive(archive, self._verify_signature)
+            target_manifest = checked["manifest"]
+            status = self.resolver.check_status(package_id, to_rev)
+            if (
+                not checked["is_valid"]
+                or target_manifest["package_id"] != package_id
+                or int(target_manifest["revision"]) != int(to_rev)
+                or status["status"] != "current"
+            ):
+                part_path.unlink(missing_ok=True)
+                raise ValueError("Update identity, revision or signature mismatch")
+            # Atomic swap into target_dest (copy across filesystems safely via staged temp file)
+            with tempfile.NamedTemporaryFile(dir=target_dest.parent, delete=False) as staged:
+                temp_path = Path(staged.name)
+                try:
+                    with part_path.open("rb") as src_fh:
+                        shutil.copyfileobj(src_fh, staged, length=256 * 1024)
+                    staged.flush()
+                    os.fsync(staged.fileno())
+                except BaseException:
+                    temp_path.unlink(missing_ok=True)
+                    raise
+            try:
+                os.replace(temp_path, target_dest)
+                part_path.unlink(missing_ok=True)
+            finally:
+                temp_path.unlink(missing_ok=True)
+            self.current_file_path = target_dest
+            return target_dest
+
+        # Fallback path for in-memory mock resolvers (BT08/BT09)
         delta_bytes = self.resolver.get_update_payload(package_id, from_rev, to_rev)
-        
+
         with ZipFile(io.BytesIO(delta_bytes)) as archive:
             checked = verify_archive(archive, self._verify_signature)
         target_manifest = checked["manifest"]
@@ -223,10 +304,6 @@ class ZavDecoderClient:
         if (not checked["is_valid"] or target_manifest["package_id"] != package_id
                 or target_manifest["revision"] != to_rev or status["status"] != "current"):
             raise ValueError("Update identity, revision or signature mismatch")
-        target_dest = self.current_file_path
-        if is_read_only:
-            safe_id = hashlib.sha256(package_id.encode()).hexdigest()
-            target_dest = self.managed_copies_dir / f"{safe_id}_rev{to_rev}.zav"
         with tempfile.NamedTemporaryFile(dir=target_dest.parent, delete=False) as staged:
             temp_path = Path(staged.name)
             try:
@@ -242,6 +319,50 @@ class ZavDecoderClient:
             temp_path.unlink(missing_ok=True)
         self.current_file_path = target_dest
         return target_dest
+
+    def poll_playback_guard(
+        self,
+        recording_id: Optional[str] = None,
+        territory: str = "WORLDWIDE",
+        expiry_date: Optional[date] = None,
+        current_date: Optional[date] = None,
+    ) -> Tuple[bool, str]:
+        """Mid-playback live security guard: immediately halts playback, closes private view,
+        and purges cached keys if (a) delegation expired, (b) server revokes the open revision,
+        (c) online audio grant is revoked, or (d) network drops."""
+        if not self.state:
+            return False, "No active package session"
+        if expiry_date is not None and not self.check_audio_delegation_expiry(
+            expiry_date, current_date or date.today()
+        ):
+            return False, self.state.diagnostics
+
+        try:
+            status_info = self.resolver.check_status(self.state.package_id, self.state.local_revision)
+        except ConnectionError:
+            self.handle_network_disconnect()
+            return False, self.state.diagnostics
+
+        if status_info.get("is_revoked") or status_info.get("status") == "revoked":
+            self.state.is_revoked = True
+            self.state.is_signature_valid = False
+            self.state.audio_playing = False
+            self.state.active_view = "public"
+            self.state.private_keys_cache.clear()
+            self.state.display_status = f"Revoked · revision {self.state.local_revision}"
+            self.state.diagnostics = "Playback halted immediately: package revision revoked mid-session."
+            return False, self.state.diagnostics
+
+        if recording_id and hasattr(self.resolver, "check_audio_playback_authorized"):
+            ok_audio, msg_audio = self.resolver.check_audio_playback_authorized(recording_id, territory)
+            if not ok_audio:
+                self.state.audio_playing = False
+                self.state.active_view = "public"
+                self.state.private_keys_cache.clear()
+                self.state.diagnostics = f"Playback halted immediately: {msg_audio}"
+                return False, self.state.diagnostics
+
+        return True, "Playback authorized"
     
     def handle_network_disconnect(self):
         """Critical security rule: On network loss, immediately close private view,
