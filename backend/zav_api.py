@@ -41,6 +41,11 @@ from contracts_accounting import (
     reopen_accounting_period,
     settle_contested_line,
 )
+from mandate_dispute_governance import (
+    apply_dispute_instruction_to_accounting_line,
+    discover_required_dispute_participants,
+    validate_grant_against_accepted_mandate,
+)
 from zipfile import BadZipFile
 from distribution import current
 import urllib.parse
@@ -497,6 +502,67 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                 ).fetchall()
             )
         handler.send_json({"total": len(entries), "entries": entries})
+        return True
+
+    if path == "/api/zav/proofs":
+        agr_id_f = (qs.get("agreement_id", [""])[0] or "").strip()
+        case_id_f = (qs.get("case_id", [""])[0] or "").strip()
+        op_view = is_catalog_operator(conn, user_auth, client_filter)
+        active_sids = get_active_subject_ids(conn, user_auth, client_filter)
+        if not op_view and not active_sids:
+            handler.send_json({"error": "Verified representation required", "code": "SUBJECT_SCOPE_REQUIRED"}, 403)
+            return True
+
+        sigs = []
+        if _has_table(conn, "zav_agreement_signatures"):
+            c_s = ["cliente_id = ?"] if client_filter != "ALL" else []
+            p_s = [client_filter] if client_filter != "ALL" else []
+            if agr_id_f:
+                c_s.append("agreement_id = ?")
+                p_s.append(agr_id_f)
+            w_s = ("WHERE " + " AND ".join(c_s)) if c_s else ""
+            sigs = _rows(cur.execute(f"SELECT * FROM zav_agreement_signatures {w_s} ORDER BY agreement_id, version, created_at", p_s).fetchall())
+            if not op_view:
+                sigs = [s for s in sigs if s["signer_soggetto_id"] in active_sids]
+
+        invoices = []
+        if _has_table(conn, "zav_billing_charges"):
+            c_b = ["cliente_id = ?"] if client_filter != "ALL" else []
+            p_b = [client_filter] if client_filter != "ALL" else []
+            if agr_id_f:
+                c_b.append("agreement_id = ?")
+                p_b.append(agr_id_f)
+            w_b = ("WHERE " + " AND ".join(c_b)) if c_b else ""
+            invoices = _rows(cur.execute(f"SELECT * FROM zav_billing_charges {w_b} ORDER BY charged_at", p_b).fetchall())
+            if not op_view:
+                invoices = [inv for inv in invoices if inv["initiator_id"] in active_sids]
+
+        consents = []
+        if _has_table(conn, "zav_consent_proofs"):
+            if op_view:
+                consents = _rows(cur.execute("SELECT * FROM zav_consent_proofs ORDER BY consented_at DESC").fetchall())
+            else:
+                q_c = ",".join("?" for _ in active_sids)
+                consents = _rows(cur.execute(f"SELECT * FROM zav_consent_proofs WHERE party_id IN ({q_c}) ORDER BY consented_at DESC", sorted(active_sids)).fetchall())
+
+        disp_approvals = []
+        if _has_table(conn, "zav_dispute_approval_proofs"):
+            c_d = []
+            p_d = []
+            if case_id_f:
+                c_d.append("case_id = ?")
+                p_d.append(case_id_f)
+            w_d = ("WHERE " + " AND ".join(c_d)) if c_d else ""
+            disp_approvals = _rows(cur.execute(f"SELECT * FROM zav_dispute_approval_proofs {w_d} ORDER BY case_id, version, approved_at", p_d).fetchall())
+            if not op_view:
+                disp_approvals = [a for a in disp_approvals if a["party_id"] in active_sids]
+
+        handler.send_json({
+            "agreement_signatures": sigs,
+            "billing_charges": invoices,
+            "consent_proofs": consents,
+            "dispute_approval_proofs": disp_approvals,
+        })
         return True
 
     if path in ("/api/zav/agreements", "/api/zav/disputes", "/api/zav/territories"):
@@ -1341,7 +1407,8 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
         if path == "/api/zav/agreements":
             action = (payload.get("action") or "propose").strip()
             id_reg = ZavIdentityRegistry(conn)
-            agr_engine = ZavAgreementEngine(conn, id_reg, _BILLING_SINGLETON)
+            billing_srv = ZavBillingService(conn)
+            agr_engine = ZavAgreementEngine(conn, id_reg, billing_srv)
             nft_service = ZavNftAttestationService(conn)
 
             if action == "propose":
@@ -1363,6 +1430,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                     effective_from=eff_from,
                     effective_to=eff_to,
                     idempotency_key=idem_key,
+                    actor_user_id=user_auth["user_id"],
                 )
                 with conn:
                     conn.execute(
@@ -1409,7 +1477,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                     return True
                 verified_subject(row_chk["initiator_id"])
                 new_terms = payload.get("terms") if isinstance(payload.get("terms"), dict) else {}
-                new_ver = agr_engine.update_terms(agr_id, new_terms, user_auth["user_id"])
+                new_ver = agr_engine.update_terms(agr_id, new_terms, row_chk["initiator_id"], actor_user_id=user_auth["user_id"])
                 with conn:
                     conn.execute(
                         """INSERT INTO right_ledger_events (
@@ -1457,7 +1525,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                     return True
                 partner_id = verified_subject(row_chk["partner_id"])
                 on_date = (payload.get("on_date") or date.today().isoformat()).strip()
-                res = agr_engine.accept_agreement(agr_id, ver, partner_id, on_date)
+                res = agr_engine.accept_agreement(agr_id, ver, partner_id, on_date, actor_user_id=user_auth["user_id"])
                 if not res.get("idempotent"):
                     with conn:
                         conn.execute(
@@ -1532,12 +1600,28 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 exclusive = 1 if payload.get("exclusive") else 0
                 valid_from = (payload.get("valid_from") or date.today().isoformat()).strip()
                 valid_to = (payload.get("valid_to") or "").strip() or None
+                exploitation_form = (payload.get("exploitation_form") or "").strip() or None
+                parent_grant_id = (payload.get("parent_grant_id") or "").strip() or None
 
-                agreement = conn.execute("""SELECT initiator_id, partner_id FROM agreements
-                    WHERE cliente_id=? AND agreement_id=? AND version=? AND status='accepted'""",
-                    (client, agr_id, ver)).fetchone()
-                if not agreement or tuple(agreement) != (grantor_id, grantee_id):
-                    raise PermissionError("Grant requires the matching accepted agreement and parties")
+                validate_grant_against_accepted_mandate(
+                    conn=conn,
+                    client_id=client,
+                    agreement_id=agr_id,
+                    agreement_version=ver,
+                    grantor_id=grantor_id,
+                    grantee_id=grantee_id,
+                    object_type=obj_type,
+                    object_id=obj_id,
+                    right_type=right_type,
+                    territory_scope=scope,
+                    territories_included=included,
+                    territories_excluded=excluded,
+                    share_percent=share_pct,
+                    valid_from=valid_from,
+                    valid_to=valid_to,
+                    exploitation_form=exploitation_form,
+                    parent_grant_id=parent_grant_id,
+                )
                 conn.execute("BEGIN IMMEDIATE")
                 active = conn.execute("""SELECT * FROM right_grants
                     WHERE cliente_id=? AND object_type=? AND object_id=? AND right_type=?
@@ -1547,6 +1631,8 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 def regions(value):
                     return {c.strip().upper() for c in value.split(",") if c.strip()}
                 for other in active:
+                    if parent_grant_id and other["grant_id"] == parent_grant_id:
+                        continue
                     omitted = regions(excluded) | regions(other["territories_excluded"] or "")
                     left, right = regions(included), regions(other["territories_included"])
                     global_left = scope == "WORLDWIDE" or "WORLDWIDE" in left
@@ -1630,35 +1716,49 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             if action == "consent":
                 party_id = verified_subject(payload.get("party_id"), premium=True)
                 ver = (payload.get("consent_version") or "v2026.1").strip()
-                dm.register_premium_reachability_consent(party_id, ver)
+                dm.register_premium_reachability_consent(party_id, ver, cliente_id=client, actor_user_id=user_auth["user_id"])
                 handler.send_json({"ok": True, "party_id": party_id, "consent_version": ver})
                 return True
 
             if action == "open":
                 case_id = (payload.get("case_id") or f"DSP-{uuid.uuid4().hex[:8].upper()}").strip()
                 initiator_id = verified_subject(payload.get("initiator_id"), premium=True)
+                obj_type = (payload.get("object_type") or "work").strip()
+                obj_id = (payload.get("object_id") or "").strip()
+                right_type = (payload.get("right_type") or "publishing_admin").strip()
+                period_from = (payload.get("period_from") or date.today().isoformat()).strip()
+                period_to = (payload.get("period_to") or "").strip() or None
                 territories = payload.get("territories")
                 if isinstance(territories, str):
                     territories = [t.strip().upper() for t in territories.split(",") if t.strip()]
+                territories = territories or ["IT"]
                 participants = payload.get("participants") or []
                 if isinstance(participants, str):
                     participants = [p.strip() for p in participants.split(",") if p.strip()]
-                if initiator_id not in participants:
-                    participants = [initiator_id] + list(participants or [])
+
+                # Automatically discover ALL required participants from registered rights on this object/right/territory/period
+                discovered = discover_required_dispute_participants(
+                    conn, client, obj_type, obj_id, right_type, territories, period_from, period_to
+                )
+                merged_participants: List[str] = []
+                for p in [initiator_id, *list(participants), *discovered]:
+                    if p and p not in merged_participants:
+                        merged_participants.append(p)
+
                 ev_bytes = (payload.get("evidence_note") or f"Dispute evidence {case_id}").encode("utf-8")
                 case = dm.open_dispute(
                     case_id=case_id,
                     client_id=client,
                     initiator_id=initiator_id,
                     is_initiator_premium=bool(payload.get("is_initiator_premium", True)),
-                    object_type=(payload.get("object_type") or "work").strip(),
-                    object_id=(payload.get("object_id") or "").strip(),
-                    right_type=(payload.get("right_type") or "publishing_admin").strip(),
-                    territories=territories or ["IT"],
-                    period_from=(payload.get("period_from") or date.today().isoformat()).strip(),
-                    period_to=(payload.get("period_to") or "").strip() or None,
+                    object_type=obj_type,
+                    object_id=obj_id,
+                    right_type=right_type,
+                    territories=territories,
+                    period_from=period_from,
+                    period_to=period_to,
                     disputed_share=float(payload.get("disputed_share", 10.0)),
-                    all_interested_parties=participants,
+                    all_interested_parties=merged_participants,
                     evidence_doc_bytes=ev_bytes,
                 )
                 handler.send_json({
@@ -1667,6 +1767,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                     "disputed_share": case.disputed_share,
                     "unfrozen_catalog_share": round(100.0 - case.disputed_share, 4),
                     "participants": case.participants,
+                    "discovered_from_rights": discovered,
                 }, 201)
                 return True
 
@@ -1721,7 +1822,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                     return True
                 ver = int(payload.get("version") or 1)
                 party_id = verified_subject(payload.get("party_id"))
-                res = dm.approve_proposal(case_id, ver, party_id)
+                res = dm.approve_proposal(case_id, ver, party_id, actor_user_id=user_auth["user_id"])
                 if res.get("status") == "settled" and res.get("effective_mode") == "retroactive" and res.get("adjustment_instruction"):
                     ai = res["adjustment_instruction"]
                     terrs = json.loads(case_chk["territories_json"])
@@ -1759,6 +1860,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             if action == "apply_adjustment":
                 inst_id = (payload.get("instruction_id") or "").strip()
                 riga_id = (payload.get("riga_id") or "").strip()
+                accounting_line_id = (payload.get("accounting_line_id") or "").strip()
                 inst_chk = conn.execute("SELECT cliente_id FROM zav_adjustment_instructions WHERE instruction_id=?", (inst_id,)).fetchone()
                 if not inst_chk:
                     handler.send_json({"error": "Adjustment instruction not found"}, 404)
@@ -1766,7 +1868,10 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 if inst_chk["cliente_id"] != client or not verify_client_access(user_auth, client, require_write=True):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
-                res = lm.apply_adjustment_to_ledger(inst_id, riga_id)
+                if accounting_line_id:
+                    res = apply_dispute_instruction_to_accounting_line(conn, client, inst_id, accounting_line_id)
+                else:
+                    res = lm.apply_adjustment_to_ledger(inst_id, riga_id)
                 handler.send_json(res)
                 return True
 

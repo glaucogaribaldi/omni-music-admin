@@ -405,6 +405,13 @@ def post_accounting_line(
     if total_all_bps > 10000:
         raise ValueError(f"Over-allocated split schedule ({total_all_bps} bps > 10000 bps)")
 
+    # Check active surgical dispute suspension for THIS exact (object, domain, territory, usage_date)
+    from mandate_dispute_governance import active_dispute_suspension_bps
+
+    case_susp_bps, case_susp_id = active_dispute_suspension_bps(
+        conn, client_id, domain, object_type, object_id, terr, usage_date
+    )
+
     line_id = f"ACC-{uuid.uuid4().hex[:10].upper()}"
     alloc_rows = []
     if not active_splits:
@@ -416,6 +423,21 @@ def post_accounting_line(
         by_subj: Dict[str, int] = {}
         for s in active_splits:
             by_subj[s["soggetto_id"]] = by_subj.get(s["soggetto_id"], 0) + int(s["share_bps"])
+        # If an open dispute targets THIS exact territory & period and wasn't already deducted via disputed_splits,
+        # surgically carve out ONLY case_susp_bps so the remaining (100 - disputed_share)% keeps allocating!
+        already_carved_bps = max(0, 10000 - sum(by_subj.values()))
+        extra_susp_bps = max(0, case_susp_bps - already_carved_bps)
+        if extra_susp_bps > 0 and sum(by_subj.values()) > 0:
+            active_sum = sum(by_subj.values())
+            remaining_active = max(0, active_sum - extra_susp_bps)
+            # Pro-rate active bps deterministically into remaining_active
+            raw_scaled = {k: Fraction(v * remaining_active, active_sum) for k, v in by_subj.items()}
+            scaled = {k: int(v) for k, v in raw_scaled.items()}
+            rem_bps = remaining_active - sum(scaled.values())
+            for k in sorted(scaled.keys(), key=lambda nm: (-(raw_scaled[nm] - scaled[nm]), nm))[:rem_bps]:
+                scaled[k] += 1
+            by_subj = {k: v for k, v in scaled.items() if v > 0}
+
         dist = _allocate_cents_largest_remainder(int(net_cents), sorted(by_subj.items()))
         suspended_cents = dist.pop("__SUSPENDED__", 0)
         allocated_cents = sum(dist.values())
@@ -440,7 +462,8 @@ def post_accounting_line(
             ))
 
     note_final = note or (
-        f"Contested share suspended ({sum(int(s['share_bps']) for s in disputed_splits)} bps)" if disputed_splits else ""
+        f"Contested share suspended by {case_susp_id} ({case_susp_bps} bps)" if case_susp_id else
+        (f"Contested share suspended ({sum(int(s['share_bps']) for s in disputed_splits)} bps)" if disputed_splits else "")
     )
 
     with conn:

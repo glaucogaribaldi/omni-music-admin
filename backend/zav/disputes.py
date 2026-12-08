@@ -118,6 +118,29 @@ class ZavDisputeManager:
                     created_at TEXT NOT NULL DEFAULT (datetime('now'))
                 );
             """)
+            self.conn.execute("""
+                CREATE TABLE IF NOT EXISTS zav_consent_proofs (
+                    party_id TEXT NOT NULL,
+                    cliente_id TEXT,
+                    consent_version TEXT NOT NULL,
+                    actor_user_id TEXT,
+                    consent_proof_sha256 TEXT NOT NULL CHECK(length(consent_proof_sha256)=64),
+                    consented_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    PRIMARY KEY(party_id, consent_version)
+                );
+            """)
+            self.conn.execute("""
+                CREATE TABLE IF NOT EXISTS zav_dispute_approval_proofs (
+                    case_id TEXT NOT NULL,
+                    version INTEGER NOT NULL CHECK(version >= 1),
+                    party_id TEXT NOT NULL,
+                    actor_user_id TEXT,
+                    proposal_sha256 TEXT NOT NULL CHECK(length(proposal_sha256)=64),
+                    approval_proof_sha256 TEXT NOT NULL CHECK(length(approval_proof_sha256)=64),
+                    approved_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    PRIMARY KEY(case_id, version, party_id)
+                );
+            """)
 
     def _reload_from_db(self):
         for r in self.conn.execute("SELECT user_id, consent_version FROM zav_reachability_consents").fetchall():
@@ -171,13 +194,27 @@ class ZavDisputeManager:
                 "timestamp": r["created_at"],
             })
 
-    def register_premium_reachability_consent(self, user_id: str, consent_version: str = "v2026.1") -> bool:
-        """Premium subscribers must explicitly consent to reachability for relevant disputes."""
+    def register_premium_reachability_consent(
+        self, user_id: str, consent_version: str = "v2026.1",
+        cliente_id: Optional[str] = None, actor_user_id: Optional[str] = None
+    ) -> bool:
+        """Premium subscribers must explicitly consent to reachability for relevant disputes.
+        Persists a durable cryptographic consent proof surviving restarts."""
         self._premium_consents[user_id] = consent_version
+        now_iso = datetime.now(timezone.utc).isoformat()
+        proof = hashlib.sha256(
+            f"OMA-CONSENT-V1:{cliente_id or ''}:{user_id}:{consent_version}:{actor_user_id or user_id}".encode("utf-8")
+        ).hexdigest()
         with self.conn:
             self.conn.execute(
-                "INSERT OR REPLACE INTO zav_reachability_consents (user_id, consent_version) VALUES (?, ?)",
-                (user_id, consent_version),
+                "INSERT OR REPLACE INTO zav_reachability_consents (user_id, consent_version, consented_at) VALUES (?, ?, ?)",
+                (user_id, consent_version, now_iso),
+            )
+            self.conn.execute(
+                """INSERT OR REPLACE INTO zav_consent_proofs (
+                    party_id, cliente_id, consent_version, actor_user_id, consent_proof_sha256, consented_at
+                ) VALUES (?, ?, ?, ?, ?, ?)""",
+                (user_id, cliente_id, consent_version, actor_user_id or user_id, proof, now_iso),
             )
         return True
 
@@ -341,6 +378,14 @@ class ZavDisputeManager:
                 case_id, new_v, proposer_id, json.dumps(shares_breakdown, sort_keys=True),
                 effective_mode, effective_date, doc_sha, json.dumps([proposer_id])
             ))
+            proposer_proof = hashlib.sha256(
+                f"OMA-DISP-APPROVAL-V1:{case_id}:{new_v}:{proposer_id}:{doc_sha}".encode("utf-8")
+            ).hexdigest()
+            self.conn.execute("""
+                INSERT OR IGNORE INTO zav_dispute_approval_proofs (
+                    case_id, version, party_id, actor_user_id, proposal_sha256, approval_proof_sha256
+                ) VALUES (?, ?, ?, ?, ?, ?)
+            """, (case_id, new_v, proposer_id, proposer_id, doc_sha, proposer_proof))
             self.conn.execute(
                 "UPDATE zav_dispute_cases SET status='in_negotiation', current_proposal_version=? WHERE case_id=?",
                 (new_v, case_id),
@@ -355,9 +400,10 @@ class ZavDisputeManager:
         return prop
 
     def approve_proposal(
-        self, case_id: str, version: int, party_id: str
+        self, case_id: str, version: int, party_id: str, actor_user_id: Optional[str] = None
     ) -> Dict[str, Any]:
-        """Counterparty approves the versioned proposal. Settlement occurs ONLY when ALL interested parties approve."""
+        """Counterparty approves the versioned proposal. Settlement occurs ONLY when ALL interested parties approve.
+        Strictly rejects approval on superseded or rejected proposals and persists durable approval proof."""
         case = self._cases.get(case_id)
         if not case:
             raise ValueError("Case not found")
@@ -372,16 +418,27 @@ class ZavDisputeManager:
         if prop.status != "pending":
             if prop.status == "superseded":
                 raise ValueError("Cannot approve: terms have been superseded by a newer counterproposal")
+            if prop.status == "rejected":
+                raise ValueError("Cannot approve: proposal was formally rejected")
             if prop.status == "accepted" and party_id in prop.approvals:
                 return {"case_id": case_id, "version": version, "status": "settled", "idempotent": True}
 
         prop.approvals.add(party_id)
         all_approved = all(p in prop.approvals for p in case.participants)
+        approval_proof = hashlib.sha256(
+            f"OMA-DISP-APPROVAL-V1:{case_id}:{version}:{party_id}:{prop.proposal_sha256}".encode("utf-8")
+        ).hexdigest()
 
         with self.conn:
             self.conn.execute(
                 "UPDATE zav_dispute_proposals SET approvals_json=?, status=? WHERE case_id=? AND version=?",
                 (json.dumps(sorted(prop.approvals)), "accepted" if all_approved else "pending", case_id, version),
+            )
+            self.conn.execute(
+                """INSERT OR IGNORE INTO zav_dispute_approval_proofs (
+                    case_id, version, party_id, actor_user_id, proposal_sha256, approval_proof_sha256
+                ) VALUES (?, ?, ?, ?, ?, ?)""",
+                (case_id, version, party_id, actor_user_id or party_id, prop.proposal_sha256, approval_proof),
             )
             if all_approved:
                 self.conn.execute(

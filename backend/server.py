@@ -1124,7 +1124,7 @@ if __name__ == "__main__":
         if not os.environ.get("OMA_DB_PATH") or Path(DB_PATH).resolve() == Path(BASE_DIR,"data/oma.db").resolve():
             raise SystemExit("Select a separate staging database.")
         with get_db() as check:
-            if check.execute("PRAGMA user_version").fetchone()[0] not in (3, 4, 5, 6, 7) or not check.execute("SELECT 1 FROM clients WHERE cliente_id=?",(edit_client,)).fetchone():
+            if check.execute("PRAGMA user_version").fetchone()[0] not in (3, 4, 5, 6, 7, 8) or not check.execute("SELECT 1 FROM clients WHERE cliente_id=?",(edit_client,)).fetchone():
                 raise SystemExit("Select a migrated database and a valid staging client.")
     host = "127.0.0.1" if edit_client else "0.0.0.0"
     srv = ThreadingHTTPServer((host, port), OMARequestHandler)

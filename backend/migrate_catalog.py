@@ -40,7 +40,7 @@ BRIDGES = {
 
 def migrate(conn):
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version not in (0, 1, 2, 3, 4, 5, 6, 7):
+    if version not in (0, 1, 2, 3, 4, 5, 6, 7, 8):
         raise ValueError(f"Versione schema sconosciuta: {version}")
     if version == 0:
         conn.execute("CREATE UNIQUE INDEX oma_catalog_client ON catalogs(cliente_id,catalogo_id)")
@@ -304,6 +304,55 @@ def migrate(conn):
         conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_acc_lines_period ON zav_accounting_lines(cliente_id, periodo, currency, domain)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_acc_alloc_subj ON zav_accounting_allocations(cliente_id, soggetto_id, periodo, domain)")
         conn.execute("PRAGMA user_version=7")
+    if version < 8:
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_agreement_signatures (
+            agreement_id TEXT NOT NULL,
+            version INTEGER NOT NULL CHECK(version >= 1),
+            cliente_id TEXT NOT NULL,
+            signer_soggetto_id TEXT NOT NULL,
+            signer_user_id TEXT,
+            signer_role TEXT NOT NULL CHECK(signer_role IN ('initiator','partner')),
+            terms_sha256 TEXT NOT NULL CHECK(length(terms_sha256)=64),
+            signature_proof_sha256 TEXT NOT NULL CHECK(length(signature_proof_sha256)=64),
+            signed_on TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            PRIMARY KEY(agreement_id, version, signer_soggetto_id),
+            FOREIGN KEY(agreement_id, version) REFERENCES agreements(agreement_id, version)
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_billing_charges (
+            idempotency_key TEXT PRIMARY KEY NOT NULL,
+            charge_id TEXT UNIQUE NOT NULL,
+            invoice_id TEXT UNIQUE NOT NULL,
+            cliente_id TEXT NOT NULL,
+            agreement_id TEXT NOT NULL,
+            initiator_id TEXT NOT NULL,
+            amount_cents INTEGER NOT NULL CHECK(amount_cents >= 0),
+            currency TEXT NOT NULL DEFAULT 'EUR',
+            status TEXT NOT NULL DEFAULT 'settled',
+            charged_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_consent_proofs (
+            party_id TEXT NOT NULL,
+            cliente_id TEXT,
+            consent_version TEXT NOT NULL,
+            actor_user_id TEXT,
+            consent_proof_sha256 TEXT NOT NULL CHECK(length(consent_proof_sha256)=64),
+            consented_at TEXT NOT NULL DEFAULT (datetime('now')),
+            PRIMARY KEY(party_id, consent_version)
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_dispute_approval_proofs (
+            case_id TEXT NOT NULL,
+            version INTEGER NOT NULL CHECK(version >= 1),
+            party_id TEXT NOT NULL,
+            actor_user_id TEXT,
+            proposal_sha256 TEXT NOT NULL CHECK(length(proposal_sha256)=64),
+            approval_proof_sha256 TEXT NOT NULL CHECK(length(approval_proof_sha256)=64),
+            approved_at TEXT NOT NULL DEFAULT (datetime('now')),
+            PRIMARY KEY(case_id, version, party_id),
+            FOREIGN KEY(case_id, version) REFERENCES zav_dispute_proposals(case_id, version)
+        )""")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_bill_agr ON zav_billing_charges(cliente_id, agreement_id)")
+        conn.execute("PRAGMA user_version=8")
     if conn.execute("PRAGMA foreign_key_check").fetchone():
         raise ValueError("Violazione dei collegamenti fra cataloghi, soggetti o repertori")
     if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":

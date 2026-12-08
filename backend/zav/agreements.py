@@ -102,35 +102,76 @@ class ZavIdentityRegistry:
 
 
 class ZavBillingService:
-    """Handles initiator-only charges with idempotent callback reconciliation."""
-    def __init__(self):
+    """Handles initiator-only charges with idempotent callback reconciliation and optional SQLite durability."""
+    def __init__(self, db_conn: Optional[sqlite3.Connection] = None):
+        self.conn = db_conn
         self._charges: Dict[str, Dict[str, Any]] = {}
         self._invoices: List[Dict[str, Any]] = []
         self._seen_callbacks: Set[str] = set()
-    
+        if self.conn is not None:
+            self._ensure_billing_table()
+
+    def _ensure_billing_table(self):
+        with self.conn:
+            self.conn.execute("""
+                CREATE TABLE IF NOT EXISTS zav_billing_charges (
+                    idempotency_key TEXT PRIMARY KEY NOT NULL,
+                    charge_id TEXT UNIQUE NOT NULL,
+                    invoice_id TEXT UNIQUE NOT NULL,
+                    cliente_id TEXT NOT NULL,
+                    agreement_id TEXT NOT NULL,
+                    initiator_id TEXT NOT NULL,
+                    amount_cents INTEGER NOT NULL CHECK(amount_cents >= 0),
+                    currency TEXT NOT NULL DEFAULT 'EUR',
+                    status TEXT NOT NULL DEFAULT 'settled',
+                    charged_at TEXT NOT NULL DEFAULT (datetime('now'))
+                )
+            """)
+
     def process_charge(
         self, idempotency_key: str, agreement_id: str, initiator_id: str,
-        amount_cents: int, currency: str = "EUR"
+        amount_cents: int, currency: str = "EUR", cliente_id: str = "DEFAULT"
     ) -> Dict[str, Any]:
+        if self.conn is not None:
+            self._ensure_billing_table()
+            row = self.conn.execute(
+                "SELECT * FROM zav_billing_charges WHERE idempotency_key=?", (idempotency_key,)
+            ).fetchone()
+            if row:
+                rec = dict(row)
+                self._charges[idempotency_key] = rec
+                return rec
         if idempotency_key in self._charges:
             return self._charges[idempotency_key]
-        
+
         charge_id = f"CHG-{uuid.uuid4().hex[:10]}"
         inv_id = f"INV-{uuid.uuid4().hex[:10]}"
+        charged_at = datetime.now(timezone.utc).isoformat()
         record = {
+            "idempotency_key": idempotency_key,
             "charge_id": charge_id,
             "invoice_id": inv_id,
+            "cliente_id": cliente_id,
             "agreement_id": agreement_id,
             "initiator_id": initiator_id,
             "amount_cents": amount_cents,
             "currency": currency,
             "status": "settled",
-            "charged_at": datetime.now(timezone.utc).isoformat()
+            "charged_at": charged_at
         }
+        if self.conn is not None:
+            with self.conn:
+                self.conn.execute(
+                    """INSERT INTO zav_billing_charges (
+                        idempotency_key, charge_id, invoice_id, cliente_id, agreement_id,
+                        initiator_id, amount_cents, currency, status, charged_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'settled', ?)""",
+                    (idempotency_key, charge_id, inv_id, cliente_id, agreement_id, initiator_id, amount_cents, currency, charged_at),
+                )
         self._charges[idempotency_key] = record
         self._invoices.append(record)
         return record
-    
+
     def handle_payment_callback(self, callback_id: str, idempotency_key: str) -> Tuple[bool, str]:
         """Deduplicate payment callbacks. Guarantee exactly one settled charge / invoice."""
         if callback_id in self._seen_callbacks:
@@ -138,14 +179,29 @@ class ZavBillingService:
         self._seen_callbacks.add(callback_id)
         if idempotency_key in self._charges:
             return True, "Callback reconciled against existing settled charge"
+        if self.conn is not None:
+            row = self.conn.execute(
+                "SELECT 1 FROM zav_billing_charges WHERE idempotency_key=?", (idempotency_key,)
+            ).fetchone()
+            if row:
+                return True, "Callback reconciled against existing settled charge"
         return False, "Unknown charge"
-    
+
     def get_invoices_for_agreement(self, agreement_id: str) -> List[Dict[str, Any]]:
+        if self.conn is not None:
+            self._ensure_billing_table()
+            return [
+                dict(r)
+                for r in self.conn.execute(
+                    "SELECT * FROM zav_billing_charges WHERE agreement_id=? ORDER BY charged_at",
+                    (agreement_id,),
+                ).fetchall()
+            ]
         return [inv for inv in self._invoices if inv["agreement_id"] == agreement_id]
 
 
 class ZavAgreementEngine:
-    """Manages the 7 standard agreement forms, versioning, workflows, and territorial grants."""
+    """Manages the 7 standard agreement forms, versioning, workflows, durable signature proofs, and territorial grants."""
     def __init__(self, db_conn: sqlite3.Connection, identity_reg: ZavIdentityRegistry, billing: ZavBillingService):
         self.conn = db_conn
         self.conn.row_factory = sqlite3.Row
@@ -153,24 +209,65 @@ class ZavAgreementEngine:
         self.billing = billing
         self._terms_store: Dict[str, Dict[int, Dict[str, Any]]] = {}
         self._signatures: Dict[str, Dict[int, Dict[str, str]]] = {} # agr_id -> version -> {party_id: sig_date}
-    
+        self._ensure_signature_table()
+
+    def _ensure_signature_table(self):
+        with self.conn:
+            self.conn.execute("""
+                CREATE TABLE IF NOT EXISTS zav_agreement_signatures (
+                    agreement_id TEXT NOT NULL,
+                    version INTEGER NOT NULL CHECK(version >= 1),
+                    cliente_id TEXT NOT NULL,
+                    signer_soggetto_id TEXT NOT NULL,
+                    signer_user_id TEXT,
+                    signer_role TEXT NOT NULL CHECK(signer_role IN ('initiator','partner')),
+                    terms_sha256 TEXT NOT NULL CHECK(length(terms_sha256)=64),
+                    signature_proof_sha256 TEXT NOT NULL CHECK(length(signature_proof_sha256)=64),
+                    signed_on TEXT NOT NULL,
+                    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+                    PRIMARY KEY(agreement_id, version, signer_soggetto_id),
+                    FOREIGN KEY(agreement_id, version) REFERENCES agreements(agreement_id, version)
+                )
+            """)
+
+    def _record_signature_proof(
+        self, agreement_id: str, version: int, cliente_id: str,
+        signer_soggetto_id: str, signer_role: str, terms_sha256: str,
+        signed_on: str, signer_user_id: Optional[str] = None
+    ) -> str:
+        proof = hashlib.sha256(
+            f"OMA-SIG-V1:{cliente_id}:{agreement_id}:{version}:{signer_soggetto_id}:{signer_role}:{terms_sha256}:{signed_on}".encode("utf-8")
+        ).hexdigest()
+        with self.conn:
+            self.conn.execute(
+                """INSERT OR IGNORE INTO zav_agreement_signatures (
+                    agreement_id, version, cliente_id, signer_soggetto_id, signer_user_id,
+                    signer_role, terms_sha256, signature_proof_sha256, signed_on
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                (agreement_id, version, cliente_id, signer_soggetto_id, signer_user_id, signer_role, terms_sha256, proof, signed_on),
+            )
+        return proof
+
     def propose_new_agreement(
         self, agreement_id: str, form_type: str, cliente_id: str,
         initiator_id: str, partner_id: str, terms: Dict[str, Any],
         effective_from: str, effective_to: Optional[str],
-        idempotency_key: str
+        idempotency_key: str, actor_user_id: Optional[str] = None
     ) -> Dict[str, Any]:
-        """Workflow 1: new_agreement. Initiator pays, version 1 proposed."""
+        """Workflow 1: new_agreement. Initiator pays once, version 1 proposed with durable signature proof."""
         if form_type not in VALID_FORMS:
             raise ValueError(f"Form type {form_type} not in {VALID_FORMS}")
-        
-        # Bill initiator (recipient is always free)
-        charge = self.billing.process_charge(idempotency_key, agreement_id, initiator_id, amount_cents=1500)
-        
+
+        # Bill initiator ONCE (recipient is always free)
+        charge = self.billing.process_charge(
+            idempotency_key, agreement_id, initiator_id, amount_cents=1500, cliente_id=cliente_id
+        )
+
         terms_json = json.dumps(terms, sort_keys=True)
         doc_sha256 = hashlib.sha256(terms_json.encode("utf-8")).hexdigest()
         version = 1
-        
+        signed_ts = datetime.now(timezone.utc).isoformat()
+
         self.conn.execute("""
             INSERT INTO agreements (
                 agreement_id, cliente_id, version, agreement_type, initiator_id,
@@ -178,28 +275,30 @@ class ZavAgreementEngine:
             ) VALUES (?, ?, ?, ?, ?, ?, ?, 'proposed', ?, ?, ?)
         """, (agreement_id, cliente_id, version, form_type, initiator_id, partner_id, doc_sha256, effective_from, effective_to, terms_json))
         self.conn.commit()
-        
+
+        sig_proof = self._record_signature_proof(
+            agreement_id, version, cliente_id, initiator_id, "initiator", doc_sha256, signed_ts, actor_user_id
+        )
+
         if agreement_id not in self._terms_store:
             self._terms_store[agreement_id] = {}
             self._signatures[agreement_id] = {}
         self._terms_store[agreement_id][version] = terms
-        self._signatures[agreement_id][version] = {}
-        
-        # Initiator auto-signs the proposal
-        self._signatures[agreement_id][version][initiator_id] = datetime.now(timezone.utc).isoformat()
-        
+        self._signatures[agreement_id][version] = {initiator_id: signed_ts}
+
         return {
             "agreement_id": agreement_id,
             "version": version,
             "form_type": form_type,
             "status": "proposed",
             "charge": charge,
-            "document_sha256": doc_sha256
+            "document_sha256": doc_sha256,
+            "initiator_signature_proof_sha256": sig_proof,
         }
-    
+
     def update_terms(
         self, agreement_id: str, new_terms: Dict[str, Any],
-        actor_id: str
+        actor_id: str, actor_user_id: Optional[str] = None
     ) -> int:
         """Updating terms creates a new version and INVALIDATES prior partner acceptances/signatures."""
         current = self.conn.execute(
@@ -207,11 +306,12 @@ class ZavAgreementEngine:
         ).fetchone()
         if not current:
             raise ValueError("Agreement not found")
-        
+
         new_ver = current["version"] + 1
         terms_json = json.dumps(new_terms, sort_keys=True)
         doc_sha256 = hashlib.sha256(terms_json.encode("utf-8")).hexdigest()
-        
+        signed_ts = datetime.now(timezone.utc).isoformat()
+
         self.conn.execute("""
             INSERT INTO agreements (
                 agreement_id, cliente_id, version, agreement_type, initiator_id,
@@ -221,16 +321,23 @@ class ZavAgreementEngine:
               current["initiator_id"], current["partner_id"], doc_sha256,
               current["effective_from"], current["effective_to"], terms_json))
         self.conn.commit()
-        
+
+        self._record_signature_proof(
+            agreement_id, new_ver, current["cliente_id"], current["initiator_id"],
+            "initiator", doc_sha256, signed_ts, actor_user_id or actor_id
+        )
+
         self._terms_store.setdefault(agreement_id, {})[new_ver] = new_terms
         # All prior signatures from partner are void on the new terms
-        self._signatures.setdefault(agreement_id, {})[new_ver] = {actor_id: datetime.now(timezone.utc).isoformat()}
+        self._signatures.setdefault(agreement_id, {})[new_ver] = {actor_id: signed_ts}
         return new_ver
-    
+
     def accept_agreement(
-        self, agreement_id: str, version: int, partner_id: str, on_date: str
+        self, agreement_id: str, version: int, partner_id: str, on_date: str,
+        actor_user_id: Optional[str] = None
     ) -> Dict[str, Any]:
-        """Partner accepts versioned agreement. Idempotent on repeated calls."""
+        """Partner accepts the LATEST versioned agreement. Strictly REJECTS superseded versions.
+        Idempotent on repeated calls for the same latest version. Partner pays 0."""
         row = self.conn.execute(
             "SELECT * FROM agreements WHERE agreement_id=? AND version=?", (agreement_id, version)
         ).fetchone()
@@ -238,22 +345,53 @@ class ZavAgreementEngine:
             raise ValueError(f"Agreement {agreement_id} v{version} not found")
         if row["partner_id"] != partner_id:
             raise PermissionError(f"Party {partner_id} is not the designated partner")
-        
-        # Check if already accepted (persisted status in SQLite or in-memory signature map)
+
+        latest_ver = int(
+            self.conn.execute(
+                "SELECT MAX(version) FROM agreements WHERE agreement_id=?", (agreement_id,)
+            ).fetchone()[0]
+        )
+        if int(version) < latest_ver:
+            raise RuntimeError(
+                f"Cannot sign superseded agreement version v{version}; latest version is v{latest_ver}"
+            )
+
+        # Check if already accepted (persisted status in SQLite)
         sigs = self._signatures.setdefault(agreement_id, {}).setdefault(version, {})
         if row["status"] == "accepted":
             sigs.setdefault(partner_id, on_date)
-            return {"agreement_id": agreement_id, "version": version, "status": "accepted", "idempotent": True}
-        
+            existing_proof = self.conn.execute(
+                "SELECT signature_proof_sha256 FROM zav_agreement_signatures WHERE agreement_id=? AND version=? AND signer_soggetto_id=?",
+                (agreement_id, version, partner_id),
+            ).fetchone()
+            return {
+                "agreement_id": agreement_id,
+                "version": version,
+                "status": "accepted",
+                "idempotent": True,
+                "partner_signature_proof_sha256": existing_proof[0] if existing_proof else None,
+            }
+
         sigs[partner_id] = on_date
-        
+
         self.conn.execute(
             "UPDATE agreements SET status='accepted' WHERE agreement_id=? AND version=?",
             (agreement_id, version)
         )
         self.conn.commit()
-        
-        return {"agreement_id": agreement_id, "version": version, "status": "accepted", "idempotent": False}
+
+        proof = self._record_signature_proof(
+            agreement_id, version, row["cliente_id"], partner_id, "partner",
+            row["document_sha256"], on_date, actor_user_id
+        )
+
+        return {
+            "agreement_id": agreement_id,
+            "version": version,
+            "status": "accepted",
+            "idempotent": False,
+            "partner_signature_proof_sha256": proof,
+        }
     
     def register_signed_historical(
         self, agreement_id: str, form_type: str, cliente_id: str,

@@ -125,6 +125,43 @@ class ZavLedgerSettlementManager:
         ).fetchone()
         if not line:
             raise ValueError(f"Royalty line {target_riga_id} not found")
+
+        # Strict binding to client, settled dispute case, object, and contested period
+        if line["cliente_id"] != inst["cliente_id"]:
+            raise PermissionError(
+                f"Client mismatch: royalty line {target_riga_id} belongs to {line['cliente_id']}, not {inst['cliente_id']}"
+            )
+        has_cases = self.conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name='zav_dispute_cases'"
+        ).fetchone()
+        if has_cases:
+            c_row = self.conn.execute(
+                "SELECT cliente_id, status, object_type, object_id FROM zav_dispute_cases WHERE case_id=?",
+                (inst["case_id"],),
+            ).fetchone()
+            if c_row:
+                if c_row["cliente_id"] != inst["cliente_id"]:
+                    raise PermissionError("Dispute case tenant mismatch")
+                if c_row["status"] != "settled":
+                    raise PermissionError(f"Cannot apply adjustment: dispute {inst['case_id']} is not settled")
+        obj_id = inst["object_id"]
+        rec_id = line["registrazione_id"]
+        if obj_id and rec_id and rec_id != obj_id:
+            linked = self.conn.execute(
+                "SELECT 1 FROM recording_works WHERE cliente_id=? AND registrazione_id=? AND opera_id=?",
+                (inst["cliente_id"], rec_id, obj_id),
+            ).fetchone()
+            if not linked:
+                raise ValueError(
+                    f"Royalty line {target_riga_id} (recording {rec_id}) is not linked to dispute object {obj_id}"
+                )
+        line_period = str(line["periodo"] or "")
+        retro_ym = str(inst["retroactive_from"] or "")[:7]
+        end_ym = str(inst["period_to"] or "")[:7] if inst["period_to"] else None
+        if line_period and retro_ym and line_period < retro_ym:
+            raise ValueError(f"Royalty line period {line_period} precedes contested period start {retro_ym}")
+        if line_period and end_ym and line_period > end_ym:
+            raise ValueError(f"Royalty line period {line_period} exceeds contested period end {end_ym}")
         
         settled_shares = json.loads(inst["settled_shares_json"])
         net_total = Decimal(str(line["netto_ripartibile"]))
