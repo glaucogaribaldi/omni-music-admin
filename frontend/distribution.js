@@ -1,3 +1,5 @@
+'use strict';
+
 const demoMedia = new Map();
 const artBlobCache = new Map();
 const audioBlobCache = new Map();
@@ -8,9 +10,11 @@ function getAuthHeaders(extra = {}) {
   const clientVal = (clientEl && clientEl.value) || 'C-00001';
   const headers = {
     'X-OMA-Client': clientVal,
-    'X-OMA-User': (typeof currentUser !== 'undefined' && currentUser !== 'Guest') ? currentUser : 'giacomo.admin@pianodivino.com',
     ...extra
   };
+  if (typeof currentUser !== 'undefined' && currentUser && currentUser !== 'Guest') {
+    headers['X-OMA-User'] = currentUser;
+  }
   if (token) {
     headers['Authorization'] = 'Bearer ' + token;
     headers['X-OMA-Token'] = token;
@@ -62,7 +66,7 @@ function demoCover(title, index = 0) {
 
   g.fillStyle = accent;
   g.font = '700 18px "DM Sans", sans-serif';
-  g.fillText('OMA  ·  640×640 STUDIO MASTER EDITION', 32, 512);
+  g.fillText('OMA  ·  640×640 STUDIO PLACEHOLDER', 32, 512);
 
   g.fillStyle = '#ffffff';
   g.font = '700 42px "DM Sans", sans-serif';
@@ -70,7 +74,7 @@ function demoCover(title, index = 0) {
 
   g.fillStyle = paper;
   g.font = '500 20px monospace';
-  g.fillText('OMNI MUSIC ADMIN · ARCHIVE VERIFIED', 32, 608);
+  g.fillText('OMNI MUSIC ADMIN · ZAV WORKSTATION', 32, 608);
   return canvas.toDataURL('image/jpeg', 0.92);
 }
 
@@ -147,11 +151,11 @@ function ensureLightboxDialog() {
         '<button type="button" id="lbClose">Close</button>' +
       '</div>' +
       '<div style="display:grid;place-items:center;margin:14px 0">' +
-        '<img id="lbImage" alt="HD Artwork 640x640" src="">' +
+        '<img id="lbImage" alt="HD Artwork" src="">' +
       '</div>' +
       '<div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap">' +
-        '<span id="lbMeta" class="pill" data-tone="success">640 × 640 px · Spotify HD Verified</span>' +
-        '<a id="lbDownload" class="pill-code" href="#" download="oma-cover-640x640.jpg" style="text-decoration:none">⬇ Download JPEG</a>' +
+        '<span id="lbMeta" class="pill" data-tone="success">RGB JPEG Verified</span>' +
+        '<a id="lbDownload" class="pill-code" href="#" download="oma-cover.jpg" style="text-decoration:none">⬇ Download JPEG</a>' +
       '</div>';
     document.body.appendChild(dlg);
     dlg.querySelector('#lbClose').onclick = () => dlg.close();
@@ -162,7 +166,7 @@ function ensureLightboxDialog() {
   return dlg;
 }
 
-async function openArtworkLightbox(title, rawUrl, metaText = '640 × 640 px · Spotify HD RGB JPEG') {
+async function openArtworkLightbox(title, rawUrl, metaText = 'RGB JPEG · Authenticated Archive') {
   const dlg = ensureLightboxDialog();
   const img = dlg.querySelector('#lbImage');
   const titleEl = dlg.querySelector('#lbTitle');
@@ -192,12 +196,12 @@ async function openArtworkLightbox(title, rawUrl, metaText = '640 × 640 px · S
   }
   img.src = resolved;
   dlEl.href = resolved;
-  dlEl.download = ((title || 'oma-cover').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '-640x640.jpg');
+  dlEl.download = ((title || 'oma-cover').toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.jpg');
   if (!dlg.open) dlg.showModal();
 }
 
 /* ==========================================================================
-   OMA Studio Audio Engine (Real Stream + Web Audio Synth Preview + Waveform)
+   OMA Studio Audio Engine (Fail-Closed Real Stream + Waveform Transport)
    ========================================================================== */
 function formatDuration(seconds) {
   const s = Math.max(0, Math.round(Number(seconds) || 0));
@@ -207,7 +211,7 @@ function formatDuration(seconds) {
 }
 
 function resolveAudioInfo(row, assets = {}) {
-  if (!row) return { audioId: null, audioUrl: '', hasLocalStream: false, durationSec: 180 };
+  if (!row) return { audioId: null, audioUrl: '', hasLocalStream: false, durationSec: 180, codecLabel: 'No audio' };
   const audio = assets?.audio;
   const isrc = row.isrc_normalized || row.isrc_original || '';
   let audioId = audio?.file_id || row.audio_id || null;
@@ -230,7 +234,9 @@ function resolveAudioInfo(row, assets = {}) {
     audioUrl,
     hasLocalStream,
     durationSec,
-    codecLabel: audio?.properties?.codec ? (audio.properties.codec.toUpperCase() + (audio.properties.sample_rate ? ' · ' + audio.properties.sample_rate + ' Hz' : '')) : (audioId ? 'Audio Stream' : 'No audio')
+    codecLabel: audio?.properties?.codec
+      ? (audio.properties.codec.toUpperCase() + (audio.properties.sample_rate ? ' · ' + audio.properties.sample_rate + ' Hz' : ''))
+      : (hasLocalStream ? 'Archived Master Stream' : 'No master uploaded')
   };
 }
 
@@ -305,9 +311,6 @@ const omaPlayer = {
   audio: new Audio(),
   currentTrack: null,
   isPlaying: false,
-  synthTimer: null,
-  synthCtx: null,
-  usingSynth: false,
   currentTime: 0,
   duration: 180,
   rafId: null
@@ -323,13 +326,11 @@ omaPlayer.audio.addEventListener('loadedmetadata', () => {
 });
 
 omaPlayer.audio.addEventListener('timeupdate', () => {
-  if (!omaPlayer.usingSynth) {
-    omaPlayer.currentTime = omaPlayer.audio.currentTime;
-    if (omaPlayer.audio.duration && isFinite(omaPlayer.audio.duration)) {
-      omaPlayer.duration = omaPlayer.audio.duration;
-    }
-    syncAllPlayerViews();
+  omaPlayer.currentTime = omaPlayer.audio.currentTime;
+  if (omaPlayer.audio.duration && isFinite(omaPlayer.audio.duration)) {
+    omaPlayer.duration = omaPlayer.audio.duration;
   }
+  syncAllPlayerViews();
 });
 
 omaPlayer.audio.addEventListener('ended', () => {
@@ -360,7 +361,7 @@ function ensureGlobalPlayerBar() {
         '<input type="range" class="oma-scrub" id="gpScrub" min="0" max="1000" value="0" aria-label="Seek audio position">' +
       '</div>' +
       '<span class="deck-time" id="gpTime">0:00 / 0:00</span>' +
-      '<span class="pill" data-tone="accent" id="gpBadge">320 kbps</span>' +
+      '<span class="pill" data-tone="accent" id="gpBadge">Master</span>' +
       '<button type="button" id="gpCloseBtn" style="padding:5px 9px;font-size:11px" aria-label="Close player">✕</button>';
     document.body.appendChild(bar);
 
@@ -383,27 +384,10 @@ function ensureGlobalPlayerBar() {
   return bar;
 }
 
-function playStudioSynthChime() {
-  console.info("No audio stream available for playback.");
-});
-  } catch {
-    // Web Audio optional
-  }
-}
-
 function startWaveformLoop() {
   stopWaveformLoop();
   const tick = () => {
     if (!omaPlayer.isPlaying) return;
-    if (omaPlayer.usingSynth) {
-      omaPlayer.currentTime += 0.05;
-      if (omaPlayer.currentTime >= omaPlayer.duration) {
-        omaPlayer.currentTime = 0;
-        omaPlayer.isPlaying = false;
-        syncAllPlayerViews();
-        return;
-      }
-    }
     syncAllPlayerViews();
     omaPlayer.rafId = requestAnimationFrame(tick);
   };
@@ -422,7 +406,6 @@ function stopAllPlayback() {
     omaPlayer.audio.pause();
   } catch {}
   omaPlayer.isPlaying = false;
-  omaPlayer.usingSynth = false;
   stopWaveformLoop();
   syncAllPlayerViews();
 }
@@ -431,7 +414,7 @@ function seekTrackRatio(ratio) {
   const clamped = Math.max(0, Math.min(1, Number(ratio) || 0));
   const targetSec = clamped * (omaPlayer.duration || 180);
   omaPlayer.currentTime = targetSec;
-  if (!omaPlayer.usingSynth && omaPlayer.audio.src && isFinite(omaPlayer.audio.duration)) {
+  if (omaPlayer.audio.src && isFinite(omaPlayer.audio.duration)) {
     omaPlayer.audio.currentTime = targetSec;
   }
   syncAllPlayerViews();
@@ -444,32 +427,25 @@ async function toggleTrackPlayback(track, assets = {}) {
     ? (omaPlayer.currentTrack.registrazione_id || omaPlayer.currentTrack.isrc_normalized || omaPlayer.currentTrack.uscita_id || omaPlayer.currentTrack.titolo)
     : null;
 
-  if (currentKey === trackKey) {
+  if (currentKey === trackKey && omaPlayer.audio.src) {
     if (omaPlayer.isPlaying) {
       omaPlayer.isPlaying = false;
-      if (!omaPlayer.usingSynth) omaPlayer.audio.pause();
+      omaPlayer.audio.pause();
       stopWaveformLoop();
       syncAllPlayerViews();
       return;
-    } else {
+    }
+    try {
+      await omaPlayer.audio.play();
       omaPlayer.isPlaying = true;
-      if (!omaPlayer.usingSynth && omaPlayer.audio.src) {
-        try {
-          await omaPlayer.audio.play();
-        } catch {
-          omaPlayer.usingSynth = true;
-          playStudioSynthChime();
-        }
-      } else {
-        playStudioSynthChime();
-      }
       startWaveformLoop();
       syncAllPlayerViews();
       return;
+    } catch {
+      omaPlayer.isPlaying = false;
     }
   }
 
-  // Load new track
   stopAllPlayback();
   const info = resolveAudioInfo(track, assets);
   omaPlayer.currentTrack = {
@@ -481,13 +457,12 @@ async function toggleTrackPlayback(track, assets = {}) {
   };
   omaPlayer.currentTime = 0;
   omaPlayer.duration = info.durationSec;
-  omaPlayer.usingSynth = false;
 
   const gp = ensureGlobalPlayerBar();
   gp.hidden = false;
   gp.querySelector('#gpTitle').textContent = track.titolo || track.registrazione_id || 'Untitled Track';
   gp.querySelector('#gpArtist').textContent = (track.artista_nome || track.cliente_id || 'OMA Artist') + (track.isrc_normalized ? ' · ' + track.isrc_normalized : '');
-  gp.querySelector('#gpBadge').textContent = info.hasLocalStream ? (info.codecLabel || 'Audio Stream') : 'No audio';
+  gp.querySelector('#gpBadge').textContent = info.hasLocalStream ? (info.codecLabel || 'Audio Stream') : 'No master';
   const gpImg = gp.querySelector('#gpCover');
   const rawCover = coverUrl(track);
   if (rawCover) {
@@ -518,17 +493,15 @@ async function toggleTrackPlayback(track, assets = {}) {
         return;
       }
     } catch {
-      // Fallback to studio synth preview
+      // Fail-closed below
     }
   }
 
-  // Honest fail-closed: do NOT synthesize sound or pretend playback
-  omaPlayer.usingSynth = false;
   omaPlayer.isPlaying = false;
   stopWaveformLoop();
   syncAllPlayerViews();
-  const statusEl = document.getElementById("assetStatus");
-  if (statusEl) statusEl.textContent = "No audio stream available for this master.";
+  const statusEl = document.getElementById('assetStatus');
+  if (statusEl) statusEl.textContent = 'No verified audio master archived for this recording yet. Upload a WAV/FLAC/MP3 original to enable playback.';
 }
 
 function syncAllPlayerViews() {
@@ -539,7 +512,6 @@ function syncAllPlayerViews() {
   const ratio = cur / dur;
   const timeText = formatDuration(cur) + ' / ' + formatDuration(dur);
 
-  // 1. Update Global Player Bar
   const gp = document.getElementById('omaGlobalPlayer');
   if (gp && !gp.hidden) {
     const gpBtn = gp.querySelector('#gpPlayBtn');
@@ -552,7 +524,6 @@ function syncAllPlayerViews() {
     if (gpWave) drawWaveformCanvas(gpWave, trackKey, ratio, omaPlayer.isPlaying);
   }
 
-  // 2. Update Modal Deck if open and matching or active
   const modalDeck = document.getElementById('modalAudioDeck');
   if (modalDeck) {
     const deckKey = modalDeck.getAttribute('data-track-key') || '';
@@ -567,14 +538,11 @@ function syncAllPlayerViews() {
     if (deckBtn) deckBtn.textContent = activePlaying ? '❚❚' : '▶';
     if (deckScrub) deckScrub.value = String(Math.round(activeRatio * 1000));
     if (deckTime) {
-      deckTime.textContent = isThisDeck
-        ? timeText
-        : ('0:00 / ' + formatDuration(deckDur));
+      deckTime.textContent = isThisDeck ? timeText : ('0:00 / ' + formatDuration(deckDur));
     }
     if (deckWave) drawWaveformCanvas(deckWave, deckKey || 'OMA', activeRatio, activePlaying);
   }
 
-  // 3. Update inline table & tracklist buttons
   document.querySelectorAll('.inline-play-btn').forEach((btn) => {
     const k = btn.getAttribute('data-track-key');
     const playing = Boolean(k && k === trackKey && omaPlayer.isPlaying);
@@ -589,8 +557,6 @@ function assetPanel(entity, row, assets = {}, tracklist = []) {
   const thumbUrl = art && art.url ? art.url : (artId ? coverUrl({ artwork_id: artId }, false) : coverUrl(row, false));
   const fullUrl = art && art.url ? art.url : (artId ? coverUrl({ artwork_id: artId }, true) : coverUrl(row, true));
   const editable = sample || (editClient === row.cliente_id || (typeof isGlobalAdmin !== 'undefined' && isGlobalAdmin));
-  const isrc = row.isrc_normalized || row.isrc_original || '';
-  const upc = row.upc_ean || '';
   const ownerId = entity === 'release' ? row.uscita_id : row.registrazione_id;
   const activeTrack = entity === 'recording' ? row : (tracklist && tracklist.length ? tracklist[0] : row);
   const audioInfo = resolveAudioInfo(activeTrack, entity === 'recording' ? assets : {});
@@ -599,11 +565,11 @@ function assetPanel(entity, row, assets = {}, tracklist = []) {
   const heightLabel = (art && art.properties && art.properties.height) || 640;
 
   let html = '<section class="asset-section">';
-  html += '<div class="cover-frame" id="modalCoverFrame" data-full-url="' + esc(fullUrl || thumbUrl) + '" data-title="' + esc(row.titolo || ownerId) + '" title="Click to open 640×640 HD Lightbox">';
+  html += '<div class="cover-frame" id="modalCoverFrame" data-full-url="' + esc(fullUrl || thumbUrl) + '" data-title="' + esc(row.titolo || ownerId) + '" title="Click to open HD Lightbox">';
   if (thumbUrl) {
     html += '<img alt="Cover artwork" src="' + esc(thumbUrl) + '" data-art-src="' + esc(thumbUrl) + '" data-art-full="' + esc(fullUrl || thumbUrl) + '" data-art-title="' + esc(row.titolo || ownerId) + '">';
   } else {
-    html += '<img alt="Generated studio cover" src="' + esc(demoCover(row.titolo || ownerId, 1)) + '">';
+    html += '<img alt="Studio cover placeholder" src="' + esc(demoCover(row.titolo || ownerId, 1)) + '">';
   }
   html += '<span class="cover-zoom-hint">🔍 Zoom HD (' + esc(widthLabel) + '×' + esc(heightLabel) + ')</span>';
   html += '</div>';
@@ -612,48 +578,41 @@ function assetPanel(entity, row, assets = {}, tracklist = []) {
   html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">';
   html += '<h2 style="margin:0;font-size:20px">Artwork & Master Media</h2>';
   html += '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">';
-  html += '<span class="pill" data-tone="success">' + esc(widthLabel) + ' × ' + esc(heightLabel) + ' HD</span>';
+  html += '<span class="pill" data-tone="' + (art || artId ? 'success' : 'warning') + '">' + (art || artId ? (esc(widthLabel) + ' × ' + esc(heightLabel) + ' Verified') : 'Placeholder Cover') + '</span>';
   html += '<button type="button" id="zoomCoverBtn" style="font-size:11.5px;padding:4px 10px">🔍 Lightbox</button>';
   html += '</div></div>';
 
   if (art) {
-    html += '<p class="asset-meta" style="color:var(--ink-secondary);font-size:12px;margin:4px 0 10px">' + esc(art.name) + ' · RGB JPEG Verified</p>';
+    html += '<p class="asset-meta" style="color:var(--ink-secondary);font-size:12px;margin:4px 0 10px">' + esc(art.name) + ' · SHA-256 verified RGB JPEG</p>';
   } else if (artId) {
-    html += '<p class="asset-meta" style="color:var(--ink-secondary);font-size:12px;margin:4px 0 10px">Spotify HD Cover (' + esc(artId) + ') · 640 × 640 px</p>';
+    html += '<p class="asset-meta" style="color:var(--ink-secondary);font-size:12px;margin:4px 0 10px">Archived Cover (' + esc(artId) + ')</p>';
   } else {
-    html += '<p class="asset-meta" style="color:var(--muted);font-size:12px;margin:4px 0 10px">Studio generative cover active · ready for Spotify HD or JPEG ingestion.</p>';
+    html += '<p class="asset-meta" style="color:var(--muted);font-size:12px;margin:4px 0 10px">No label JPEG uploaded yet. Upload an RGB JPEG to attach verified cover art.</p>';
   }
 
-  // Rapid Multimedia Sync & Upload Toolbar
-  html += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">';
-  html += '<button type="button" class="btn-spotify" data-sync-spotify="1" data-entity="' + esc(entity) + '" data-owner="' + esc(ownerId) + '" data-code="' + esc(isrc || upc) + '">🟢 Sync Spotify</button>';
-  if (entity === 'recording' || isrc) {
-    html += '<button type="button" class="btn-ytmusic" data-sync-youtube="1" data-isrc="' + esc(isrc) + '" data-rec="' + esc(row.registrazione_id || ownerId) + '">⚡ Fetch YouTube Music Audio</button>';
-  }
   if (editable) {
-    html += '<label class="picker">Choose JPEG<input type="file" data-upload="artwork" accept="image/jpeg,.jpg,.jpeg"></label>';
+    html += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">';
+    html += '<label class="picker">⬆ Upload Cover JPEG<input type="file" data-upload="artwork" accept="image/jpeg,.jpg,.jpeg"></label>';
     if (entity === 'recording') {
-      html += '<label class="picker">Choose audio file<input type="file" data-upload="audio"></label>';
+      html += '<label class="picker">⬆ Upload Audio Master (WAV/FLAC/MP3)<input type="file" data-upload="audio"></label>';
     }
+    if (entity === 'release' && typeof openEmitZavModal === 'function') {
+      html += '<button type="button" class="primary" id="emitZavFromRelease" style="padding:7px 12px;font-size:12px">◈ Emit .zav Package</button>';
+    }
+    html += '</div>';
   }
-  html += '</div>';
 
-  // OMA Studio Audio Player / Preview Deck (Active in both Recordings and Releases!)
   html += '<div class="audio-player-box" id="modalAudioDeck" data-track-key="' + esc(trackKey) + '" data-duration="' + esc(audioInfo.durationSec) + '">';
   html += '<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">';
   html += '<span style="font-size:11.5px;font-weight:700;color:var(--ink);text-transform:uppercase;letter-spacing:0.06em" id="modalDeckTitle">' +
-    (entity === 'release' ? ('Release Audio Preview · ' + esc(activeTrack.titolo || row.titolo)) : ('Master Audio Stream · ' + esc(row.titolo))) +
+    (entity === 'release' ? ('Release Track Transport · ' + esc(activeTrack.titolo || row.titolo)) : ('Master Audio Transport · ' + esc(row.titolo))) +
     '</span>';
-  if (audioInfo.hasLocalStream) {
-    html += '<span class="pill" data-tone="accent" id="modalDeckBadge">' + esc(audioInfo.codecLabel) + '</span>';
-  } else {
-    html += '<span class="pill" data-tone="warning" id="modalDeckBadge">Studio Preview · Ready for YT Sync</span>';
-  }
+  html += '<span class="pill" data-tone="' + (audioInfo.hasLocalStream ? 'success' : 'warning') + '" id="modalDeckBadge">' + esc(audioInfo.codecLabel) + '</span>';
   html += '</div>';
 
   html += '<div class="studio-deck">';
   html += '<div class="studio-deck-controls">';
-  html += '<button type="button" class="deck-play-btn" id="modalDeckPlayBtn" aria-label="Play or pause preview">▶</button>';
+  html += '<button type="button" class="deck-play-btn" id="modalDeckPlayBtn" aria-label="Play or pause master">▶</button>';
   html += '<div class="deck-wave-wrap">';
   html += '<canvas class="oma-waveform" id="modalDeckWaveform" height="36" title="Click waveform to scrub"></canvas>';
   html += '<input type="range" class="oma-scrub" id="modalDeckScrub" min="0" max="1000" value="0" aria-label="Audio scrub timeline">';
@@ -686,10 +645,8 @@ function bindAssets(entity, row, assets = {}, tracks = []) {
   const owner = row[entity === 'release' ? 'uscita_id' : 'registrazione_id'];
   const feedback = $('assetStatus');
 
-  // Hydrate authenticated artwork images inside modal
   hydrateMediaElements($('body'));
 
-  // Bind Cover Lightbox Zoom
   const coverFrame = $('modalCoverFrame');
   const zoomBtn = $('zoomCoverBtn');
   const openZoom = () => {
@@ -700,7 +657,11 @@ function bindAssets(entity, row, assets = {}, tracks = []) {
   if (coverFrame) coverFrame.onclick = openZoom;
   if (zoomBtn) zoomBtn.onclick = openZoom;
 
-  // Bind Modal Studio Audio Deck
+  const emitBtn = $('emitZavFromRelease');
+  if (emitBtn && typeof openEmitZavModal === 'function') {
+    emitBtn.onclick = () => openEmitZavModal({ release_ids: [row.uscita_id] });
+  }
+
   let deckTrack = entity === 'recording' ? row : (tracks && tracks.length ? { ...tracks[0], artwork_id: tracks[0].artwork_id || row.artwork_id } : row);
   const deckPlayBtn = $('modalDeckPlayBtn');
   const deckScrub = $('modalDeckScrub');
@@ -724,12 +685,10 @@ function bindAssets(entity, row, assets = {}, tracks = []) {
   }
   if (deckScrub) {
     deckScrub.oninput = (e) => {
-      const ratio = Number(e.target.value) / 1000;
-      seekTrackRatio(ratio);
+      seekTrackRatio(Number(e.target.value) / 1000);
     };
   }
 
-  // Bind per-track Play buttons inside Release Tracklist or Work Linked Recordings
   $('body').querySelectorAll('.track-play-btn').forEach((btn) => {
     btn.onclick = (e) => {
       e.stopPropagation();
@@ -743,29 +702,12 @@ function bindAssets(entity, row, assets = {}, tracks = []) {
         modalDeck.setAttribute('data-track-key', tk);
         modalDeck.setAttribute('data-duration', String(dur));
         const titleEl = $('modalDeckTitle');
-        if (titleEl) titleEl.textContent = 'Track Preview · ' + (t.titolo || tk);
+        if (titleEl) titleEl.textContent = 'Track Transport · ' + (t.titolo || tk);
       }
       toggleTrackPlayback(t, {});
     };
   });
 
-  // Bind Rapid Sync Buttons ("Sync Spotify" & "Fetch YouTube Music Audio")
-  $('body').querySelectorAll('[data-sync-spotify]').forEach((btn) => {
-    btn.onclick = () => {
-      if (typeof triggerSpotifySync === 'function') {
-        triggerSpotifySync(entity, owner, btn.getAttribute('data-code') || '', row);
-      }
-    };
-  });
-  $('body').querySelectorAll('[data-sync-youtube]').forEach((btn) => {
-    btn.onclick = () => {
-      if (typeof triggerYouTubeSync === 'function') {
-        triggerYouTubeSync(btn.getAttribute('data-isrc') || '', btn.getAttribute('data-rec') || owner, row);
-      }
-    };
-  });
-
-  // Bind File Upload Pickers
   $('body').querySelectorAll('[data-upload]').forEach((input) => {
     input.onchange = async () => {
       const file = input.files[0];
@@ -796,7 +738,7 @@ function bindAssets(entity, row, assets = {}, tracks = []) {
             : ('api/media?' + new URLSearchParams(query));
           const r = await fetch(uploadUrl, {
             method: 'POST',
-            headers: getAuthHeaders(),
+            headers: getAuthHeaders({ 'Content-Type': file.type || 'application/octet-stream' }),
             body: file
           });
           const result = await r.json();
@@ -806,7 +748,7 @@ function bindAssets(entity, row, assets = {}, tracks = []) {
         await load();
         await details(row, true);
         if ($('assetStatus')) {
-          $('assetStatus').textContent = sample ? 'Updated in this preview.' : 'Original received · queued for archive.';
+          $('assetStatus').textContent = sample ? 'Updated in this preview.' : 'Original verified & queued in OMA archive.';
         }
       } catch (error) {
         feedback.textContent = error.message;
@@ -821,23 +763,24 @@ function bindAssets(entity, row, assets = {}, tracks = []) {
 }
 
 function packageForm(row) {
-  modal('Prepare DDEX test package', '<form id="packageForm"><p>ERN 4.3.2 · Subscription streaming · WAV PCM 16/24-bit or FLAC and JPEG artwork.</p><div class="fields"><label>Sender DPID<input name="sender" required placeholder="PADPIDA…"></label><label>Recipient DPID<input name="recipient" required placeholder="PADPIDA…"></label></div><div class="fields"><label>Test territory<input name="territory" required minlength="2" maxlength="2" placeholder="IT"></label><label>Deal start date<input name="start" type="date" required></label></div><output></output><button class="primary">Download test package</button></form>');
+  modal('Prepare DDEX ERN 4.3.2 package', '<form id="packageForm"><p class="note">ERN 4.3.2 XMLSchema validated · Subscription streaming · WAV PCM 16/24-bit or FLAC + RGB JPEG artwork.</p><div class="fields"><label>Sender DPID<input name="sender" required value="PADPIDAOMATEST"></label><label>Recipient DPID<input name="recipient" required value="PADPIDADSPTEST"></label></div><div class="fields"><label>Deal territory (ISO-2)<input name="territory" required minlength="2" maxlength="2" value="IT"></label><label>Deal start date<input name="start" type="date" required></label></div><output></output><button class="primary" type="submit">Download ERN 4.3.2 ZIP</button></form>');
   const form = $('packageForm');
-  form.elements.start.value = row.data_uscita || '';
+  form.elements.start.value = row.data_uscita || new Date().toISOString().slice(0, 10);
   form.onsubmit = async (e) => {
     e.preventDefault();
     const out = form.querySelector('output');
     const button = form.querySelector('button');
     button.disabled = true;
-    out.textContent = 'Preparing XML and verifying resources…';
+    out.textContent = 'Validating ERN 4.3.2 XMLSchema & packaging resources…';
     try {
       const r = await jsonPost('ern-test', { ...Object.fromEntries(new FormData(form)), release_id: row.uscita_id });
+      const pkgSha = r.headers.get('X-Package-SHA256') || '';
       const a = document.createElement('a');
       a.href = URL.createObjectURL(await r.blob());
-      a.download = 'OMA-' + row.uscita_id + '-test.zip';
+      a.download = 'OMA-ERN-' + row.uscita_id + '.zip';
       a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 60000);
-      out.textContent = 'Test package prepared. No delivery has been sent.';
+      out.textContent = 'ERN 4.3.2 ZIP downloaded.' + (pkgSha ? (' SHA-256: ' + pkgSha) : '');
     } catch (error) {
       out.textContent = error.message;
     } finally {
@@ -847,7 +790,7 @@ function packageForm(row) {
 }
 
 function releaseEditor(existing = null, tracks = [], distribution = {}) {
-  modal(existing ? 'Edit release' : 'New release', '<form id="releaseForm"><label>Release title<input name="title" required></label><div class="fields"><label>Release type<select name="type"><option>Album</option><option>EP</option><option>Single</option></select></label><label>Barcode<input name="barcode"></label><label>Release date<input type="date" name="date"></label></div><div class="fields"><label>Release artist<input name="artist"></label><label>Label<input name="label"></label><label>Genre<input name="genre"></label></div><h2>Tracklist</h2><label>Find recordings by title, ID or ISRC<input type="search" id="findTrack" autocomplete="off"></label><div id="matches"></div><ol id="ordered"></ol><output></output><button class="primary">Save release</button></form>');
+  modal(existing ? 'Edit release' : 'New release', '<form id="releaseForm"><label>Release title<input name="title" required></label><div class="fields"><label>Release type<select name="type"><option>Album</option><option>EP</option><option>Single</option></select></label><label>Barcode (UPC/EAN)<input name="barcode"></label><label>Release date<input type="date" name="date"></label></div><div class="fields"><label>Release artist<input name="artist"></label><label>Label<input name="label"></label><label>Genre<input name="genre"></label></div><h2>Tracklist</h2><label>Find recordings by title, ID or ISRC<input type="search" id="findTrack" autocomplete="off"></label><div id="matches"></div><ol id="ordered"></ol><output></output><button class="primary" type="submit">Save release</button></form>');
   const f = $('releaseForm');
   const releaseId = existing?.uscita_id || crypto.randomUUID();
   const ordered = tracks.map((t) => ({ recording: t.registrazione_id, title: t.titolo, disc: t.disco || 1 }));
@@ -897,7 +840,7 @@ function releaseEditor(existing = null, tracks = [], distribution = {}) {
       for (const r of matches.slice(0, 10)) {
         const b = document.createElement('button');
         b.type = 'button';
-        b.textContent = 'Add ' + r.titolo + ' · ' + r.isrc_normalized;
+        b.textContent = '+ ' + r.titolo + ' · ' + r.isrc_normalized;
         b.onclick = () => {
           ordered.push({ recording: r.registrazione_id, title: r.titolo, disc: ordered.at(-1)?.disc || 1 });
           draw();

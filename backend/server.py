@@ -6,7 +6,10 @@ import ftplib
 from distribution import asset_summary, decorate, upload, save_release, media_root
 from auth import authenticate_request, verify_client_access, generate_session_token
 from cwr_engine import build_cwr_v22_payload, parse_cwr_ack, apply_ack_to_database, compute_cwr_share
+from zav_api import enrich_overview_metrics, handle_extended_get, handle_extended_post
+import hashlib
 import os
+import time
 import sqlite3
 import urllib.parse
 from pathlib import Path
@@ -52,24 +55,28 @@ class OMARequestHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
         pass
 
+    CORS_ALLOW_HEADERS = "Content-Type, Authorization, X-OMA-Client, X-OMA-User, X-OMA-Token, X-OMA-Role, Range"
+    CORS_EXPOSE_HEADERS = "Content-Range, Accept-Ranges, Content-Disposition, X-Package-SHA256, X-Payload-SHA256"
+
+    def send_cors_headers(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Private-Network", "true")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", self.CORS_ALLOW_HEADERS)
+        self.send_header("Access-Control-Expose-Headers", self.CORS_EXPOSE_HEADERS)
+
     def send_json(self, data, status=200):
         body = json.dumps(data, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
         self.send_header("Content-Type", "application/json; charset=utf-8")
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Private-Network", "true")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-OMA-Client, X-OMA-Role")
+        self.send_cors_headers()
         self.send_header("Content-Length", str(len(body)))
         self.end_headers()
         self.wfile.write(body)
 
     def do_OPTIONS(self):
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Private-Network", "true")
-        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type, X-OMA-Client, X-OMA-Role")
+        self.send_cors_headers()
         self.end_headers()
 
     def do_GET(self):
@@ -137,6 +144,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     self.send_error(404)
                     return
                 self.send_response(200)
+                self.send_cors_headers()
                 self.send_header("Content-Type", "image/jpeg")
                 self.send_header("Cache-Control", "private, max-age=86400")
                 self.send_header("Content-Length", str(len(img_bytes)))
@@ -209,6 +217,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                             return
                         content_length = (end - start) + 1
                         self.send_response(206, "Partial Content")
+                        self.send_cors_headers()
                         self.send_header("Content-Type", ctype)
                         self.send_header("Accept-Ranges", "bytes")
                         self.send_header("Content-Range", f"bytes {start}-{end}/{total_size}")
@@ -230,6 +239,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                         pass
 
                 self.send_response(200)
+                self.send_cors_headers()
                 self.send_header("Content-Type", ctype)
                 self.send_header("Accept-Ranges", "bytes")
                 self.send_header("Content-Length", str(total_size))
@@ -278,20 +288,22 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                 clients = rows_to_list(cur.execute("SELECT c.*, cat.catalogo_id FROM clients c LEFT JOIN catalogs cat ON c.cliente_id = cat.cliente_id ORDER BY c.cliente_id").fetchall())
                 guide = rows_to_list(cur.execute("SELECT * FROM guide_notes ORDER BY id").fetchall())
 
+                metrics_payload = enrich_overview_metrics(conn, client_filter, {
+                    "total_recordings": total_rec,
+                    "total_works": total_works,
+                    "total_releases": total_rel,
+                    "total_subjects": total_subj,
+                    "pending_iswc_works": pending_iswc,
+                    "medley_recordings": medley_count,
+                    "cover_recordings": cover_count,
+                    "pending_approvals": pending_approvals
+                })
+
                 self.send_json({
                     "active_client": client_filter,
                     "edit_client": getattr(self.server,"edit_client",None) or self.headers.get("X-OMA-Client") or (client_filter if client_filter != "ALL" else "C-00001"),
                     "admin_global": "Giacomo Zavattoni",
-                    "metrics": {
-                        "total_recordings": total_rec,
-                        "total_works": total_works,
-                        "total_releases": total_rel,
-                        "total_subjects": total_subj,
-                        "pending_iswc_works": pending_iswc,
-                        "medley_recordings": medley_count,
-                        "cover_recordings": cover_count,
-                        "pending_approvals": pending_approvals
-                    },
+                    "metrics": metrics_payload,
                     "royalty_summary": royalty_totals,
                     "clients": clients,
                     "guide": guide
@@ -670,6 +682,9 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                 self.send_json({"error":"Use the publishing register. Prepare recipient-specific CWR files only at filing time."},410)
                 return
 
+            if handle_extended_get(self, conn, path, qs, client_filter, user_auth, DB_PATH):
+                return
+
             self.send_json({"error": "Endpoint non trovato", "path": path}, 404)
         finally:
             conn.close()
@@ -810,7 +825,15 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                             return
 
                     with tempfile.NamedTemporaryFile(prefix="ern-pkg-", suffix=".zip") as tmp_pkg:
-                        build(conn, media_root(DB_PATH), client, rel_id, payload, tmp_pkg)
+                        local_xsd = Path(BASE_DIR) / "schemas" / "ddex-432" / "release-notification.xsd"
+                        prev_xsd_env = os.environ.get("OMA_ERN_XSD")
+                        if not prev_xsd_env and local_xsd.is_file():
+                            os.environ["OMA_ERN_XSD"] = str(local_xsd)
+                        try:
+                            build(conn, media_root(DB_PATH), client, rel_id, payload, tmp_pkg)
+                        finally:
+                            if prev_xsd_env is None:
+                                os.environ.pop("OMA_ERN_XSD", None)
                         tmp_pkg.flush()
                         tmp_pkg.seek(0)
                         pkg_bytes = tmp_pkg.read()
@@ -827,6 +850,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                                 }, 403)
                                 return
                         self.send_response(200)
+                        self.send_cors_headers()
                         self.send_header("Content-Type", "application/zip")
                         self.send_header("Content-Disposition", f'attachment; filename="OMA-ERN-{rel_id}.zip"')
                         self.send_header("X-Package-SHA256", pkg_sha256)
@@ -876,6 +900,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                         return
                         
                 self.send_response(200)
+                self.send_cors_headers()
                 self.send_header("Content-Type", "text/plain; charset=ascii")
                 self.send_header("Content-Disposition", f'attachment; filename="{cwr_pkg["filename"]}"')
                 self.send_header("X-Payload-SHA256", cwr_pkg["payload_sha256"])
@@ -951,6 +976,9 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                         "message": "Riga con ISRC ignoto (ZZUNK9999999) isolata nello stato 'Sospesa': compare nella quadratura (100,00 € sospesi) e resta fuori dagli importi pubblicati dei beneficiari (145,00 € / 55,00 € invariati)."
                     })
                     return
+
+            if handle_extended_post(self, path, payload, client, user_auth, DB_PATH):
+                return
 
             self.send_json({"error": "Azione POST non supportata"}, 404)
         finally:

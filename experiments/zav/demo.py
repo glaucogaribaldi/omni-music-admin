@@ -3,7 +3,12 @@ import argparse
 from datetime import date
 import json
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
+
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
 
 from draft import read_draft, write_draft
 from mandates import project

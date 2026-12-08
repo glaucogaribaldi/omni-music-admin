@@ -2,8 +2,13 @@ import json
 import unittest
 from datetime import date
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 from zipfile import ZipFile
+
+_HERE = str(Path(__file__).resolve().parent)
+if _HERE not in sys.path:
+    sys.path.insert(0, _HERE)
 
 from demo import example
 from draft import read_draft, write_draft

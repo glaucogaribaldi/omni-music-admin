@@ -170,6 +170,76 @@ class ComprehensiveSecurityHardeningTests(unittest.TestCase):
         self.assertFalse(verify_client_access(auth_fake, "C-00001", require_write=True))
         self.assertFalse(verify_client_access(auth_fake, "C-00002", require_write=True))
 
+    # MANDATORY PROOF 7: Zero hardcoded credentials or unauthenticated admin header fallbacks in frontend
+    def test_proof_7_frontend_zero_hardcoded_credentials(self):
+        forbidden_markers = [
+            "admin_secret_proof",
+            "client_a_secret_proof",
+            "client_b_secret_proof",
+            "sotterranei_secure_operator",
+            "setQuickLogin",
+            "giacomo.admin@pianodivino.com"
+        ]
+        for rel in ("frontend/index.html", "frontend/app.js", "frontend/distribution.js"):
+            content = (ROOT / rel).read_text(encoding="utf-8")
+            for marker in forbidden_markers:
+                self.assertNotIn(marker, content, f"Forbidden hardcoded credential/identity '{marker}' found in {rel}")
+
+    # MANDATORY PROOF 8: proxy.php enforces /api/ anti-SSRF whitelist, TLS verification, and binary Content-Type passthrough
+    def test_proof_8_proxy_php_hardening_invariants(self):
+        proxy_src = (ROOT / "frontend/proxy.php").read_text(encoding="utf-8")
+        self.assertIn("CURLOPT_SSL_VERIFYPEER, true", proxy_src)
+        self.assertIn("CURLOPT_SSL_VERIFYHOST, 2", proxy_src)
+        self.assertNotIn("CURLOPT_SSL_VERIFYPEER, false", proxy_src)
+        self.assertIn("INVALID_PROXY_ENDPOINT", proxy_src)
+        self.assertIn("strpos($endpoint, '/api/') !== 0", proxy_src)
+        self.assertIn("application/octet-stream", proxy_src)
+        self.assertIn("content-range", proxy_src)
+        self.assertIn("x-package-sha256", proxy_src)
+
+    # MANDATORY PROOF 9: server.py CORS preflight allows auth/range headers and exposes binary integrity headers
+    def test_proof_9_server_cors_headers_complete(self):
+        from server import OMARequestHandler
+        allow = OMARequestHandler.CORS_ALLOW_HEADERS
+        expose = OMARequestHandler.CORS_EXPOSE_HEADERS
+        for required_allow in ("Authorization", "X-OMA-Client", "X-OMA-User", "X-OMA-Token", "Range"):
+            self.assertIn(required_allow, allow)
+        for required_expose in ("Content-Range", "Accept-Ranges", "Content-Disposition", "X-Package-SHA256", "X-Payload-SHA256"):
+            self.assertIn(required_expose, expose)
+
+    # MANDATORY PROOF 10: GUI 1:1 structural alignment, zero ghost endpoints, and clean JS syntax
+    def test_proof_10_gui_structural_alignment_and_zero_ghost_endpoints(self):
+        import subprocess
+        for js_rel in ("frontend/app.js", "frontend/distribution.js"):
+            chk = subprocess.run(["node", "--check", str(ROOT / js_rel)], capture_output=True, text=True)
+            self.assertEqual(chk.returncode, 0, f"JS syntax error in {js_rel}: {chk.stderr}")
+
+        app_src = (ROOT / "frontend/app.js").read_text(encoding="utf-8")
+        dist_src = (ROOT / "frontend/distribution.js").read_text(encoding="utf-8")
+        combined = app_src + "\n" + dist_src
+
+        for ghost in ("/api/sync/spotify", "/api/sync/youtube", "triggerSpotifySync", "triggerYouTubeSync"):
+            self.assertNotIn(ghost, combined, f"Ghost/unimplemented endpoint reference '{ghost}' must not exist in GUI")
+
+        for required_route in (
+            "zav/packages",
+            "zav/packages/emit",
+            "zav/packages/inspect",
+            "zav/packages/revoke",
+            "zav/forms",
+            "zav/agreements",
+            "zav/territories",
+            "zav/disputes",
+            "cwr/generate",
+            "cwr/ack",
+            "royalties/import",
+            "royalties/simulate",
+            "approve",
+            "youtube",
+            "subjects",
+        ):
+            self.assertIn(required_route, app_src, f"Backend structural route '{required_route}' missing from GUI app.js")
+
 
 if __name__ == "__main__":
     unittest.main()

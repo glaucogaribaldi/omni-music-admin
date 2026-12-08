@@ -188,6 +188,228 @@ class HttpIntegrationLiveTests(unittest.TestCase):
         self.assertIn("quarantined", resp["updates"]["error"])
         self.assertEqual(len(resp["updates"]["updated_works"]), 0)
 
+    def _login(self, uid, pwd):
+        st, d = self._http_request("POST", "/api/auth/login", {"user_id": uid, "password": pwd})
+        self.assertEqual(st, 200)
+        return d["token"]
+
+    def test_live_http_6_zav_package_emit_inspect_download_and_revoke(self):
+        token_a = self._login("test.client_a@ephemeral.internal", self.ephemeral_client_a_pass)
+        token_b = self._login("test.client_b@ephemeral.internal", self.ephemeral_client_b_pass)
+        token_admin = self._login("test.admin@ephemeral.internal", self.ephemeral_admin_pass)
+        hdr_a = {"Authorization": f"Bearer {token_a}", "X-OMA-Client": "C-00001"}
+        hdr_b = {"Authorization": f"Bearer {token_b}", "X-OMA-Client": "C-00002"}
+        hdr_adm = {"Authorization": f"Bearer {token_admin}", "X-OMA-Client": "C-00001"}
+
+        # 1. Emit v1 Full (.zav) with ERN 4.3.2 XSD + CWR v2.2 double-check gate
+        st, emitted = self._http_request("POST", "/api/zav/packages/emit", {
+            "package_id": "ZAV-HTTP-001",
+            "package_type": "full",
+            "release_ids": ["U-00001"],
+            "work_ids": ["O-00001"],
+            "recipient": "PARTNER-FR-01",
+            "territory": "FR"
+        }, headers=hdr_a)
+        self.assertEqual(st, 201, f"Emit failed: {emitted}")
+        self.assertEqual(emitted["revision"], 1)
+        self.assertEqual(len(emitted["receipts"]), 2)
+        self.assertTrue(all(r["is_valid"] for r in emitted["receipts"]))
+
+        # 2. Emit v2 Delta (.zavdelta) -> auto-increments revision to 2, 0 audio bytes
+        st2, emitted_delta = self._http_request("POST", "/api/zav/packages/emit", {
+            "package_id": "ZAV-HTTP-001",
+            "package_type": "delta",
+            "release_ids": ["U-00001"],
+            "work_ids": ["O-00001"],
+            "recipient": "PARTNER-FR-01"
+        }, headers=hdr_a)
+        self.assertEqual(st2, 201)
+        self.assertEqual(emitted_delta["revision"], 2)
+        self.assertLess(emitted_delta["byte_size"], emitted["byte_size"])
+
+        # 3. Check live status from rev 1 -> update_available (latest_revision == 2)
+        st_stat, stat_info = self._http_request("GET", "/api/zav/packages/ZAV-HTTP-001/status?client_revision=1", headers=hdr_a)
+        self.assertEqual(st_stat, 200)
+        self.assertEqual(stat_info["status"], "update_available")
+        self.assertEqual(stat_info["latest_revision"], 2)
+
+        # 4. Inspect rev 1 via Workstation Decoder endpoint
+        st_ins, ins_data = self._http_request("POST", "/api/zav/packages/inspect", {
+            "package_id": "ZAV-HTTP-001",
+            "revision": 1
+        }, headers=hdr_a)
+        self.assertEqual(st_ins, 200)
+        self.assertTrue(ins_data["is_signature_valid"])
+        self.assertFalse(ins_data["is_revoked"])
+
+        # 5. Cross-tenant isolation: Client B blocked from downloading Client A's ZAV package (403)
+        st_dl_b, _ = self._http_request("GET", "/api/zav/packages/ZAV-HTTP-001/1/download", headers=hdr_b)
+        self.assertEqual(st_dl_b, 403)
+
+        # 6. Authorized binary download for Client A verifies exact SHA-256 header & bytes
+        import hashlib
+        dl_req = urllib.request.Request(f"{self.base_url}/api/zav/packages/ZAV-HTTP-001/1/download", headers=hdr_a)
+        with urllib.request.urlopen(dl_req, timeout=5) as dl_resp:
+            raw_zip = dl_resp.read()
+            self.assertEqual(dl_resp.status, 200)
+            self.assertEqual(dl_resp.headers.get("X-Package-SHA256"), emitted["package_sha256"])
+            self.assertEqual(hashlib.sha256(raw_zip).hexdigest(), emitted["package_sha256"])
+
+        # 7. Non-admin cannot revoke (403); Global Admin revokes rev 1 -> status becomes revoked
+        st_rev_deny, _ = self._http_request("POST", "/api/zav/packages/revoke", {
+            "package_id": "ZAV-HTTP-001", "revision": 1, "reason": "Test attempt"
+        }, headers=hdr_a)
+        self.assertEqual(st_rev_deny, 403)
+
+        st_rev_ok, rev_res = self._http_request("POST", "/api/zav/packages/revoke", {
+            "package_id": "ZAV-HTTP-001", "revision": 1, "reason": "Superseded by v2 mandate"
+        }, headers=hdr_adm)
+        self.assertEqual(st_rev_ok, 200)
+        self.assertEqual(rev_res["state"], "revoked")
+
+    def test_live_http_7_agreements_territorial_map_and_soulbound_nft(self):
+        token_a = self._login("test.client_a@ephemeral.internal", self.ephemeral_client_a_pass)
+        hdr_a = {"Authorization": f"Bearer {token_a}", "X-OMA-Client": "C-00001"}
+
+        # 1. Verify official 7 forms endpoint & tenant subjects
+        st_f, forms = self._http_request("GET", "/api/zav/forms", headers=hdr_a)
+        self.assertEqual(st_f, 200)
+        self.assertEqual(len(forms["forms"]), 7)
+
+        st_s, subjs = self._http_request("GET", "/api/subjects?limit=5", headers=hdr_a)
+        self.assertEqual(st_s, 200)
+        self.assertGreaterEqual(len(subjs["items"]), 2)
+        p1, p2 = subjs["items"][0]["soggetto_id"], subjs["items"][1]["soggetto_id"]
+
+        # 2. Propose SUB agreement -> Update terms (v2) -> Partner accepts v2 -> Grant FR,BE,LU -> Mint ERC-5192 NFT
+        st_p, prop = self._http_request("POST", "/api/zav/agreements", {
+            "action": "propose",
+            "agreement_id": "AGR-HTTP-SUB-1",
+            "form_type": "SUB",
+            "initiator_id": p1,
+            "partner_id": p2,
+            "effective_from": "2026-01-01",
+            "effective_to": "2028-12-31",
+            "terms": {"commission_pct": 15, "territories": "FR,BE"}
+        }, headers=hdr_a)
+        self.assertEqual(st_p, 201)
+        self.assertEqual(prop["version"], 1)
+
+        st_u, upd = self._http_request("POST", "/api/zav/agreements", {
+            "action": "update_terms",
+            "agreement_id": "AGR-HTTP-SUB-1",
+            "terms": {"commission_pct": 12.5, "territories": "FR,BE,LU"}
+        }, headers=hdr_a)
+        self.assertEqual(st_u, 200)
+        self.assertEqual(upd["version"], 2)
+
+        st_acc, acc = self._http_request("POST", "/api/zav/agreements", {
+            "action": "accept",
+            "agreement_id": "AGR-HTTP-SUB-1",
+            "version": 2,
+            "partner_id": p2,
+            "on_date": "2026-02-01"
+        }, headers=hdr_a)
+        self.assertEqual(st_acc, 200)
+        self.assertEqual(acc["status"], "accepted")
+
+        st_g, grt = self._http_request("POST", "/api/zav/agreements", {
+            "action": "grant_right",
+            "agreement_id": "AGR-HTTP-SUB-1",
+            "agreement_version": 2,
+            "object_type": "work",
+            "object_id": "O-00001",
+            "right_type": "publishing_admin",
+            "grantor_id": p1,
+            "grantee_id": p2,
+            "territory_scope": "REGIONAL",
+            "territories_included": "FR,BE,LU",
+            "share_percent": 50.0,
+            "exclusive": True,
+            "valid_from": "2026-01-01",
+            "valid_to": "2028-12-31"
+        }, headers=hdr_a)
+        self.assertEqual(st_g, 201)
+
+        st_map, tmap = self._http_request("GET", "/api/zav/territories?object_id=O-00001&right_type=publishing_admin&date=2026-06-01", headers=hdr_a)
+        self.assertEqual(st_map, 200)
+        self.assertEqual(tmap["territories"]["FR"]["grantee_id"], p2)
+        self.assertIsNone(tmap["territories"]["IT"])
+
+        st_nft, nft = self._http_request("POST", "/api/zav/agreements", {
+            "action": "mint_nft",
+            "agreement_id": "AGR-HTTP-SUB-1",
+            "version": 2,
+            "owner_wallet": "0x71C7656EC7ab88b098defB751B7401B5f6d8976F"
+        }, headers=hdr_a)
+        self.assertEqual(st_nft, 201)
+        self.assertTrue(nft["is_locked"])
+
+    def test_live_http_8_dispute_room_and_royalty_csv_import(self):
+        token_a = self._login("test.client_a@ephemeral.internal", self.ephemeral_client_a_pass)
+        hdr_a = {"Authorization": f"Bearer {token_a}", "X-OMA-Client": "C-00001"}
+
+        # 1. Open neutral dispute room on 10% slice -> propose 6/4 retroactive -> unanimous approval -> durable instruction created
+        st_o, opened = self._http_request("POST", "/api/zav/disputes", {
+            "action": "open",
+            "case_id": "DSP-HTTP-01",
+            "initiator_id": "S-00001",
+            "object_type": "work",
+            "object_id": "O-00001",
+            "right_type": "publishing_admin",
+            "territories": ["BE"],
+            "period_from": "2026-01-01",
+            "disputed_share": 10.0,
+            "participants": ["S-00001", "S-00007"]
+        }, headers=hdr_a)
+        self.assertEqual(st_o, 201)
+        self.assertEqual(opened["unfrozen_catalog_share"], 90.0)
+
+        st_pr, prop = self._http_request("POST", "/api/zav/disputes", {
+            "action": "propose",
+            "case_id": "DSP-HTTP-01",
+            "proposer_id": "S-00001",
+            "shares_breakdown": {"Beneficiario A": 6.0, "Beneficiario B": 4.0},
+            "effective_mode": "retroactive",
+            "effective_date": "2026-01-01"
+        }, headers=hdr_a)
+        self.assertEqual(st_pr, 201)
+
+        st_ap, settled = self._http_request("POST", "/api/zav/disputes", {
+            "action": "approve",
+            "case_id": "DSP-HTTP-01",
+            "version": 1,
+            "party_id": "S-00007"
+        }, headers=hdr_a)
+        self.assertEqual(st_ap, 200)
+        self.assertEqual(settled["status"], "settled")
+        self.assertIn("durable_instruction", settled)
+
+        # 2. Import normalized CSV royalty statement & verify idempotent replay
+        csv_body = "isrc,netto_eur\nZZTST2600001,50.00\n"
+        st_imp1, imp1 = self._http_request("POST", "/api/royalties/import", {
+            "csv_text": csv_body,
+            "file_name": "july_test.csv",
+            "catalogo_id": "CAT-00001",
+            "provider": "Spotify",
+            "account": "acc-http-test",
+            "period": "2026-07"
+        }, headers=hdr_a)
+        self.assertEqual(st_imp1, 201)
+        self.assertFalse(imp1["idempotent_replay"])
+
+        st_imp2, imp2 = self._http_request("POST", "/api/royalties/import", {
+            "csv_text": csv_body,
+            "file_name": "july_test.csv",
+            "catalogo_id": "CAT-00001",
+            "provider": "Spotify",
+            "account": "acc-http-test",
+            "period": "2026-07"
+        }, headers=hdr_a)
+        self.assertEqual(st_imp2, 200)
+        self.assertTrue(imp2["idempotent_replay"])
+        self.assertEqual(imp1["import_id"], imp2["import_id"])
+
 
 if __name__ == "__main__":
     unittest.main()

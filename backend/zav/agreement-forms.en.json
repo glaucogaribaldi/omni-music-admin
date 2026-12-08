@@ -1,0 +1,147 @@
+{
+  "version": "0.1",
+  "language": "en",
+  "billing_party": "transaction_initiator",
+  "workflows": [
+    "new_agreement",
+    "register_signed_agreement"
+  ],
+  "forms": [
+    {
+      "id": "ROY",
+      "title": "Royalty Split Agreement",
+      "clause": "For the items listed below, the reporting party will account to each payee on the stated income basis. Ownership transfers, if any, are recorded under a separate grant.",
+      "fields": [
+        "Reporting party",
+        "Payee",
+        "Revenue stream",
+        "Gross or net receipts",
+        "Permitted deductions",
+        "Recoupment pool and priority",
+        "Rate on stated base (%)",
+        "Reporting period and payment deadline",
+        "Currency and FX rule",
+        "Audit or dispute window"
+      ],
+      "schedule": "Source item ID, payee ID, revenue stream, territory, income basis, share, valid from/to, priority",
+      "mapping": "OMA royalty ledger. DSR may supply actual usage/sales inputs under a supported recipient profile. The agreed percentage is never published as a usage report."
+    },
+    {
+      "id": "DST",
+      "title": "Digital Distribution Agreement",
+      "clause": "The rightsholder appoints the distributor to deliver the scheduled recordings to the named services for the agreed uses, territories and term.",
+      "fields": [
+        "Rightsholder",
+        "Distributor",
+        "Release and track IDs",
+        "DSPs and channels",
+        "Permitted uses and business models",
+        "Exclusive or non-exclusive",
+        "Availability, embargo and withdrawal dates",
+        "Commission and revenue basis",
+        "Delivery and takedown responsibilities",
+        "Reporting and settlement terms"
+      ],
+      "schedule": "Release ID, UPC/EAN, recording ID, ISRC, disc/track position, DSP, use, territory included/excluded, availability window",
+      "mapping": "DDEX ERN 4.3.2 release, resource and availability/deal data. Distribution commission and settlement rules stay private."
+    },
+    {
+      "id": "LIC",
+      "title": "Master Licence Agreement",
+      "clause": "The licensor grants the licensee the listed recording uses for the specified territories and term. All retained rights and any sublicensing authority are recorded below.",
+      "fields": [
+        "Licensor",
+        "Licensee",
+        "Back catalogue or new delivery",
+        "Recording IDs and ISRCs",
+        "Licensed uses and channels",
+        "Exclusivity",
+        "Territories and exclusions",
+        "Term and reversion",
+        "Sublicensing limits",
+        "Royalty basis, advance and recoupment",
+        "Release commitment"
+      ],
+      "schedule": "Recording ID, ISRC, licensed right, permitted use, territory, start/end, retained rights, sublicense authority",
+      "mapping": "DDEX ERN for resulting release availability where applicable. A neighbouring-rights claim requires a separate documented authority and a supported RDR-N profile."
+    },
+    {
+      "id": "OWN",
+      "title": "Master Ownership Transfer Agreement",
+      "clause": "The transferor assigns the scheduled interest in each master to the transferee at the effective date or on satisfaction of the stated condition.",
+      "fields": [
+        "Transferor",
+        "Transferee",
+        "Recording and ISRC",
+        "Current ownership (%)",
+        "Transfer basis: points of whole or percent of holding",
+        "Amount transferred",
+        "Resulting holdings",
+        "Effective condition and date",
+        "Existing licences and reservations",
+        "Price, currency and payment schedule",
+        "Historical income cut-off"
+      ],
+      "schedule": "Recording ID, current holder, incoming holder, territory, interest before, interest transferred, interest after, effective date",
+      "mapping": "Keep the recording ISRC. Apply eligible recording claims through RDR-N where supported and update ERN only for affected release data. Price and contractual proof remain private."
+    },
+    {
+      "id": "PUB",
+      "title": "Publishing Split and Assignment Agreement",
+      "clause": "For each scheduled work, the parties confirm the stated writer and publisher interests and identify exactly which rights or interests are assigned.",
+      "fields": [
+        "Agreement type: split confirmation or assignment",
+        "Writers and publishers with IPI where available",
+        "Work ID, title and ISWC if assigned",
+        "Performing, mechanical and synchronisation rights",
+        "Ownership vs collection shares",
+        "Prior, transferred and resulting shares",
+        "Territory and exclusions",
+        "Society and affiliation",
+        "Effective date",
+        "Reserved rights and consideration"
+      ],
+      "schedule": "Work ID, party ID, role, right type, ownership share, collection share, included/excluded territory, from/to, source agreement",
+      "mapping": "CWR 2.2 work registration or revision for supported recipient fields. Relevant writer/publisher and territorial collection records depend on the receiving profile. MWN only by agreement with the recipient."
+    },
+    {
+      "id": "SUB",
+      "title": "Territorial Sub-Publishing Agreement",
+      "clause": "The original publisher appoints the sub-publisher for the scheduled works, rights and territories under the source mandate for the stated term.",
+      "fields": [
+        "Original publisher",
+        "Sub-publisher and IPI",
+        "Source agreement and authority to delegate",
+        "Scheduled works",
+        "Administered rights",
+        "Territories and exclusions",
+        "Collection authority vs retained ownership",
+        "Collection share and administration commission",
+        "Term and post-term collections",
+        "Further delegation and limits"
+      ],
+      "schedule": "Work ID, parent mandate, publisher chain, territorial sub-publisher, right, collection share, territory, from/to, post-term rule",
+      "mapping": "CWR 2.2 territorial chain and collection shares within the recipient profile. Commission goes to the private ledger. Support complementary MWN only for compatible partners."
+    },
+    {
+      "id": "NR",
+      "title": "Neighbouring Rights Collection Mandate",
+      "clause": "The mandating party appoints the collection representative for the scheduled phonograms, only in the capacity and for the rights and periods identified below.",
+      "fields": [
+        "Mandating party",
+        "Collection representative",
+        "Claimant capacity: phonogram producer or performer",
+        "ISRC and recording",
+        "Performer role, instrument and IPN if available",
+        "Collection society",
+        "Rights and territory",
+        "Mandate term",
+        "Historical recovery period",
+        "Competing mandates and exclusions",
+        "Collection fee and settlement"
+      ],
+      "schedule": "Recording ID, ISRC, claimant ID, capacity, performer role, claim scope, territory, exploitation period, collection mandate, from/to",
+      "mapping": "DDEX RDR-N for eligible recording, contributor and claim data when accepted. Use the receiving society’s own format where necessary. Recovery fees and arrears remain private."
+    }
+  ]
+}

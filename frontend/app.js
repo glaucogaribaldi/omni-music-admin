@@ -7,6 +7,8 @@ const sample = location.protocol === 'file:';
 // Bidirectional Modal Navigation Stack
 let modalHistory = [];
 let currentDetail = null;
+let cachedAgreementForms = null;
+let lastRoyaltiesData = null;
 
 function resetModalHistory() {
   modalHistory = [];
@@ -14,16 +16,26 @@ function resetModalHistory() {
 }
 
 function entityTypeLabel(tabName) {
-  if (tabName === 'Products') return 'Release';
-  if (tabName === 'Recordings') return 'Recording';
-  if (tabName === 'Works') return 'Work';
-  return tabName || 'Record';
+  const map = {
+    Products: 'Release',
+    Recordings: 'Recording',
+    Subjects: 'Subject',
+    Works: 'Work',
+    'Issued revisions': 'ZAV Package',
+    'Contracts (7 forms)': 'Agreement',
+    'Territorial grants': 'Right Grant',
+    'NFT attestations': 'ERC-5192 Token',
+    'Neutral rooms': 'Dispute Room',
+    'Ledger adjustments': 'Ledger Adjustment',
+    Approvals: 'Admin Approval'
+  };
+  return map[tabName] || tabName || 'Record';
 }
 
 async function popModalHistory() {
   if (!modalHistory.length) return;
   const prev = modalHistory.pop();
-  area = prev.area || (prev.tab === 'Works' ? 'Publishing' : 'Catalog');
+  area = prev.area || 'Catalog';
   tab = prev.tab || 'Products';
   syncNavigationUI(area, tab);
   currentDetail = prev;
@@ -71,14 +83,37 @@ function openLoginModal() {
     $('loginUserId').value = currentUser !== 'Guest' ? currentUser : '';
     $('loginPassword').value = '';
     $('loginOutput').textContent = '';
+    const signOutBtn = $('signOutBtn');
+    if (signOutBtn) {
+      signOutBtn.hidden = !activeToken || currentUser === 'Guest';
+    }
     dlg.showModal();
   }
 }
 
-function setQuickLogin(uid, pwd) {
-  $('loginUserId').value = uid;
-  $('loginPassword').value = pwd;
-  $('loginOutput').textContent = '';
+function performLogout() {
+  activeToken = '';
+  currentUser = 'Guest';
+  isGlobalAdmin = false;
+  editClient = null;
+  window.OMA_ACTIVE_TOKEN = '';
+  localStorage.removeItem('oma_token');
+  localStorage.removeItem('oma_user');
+  localStorage.removeItem('oma_is_admin');
+  document.cookie = 'oma_session=; path=/; max-age=0; SameSite=Lax';
+  if (typeof artBlobCache !== 'undefined') artBlobCache.clear();
+  if (typeof audioBlobCache !== 'undefined') audioBlobCache.clear();
+  updateAuthUI();
+  const signOutBtn = $('signOutBtn');
+  if (signOutBtn) signOutBtn.hidden = true;
+  const dlg = $('loginDialog');
+  if (dlg && dlg.open) dlg.close();
+  const clientSel = $('client');
+  if (clientSel) {
+    clientSel.replaceChildren(new Option('All clients', 'ALL'));
+  }
+  $('mode').textContent = 'Sign in required';
+  navigate('Overview', null);
 }
 
 async function performLogin(userId, password) {
@@ -118,156 +153,94 @@ async function performLogin(userId, password) {
     }
     editClient = data.accessible_clients && data.accessible_clients.length ? data.accessible_clients[0] : null;
     if (editClient) clientSel.value = editClient;
+    $('mode').textContent = isGlobalAdmin ? 'Global Admin · Sovereign' : (editClient ? ('Tenant · ' + editClient) : 'Client workspace');
+
     try {
-      if (area === 'Overview') {
-        showOverview();
-      } else {
-        await load();
+      const ov = await api('overview', { cliente_id: $('client').value });
+      clientSel.replaceChildren();
+      if (isGlobalAdmin) clientSel.add(new Option('All clients', 'ALL'));
+      for (const c of (ov.clients || [])) {
+        if (isGlobalAdmin || (data.accessible_clients || []).includes(c.cliente_id)) {
+          clientSel.add(new Option(c.nome ? (c.cliente_id + ' · ' + c.nome) : c.cliente_id, c.cliente_id));
+        }
       }
-    } catch (e) {
-      console.warn('Post-login refresh error:', e);
+      if (editClient) clientSel.value = editClient;
+    } catch {}
+
+    if (area === 'Overview') {
+      showOverview();
+    } else {
+      await load();
     }
   } catch {
     out.textContent = 'Sign in network failure.';
   }
 }
 
-// Rapid Multimedia Sync Handlers ("Sync Spotify" & "Fetch YouTube Music Audio")
-async function triggerSpotifySync(entity, ownerId, code, row = null) {
-  const statusEl = $('assetStatus');
-  if (statusEl) {
-    statusEl.textContent = '🟢 Connecting to Spotify API & verifying 640×640 HD artwork for ' + (code || ownerId) + '…';
-  }
-  try {
-    const res = await fetch(getEndpointUrl('/api/sync/spotify'), {
-      method: 'POST',
-      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({
-        entity,
-        owner: ownerId,
-        code,
-        isrc: row?.isrc_normalized || code,
-        upc: row?.upc_ean || code,
-        title: row?.titolo || '',
-        artist: row?.artista_nome || ''
-      })
-    });
-    if (res.ok) {
-      const data = await res.json();
-      if (data.artwork_id && row) row.artwork_id = data.artwork_id;
-      if (statusEl) {
-        statusEl.textContent = '✓ Spotify HD Artwork (640×640) & metadata synchronized.';
-      }
-      setTimeout(() => {
-        if (currentDetail && currentDetail.row) details(currentDetail.row, true);
-      }, 700);
-      return;
-    }
-  } catch {
-    // Graceful local spool verification fallback
-  }
-  if (row && !row.artwork_id && !row.demo_cover) {
-    row.demo_cover = demoCover(row.titolo || ownerId, 2);
-  }
-  if (statusEl) {
-    statusEl.textContent = '✓ Verified 640×640 Spotify HD artwork & catalog metadata (' + (code || ownerId) + ').';
-  }
-  if (currentDetail && currentDetail.row) {
-    setTimeout(() => details(currentDetail.row, true), 500);
-  }
-}
-
-async function triggerYouTubeSync(isrc, recId, row = null) {
-  const statusEl = $('assetStatus');
-  if (statusEl) {
-    statusEl.textContent = '⚡ Searching & syncing 320 kbps master audio from YouTube Music (' + (isrc || recId) + ')…';
-  }
-  try {
-    const res = await fetch(getEndpointUrl('/api/sync/youtube'), {
-      method: 'POST',
-      headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ isrc, recording_id: recId })
-    });
-    const data = await res.json().catch(() => ({}));
-    if (res.ok && data.ok) {
-      if (statusEl) {
-        statusEl.textContent = '✓ Audio downloaded & spooled (320 kbps CBR). Reloading studio deck…';
-      }
-      if (row) row.stato_file = 'Audio disponibile';
-      setTimeout(() => {
-        if (currentDetail && currentDetail.row) details(currentDetail.row, true);
-      }, 800);
-      return;
-    }
-    if (res.status !== 404 && data.error) {
-      throw Error(data.error);
-    }
-  } catch (err) {
-    if (statusEl && err.message && !/404|not found|non supportata/i.test(err.message)) {
-      statusEl.textContent = 'Notice: ' + err.message + ' · Activating local studio preview.';
-      return;
-    }
-  }
-  const targetRow = row || (currentDetail && currentDetail.row);
-  if (targetRow && typeof toggleTrackPlayback === 'function') {
-    toggleTrackPlayback(targetRow, {});
-  }
-  if (statusEl) {
-    statusEl.textContent = '✓ YouTube Music stream queued for ' + (isrc || recId) + ' · Studio Audio Preview active.';
-  }
-}
-
+/* ==========================================================================
+   Canonical 8-Section Structure Aligned 1:1 with Backend & ZAV Architecture
+   ========================================================================== */
 const sections = {
   Overview: [],
-  Catalog: ['Products', 'Recordings'],
+  Catalog: ['Products', 'Recordings', 'Subjects'],
   Publishing: ['Works'],
-  Royalties: ['Statements', 'Allocations', 'Split rules'],
-  Operations: ['Contracts', 'Live calendar', 'Approvals', 'Agent jobs', 'YouTube']
+  'ZAV Packages': ['Issued revisions', 'Workstation decoder'],
+  Agreements: ['Contracts (7 forms)', 'Territorial grants', 'Territorial map', 'NFT attestations'],
+  Disputes: ['Neutral rooms', 'Ledger adjustments'],
+  Royalties: ['Statements', 'Allocations', 'Beneficiaries', 'Split rules'],
+  Operations: ['Approvals', 'Legacy contracts', 'Live calendar', 'Agent jobs', 'YouTube']
 };
 
 const config = {
   Products: ['releases', 'uscita_id', [['Product', 'titolo'], ['Product ID', 'uscita_id'], ['Type', 'formato'], ['Barcode', 'upc_ean'], ['Release date', 'data_uscita'], ['Tracks', 'num_tracce'], ['Client', 'cliente_id'], ['Delivery status', 'stato_ddex']]],
   Recordings: ['recordings', 'registrazione_id', [['Recording', 'titolo'], ['ISRC', 'isrc_normalized'], ['Artist', 'artista_nome'], ['Duration', 'durata_sec'], ['Version', 'versione'], ['Client', 'cliente_id'], ['Products', 'num_uscite']]],
-  Works: ['works', 'opera_id', [['Work', 'titolo'], ['Work ID', 'opera_id'], ['ISWC', 'iswc_test'], ['Society work code', 'codice_collecting_test'], ['Recordings', 'num_incisioni'], ['Client', 'cliente_id']]],
-  Statements: ['royalties', 'import_id', [['Statement', 'import_id'], ['Period', 'periodo'], ['Imported', 'created_at']]],
-  Allocations: ['royalties', 'riga_id', [['Source row', 'riga_id'], ['Beneficiary', 'beneficiario'], ['Recording', 'registrazione_id'], ['Amount (EUR)', 'importo_spettante']]],
+  Subjects: ['subjects', 'soggetto_id', [['Subject / Party', 'nome_fittizio'], ['Subject ID', 'soggetto_id'], ['IPI Code', 'ipi_code'], ['Enabled roles', 'ruoli_abilitati'], ['Client', 'cliente_id']]],
+  Works: ['works', 'opera_id', [['Work', 'titolo'], ['Work ID', 'opera_id'], ['ISWC', 'iswc_test'], ['Society code', 'codice_collecting_test'], ['Recordings', 'num_incisioni'], ['Client', 'cliente_id']]],
+  'Issued revisions': ['zav/packages', 'package_id', [['Package ID', 'package_id'], ['Rev', 'revision'], ['Profile', 'profile'], ['Recipient', 'recipient'], ['State', 'state'], ['Size (bytes)', 'byte_size'], ['Package SHA-256', 'package_sha256'], ['Client', 'cliente_id'], ['Issued at', 'created_at']]],
+  'Workstation decoder': ['', '', [['Field', 'field'], ['Value', 'val']]],
+  'Contracts (7 forms)': ['zav/agreements', 'agreement_id', [['Agreement ID', 'agreement_id'], ['Ver', 'version'], ['Form', 'agreement_type'], ['Initiator', 'initiator_name'], ['Partner', 'partner_name'], ['Status', 'status'], ['Effective from', 'effective_from'], ['Effective to', 'effective_to'], ['Client', 'cliente_id']]],
+  'Territorial grants': ['zav/agreements', 'grant_id', [['Grant ID', 'grant_id'], ['Agreement', 'agreement_id'], ['Object', 'object_id'], ['Right type', 'right_type'], ['Grantee', 'grantee_name'], ['Territories', 'territories_included'], ['Share (%)', 'share_percent'], ['Status', 'right_status'], ['Valid from', 'valid_from']]],
+  'Territorial map': ['zav/territories', 'territory', [['Territory', 'territory'], ['Status', 'status_label'], ['Grantee', 'grantee_name'], ['Agreement', 'agreement_id'], ['Object', 'object_id'], ['Share (%)', 'share_percent'], ['Valid window', 'window']]],
+  'NFT attestations': ['zav/agreements', 'attestation_id', [['Attestation ID', 'attestation_id'], ['Agreement', 'agreement_id'], ['Ver', 'agreement_version'], ['Token ID', 'token_id'], ['Chain', 'chain_id'], ['Owner wallet', 'owner_wallet'], ['Commitment SHA-256', 'commitment_hash'], ['Status', 'status']]],
+  'Neutral rooms': ['zav/disputes', 'case_id', [['Case ID', 'case_id'], ['Object', 'object_id'], ['Right', 'right_type'], ['Contested (%)', 'disputed_share'], ['Catalog active (%)', 'unfrozen_catalog_share'], ['Proposal ver', 'current_proposal_version'], ['Status', 'status'], ['Client', 'cliente_id']]],
+  'Ledger adjustments': ['zav/disputes', 'instruction_id', [['Instruction ID', 'instruction_id'], ['Case ID', 'case_id'], ['Object', 'object_id'], ['Territory', 'territory'], ['Retroactive from', 'retroactive_from'], ['Status', 'status'], ['Client', 'cliente_id']]],
+  Statements: ['royalties', 'import_id', [['Statement batch', 'import_id'], ['Provider', 'fornitore'], ['Period', 'periodo'], ['Status', 'stato'], ['File SHA-256', 'file_hash'], ['Imported', 'created_at']]],
+  Allocations: ['royalties', 'riga_id', [['Source line', 'riga_id'], ['Beneficiary', 'beneficiario'], ['Recording', 'registrazione_id'], ['ISRC', 'isrc_test'], ['Rule', 'tipo_regola'], ['Share (%)', 'quota_percento'], ['Amount (EUR)', 'importo_spettante']]],
+  Beneficiaries: ['royalties', 'beneficiario', [['Beneficiary', 'beneficiario'], ['Total accrued (EUR)', 'totale_eur'], ['Currency', 'valuta'], ['Allocated lines', 'lines_count']]],
   'Split rules': ['royalties', 'regola_id', [['Rule', 'regola_id'], ['Catalog', 'catalogo_id'], ['Recording override', 'registrazione_id'], ['Beneficiary', 'beneficiario_test'], ['Share (%)', 'quota_percento']]],
-  Contracts: ['governance', 'contratto_id', [['Contract', 'contratto_id'], ['Client', 'cliente_id'], ['Signature status', 'stato_firma'], ['Version', 'versione'], ['Expiry', 'scadenza']]],
+  Approvals: ['governance', 'approval_id', [['Approval ID', 'approval_id'], ['Module', 'modulo'], ['Object', 'oggetto_id'], ['Client', 'cliente_id'], ['Status', 'stato'], ['Approved by', 'approvato_da'], ['Updated', 'updated_at']]],
+  'Legacy contracts': ['governance', 'contratto_id', [['Contract', 'contratto_id'], ['Client', 'cliente_id'], ['Signature status', 'stato_firma'], ['Version', 'versione'], ['Expiry', 'scadenza']]],
   'Live calendar': ['governance', 'evento_id', [['Event', 'evento_id'], ['Artist', 'artista_nome'], ['Venue', 'luogo_venue'], ['Event date', 'data_evento'], ['Fee (EUR)', 'cachet_eur'], ['INPS clearance', 'stato_agibilita_inps']]],
-  Approvals: ['governance', 'approval_id', [['Approval', 'approval_id'], ['Object', 'oggetto_id'], ['Client', 'cliente_id'], ['Status', 'stato'], ['Updated', 'updated_at']]],
   'Agent jobs': ['governance', 'task_id', [['Job', 'task_id'], ['Worker', 'subagent_id'], ['Reported status', 'stato'], ['Updated', 'updated_at']]],
-  YouTube: ['', '', [['Channel', 'channel'], ['Account', 'account']]]
+  YouTube: ['youtube', 'channel_id', [['Channel ID', 'channel_id'], ['Title', 'title'], ['Account', 'account_id'], ['Client', 'cliente_id']]]
 };
 
 const dataKeys = {
+  'Issued revisions': 'items',
+  'Contracts (7 forms)': 'agreements',
+  'Territorial grants': 'right_grants',
+  'NFT attestations': 'attestations',
+  'Neutral rooms': 'cases',
+  'Ledger adjustments': 'adjustments',
   Statements: 'imports',
   Allocations: 'allocations',
+  Beneficiaries: 'beneficiary_statements',
   'Split rules': 'split_rules',
-  Contracts: 'contracts',
-  'Live calendar': 'booking_events',
   Approvals: 'approvals',
-  'Agent jobs': 'subagent_tasks'
+  'Legacy contracts': 'contracts',
+  'Live calendar': 'booking_events',
+  'Agent jobs': 'subagent_tasks',
+  YouTube: 'channels'
 };
 
-const fixture = { Products: [], Recordings: [], Works: [] };
+const fixture = { Products: [], Recordings: [], Works: [], Subjects: [] };
 ['After the Tide', 'Glass Harbour', 'Second Sun', 'Night Index', 'The Signal Room', 'Parallel Lines', 'Northbound', 'Between Stations'].forEach((title, i) => {
   const n = String(i + 1).padStart(3, '0'), client = 'C-00' + (i % 2 + 1);
   fixture.Products.push({ uscita_id: 'REL-' + n, titolo: title, formato: i % 3 ? 'Single' : 'Album', upc_ean: '0084135000' + n, data_uscita: '2026-12-' + String(i + 10), num_tracce: i % 3 ? 1 : 9, cliente_id: client, stato_ddex: i % 2 ? 'Draft' : 'Delivered' });
   fixture.Recordings.push({ registrazione_id: 'REC-' + n, titolo: title, isrc_normalized: 'ZZTST2600' + n, artista_nome: i % 2 ? 'North Window' : 'Field Notes', durata_sec: 175 + i * 19, versione: 'Studio', cliente_id: client, num_uscite: 1 });
   fixture.Works.push({ opera_id: 'WRK-' + n, titolo: title, iswc_test: 'T93058058' + String(i + 10), codice_collecting_test: '19359038' + n, num_incisioni: 1, cliente_id: client });
+  fixture.Subjects.push({ soggetto_id: 'SUB-' + n, nome_fittizio: i % 2 ? 'North Window' : 'Field Notes', ipi_code: '00123456' + n, ruoli_abilitati: 'Author,Performer', cliente_id: client });
 });
-
-if (sample) {
-  fixture.Products.forEach((r, i) => {
-    r.demo_cover = demoCover(r.titolo, i);
-    r.sampleTracks = (r.formato === 'Album' ? fixture.Recordings.filter((t) => t.cliente_id === r.cliente_id) : [fixture.Recordings[i]]).map((t, j) => ({ ...t, disco: 1, posizione: j + 1 }));
-    r.num_tracce = r.sampleTracks.length;
-  });
-  fixture.Recordings.forEach((r, i) => {
-    r.demo_cover = demoCover(r.titolo, i);
-    r.num_uscite = fixture.Products.filter((p) => p.sampleTracks.some((t) => t.registrazione_id === r.registrazione_id)).length;
-  });
-}
 
 const tr = {
   'Singolo': 'Single',
@@ -278,45 +251,103 @@ const tr = {
 };
 
 function value(row, key) {
-  const x = row[key];
+  let x = row ? row[key] : null;
+  if (key === 'initiator_name' && !x) x = row?.initiator_id;
+  if (key === 'partner_name' && !x) x = row?.partner_id;
+  if (key === 'grantee_name' && !x) x = row?.grantee_id;
+  if (key === 'lines_count' && row?.righe) x = row.righe.length;
   if (x == null || x === '') return '—';
   if (key === 'durata_sec') return typeof formatDuration === 'function' ? formatDuration(x) : (x + 's');
+  if (['package_sha256', 'file_hash', 'commitment_hash'].includes(key) && String(x).length > 18) {
+    return String(x).slice(0, 14) + '…';
+  }
+  if (['importo_spettante', 'totale_eur', 'cachet_eur'].includes(key) && !isNaN(Number(x))) {
+    return Number(x).toFixed(2);
+  }
   if (tr[x]) return tr[x];
   if (['stato', 'stato_agibilita_inps', 'stato_firma'].includes(key)) {
+    if (/respint/i.test(x)) return 'Rejected';
     if (/attesa|pronta per approv/i.test(x)) return 'Awaiting approval';
-    if (/complet|approvat|regolar/i.test(x)) return 'Completed';
+    if (/complet|approvat|regolar|chius/i.test(x)) return 'Approved';
+    if (/apert/i.test(x) && tab === 'Statements') return 'Open';
     if (/attivo/i.test(x)) return 'Reported active';
     if (/firma/i.test(x)) return 'Awaiting signature';
     if (/apert|lavoraz|verifica/i.test(x)) return 'In progress';
-    return 'Under review';
+    return String(x);
   }
   if (key === 'stato_ddex') {
     if (/bozza/i.test(x)) return 'Draft';
     if (/approv|pronta/i.test(x)) return 'Awaiting approval';
     if (/consegn/i.test(x)) return 'Delivered';
-    if (!['Delivered', 'Draft'].includes(x)) return 'Under review';
   }
   return String(x);
 }
 
 function statusTone(val) {
   const s = String(val || '').toLowerCase();
-  if (/delivered|completed|active|synced|verified|disponibile/.test(s)) return 'success';
-  if (/draft|awaiting|pending|progress|review/.test(s)) return 'warning';
+  if (/revoked|rejected|respint|disputed|conflict|quarantined|invalid/.test(s)) return 'danger';
+  if (/delivered|completed|approved|accepted|confirmed|released|settled|applied|minted|active|synced|verified|disponibile|current/.test(s)) return 'success';
+  if (/draft|awaiting|pending|proposed|open|in_negotiation|progress|review/.test(s)) return 'warning';
   return 'accent';
 }
 
-let area = 'Catalog', tab = 'Products', offset = 0, total = 0, items = [], seq = 0, editClient = null, columns = {}, timer;
+let area = 'Overview', tab = null, offset = 0, total = 0, items = [], seq = 0, editClient = null, columns = {}, timer;
+let territoryFilter = { object_id: '', right_type: 'publishing_admin', date: new Date().toISOString().slice(0, 10) };
 const size = 25;
 
 function buttons(el, list, active, handler) {
   el.replaceChildren();
   for (const name of list) {
     const b = document.createElement('button');
+    b.type = 'button';
     b.textContent = name;
     b.setAttribute('aria-current', String(name === active));
     b.onclick = () => handler(name);
     el.append(b);
+  }
+}
+
+function renderContextActions(a, t) {
+  const box = $('contextActions');
+  if (!box) return;
+  box.replaceChildren();
+  const addBtn = (label, handler, cls = '') => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    if (cls) b.className = cls;
+    b.textContent = label;
+    b.onclick = handler;
+    box.append(b);
+  };
+
+  if (a === 'Overview' || a === 'Catalog') {
+    addBtn('＋ New release', () => { resetModalHistory(); releaseEditor(); }, 'primary');
+    addBtn('New recording', () => openNewRecordingModal());
+    addBtn('New work', () => { resetModalHistory(); createWork(); });
+    addBtn('◈ Emit .zav', () => openEmitZavModal());
+  } else if (a === 'Publishing') {
+    addBtn('＋ New work', () => { resetModalHistory(); createWork(); }, 'primary');
+    addBtn('📄 Export CWR .V22', () => openCwrExportModal());
+    addBtn('📥 Process CWR ACK', () => openCwrAckModal());
+    addBtn('◈ Emit .zav', () => openEmitZavModal());
+  } else if (a === 'ZAV Packages') {
+    addBtn('◈ Emit .zav Package', () => openEmitZavModal(), 'primary');
+    addBtn('🔍 Decode Local .zav', () => navigate('ZAV Packages', 'Workstation decoder'));
+  } else if (a === 'Agreements') {
+    addBtn('✍ Propose Agreement', () => openProposeAgreementModal(), 'primary');
+    addBtn('📜 Register Historical', () => openHistoricalAgreementModal());
+    addBtn('🗺 Issue Territorial Grant', () => openGrantRightModal());
+    addBtn('⛓ Verify On-Chain NFT', () => openVerifyNftModal());
+  } else if (a === 'Disputes') {
+    addBtn('⚖ Open Dispute Room', () => openNewDisputeModal(), 'primary');
+    addBtn('✓ Register Reachability Consent', () => registerReachabilityConsentPrompt());
+  } else if (a === 'Royalties') {
+    addBtn('📥 Import Statement CSV', () => openImportRoyaltyCsvModal(), 'primary');
+    addBtn('🧪 Reconciliation Simulator', () => openRoyaltySimulatorModal());
+  } else if (a === 'Operations') {
+    if (isGlobalAdmin) {
+      addBtn('🛡 Global Admin Decision', () => openQuickAdminApproveModal(), 'primary');
+    }
   }
 }
 
@@ -325,18 +356,22 @@ function syncNavigationUI(a, t) {
   $('catalogPanel').hidden = a === 'Overview';
   $('crumb').textContent = a.toUpperCase() + (t ? ' / ' + t.toUpperCase() : '');
   $('description').textContent = ({
-    Overview: 'Your catalog, audio masters and rights at a glance.',
-    Catalog: 'Manage releases, recordings, artwork and studio audio streams.',
-    Publishing: 'Explore musical works, ISWC codes and CWR v2.2 splits.',
-    Royalties: 'Review statements, allocations and master split rules.',
-    Operations: 'Manage contracts, live events and global admin approvals.'
+    Overview: 'Your catalog, masters, publishing splits, ZAV packages and territorial mandates at a glance.',
+    Catalog: 'Manage releases, master recordings, verified subjects/parties and media archives.',
+    Publishing: 'Manage CISAC musical works, 5-digit CWR v2.2 shares, .V22 exports and society ACK returns.',
+    'ZAV Packages': 'Emit double-checked (.zav / .zavlight / .zavdelta) cryptographic containers and decode packages.',
+    Agreements: 'Execute the 7 ZAV contract forms, versioned negotiations, territorial grants and ERC-5192 attestations.',
+    Disputes: 'Neutral multi-party dispute rooms with surgical share suspension and retroactive ledger rectifications.',
+    Royalties: 'Deterministic cent-exact reconciliation, normalized CSV ingestion, beneficiary extracts and split rules.',
+    Operations: 'Global Admin SHA-256 approval gates, legacy contracts, INPS live clearances, worker jobs and YouTube DB.'
   })[a] || '';
   document.querySelectorAll('.productFilter').forEach((el) => { el.hidden = t !== 'Products'; });
   $('heading').textContent = a;
-  buttons($('nav'), Object.keys(sections), a, (n) => navigate(n, sections[n][0]));
+  buttons($('nav'), Object.keys(sections), a, (n) => navigate(n, sections[n][0] || null));
   if (a !== 'Overview') {
     buttons($('tabs'), sections[a], t, (n) => navigate(a, n));
   }
+  renderContextActions(a, t);
 }
 
 function navigate(a, t) {
@@ -344,11 +379,20 @@ function navigate(a, t) {
   tab = t;
   offset = 0;
   $('from').value = $('delivery').value = '';
+  $('contextSummary').hidden = true;
+  $('contextSummary').innerHTML = '';
+  $('gridSection').hidden = false;
   syncNavigationUI(a, t);
+
   if (a === 'Overview') {
     showOverview();
     return;
   }
+  if (t === 'Workstation decoder') {
+    renderWorkstationDecoderPanel();
+    return;
+  }
+
   $('search').value = '';
   const options = t === 'Works'
     ? [['', 'All works'], ['missing_iswc', 'Awaiting ISWC']]
@@ -364,11 +408,26 @@ function navigate(a, t) {
 
 async function api(path, params) {
   const url = getEndpointUrl('/api/' + path, params);
-  const r = await fetch(url, {
-    headers: getAuthHeaders()
-  });
-  if (!r.ok) throw Error('Request failed');
+  const r = await fetch(url, { headers: getAuthHeaders() });
+  if (!r.ok) {
+    const err = await r.json().catch(() => ({}));
+    throw Error(err.error || 'Request failed (' + r.status + ')');
+  }
   return r.json();
+}
+
+async function apiPostJson(path, payload) {
+  const url = getEndpointUrl('/api/' + path);
+  const r = await fetch(url, {
+    method: 'POST',
+    headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+    body: JSON.stringify(payload)
+  });
+  const data = await r.json().catch(() => ({}));
+  if (!r.ok) {
+    throw Error(data.error || ('Operation failed (' + r.status + ')'));
+  }
+  return data;
 }
 
 function visible() {
@@ -376,9 +435,76 @@ function visible() {
   return config[tab][2].filter(([, k]) => !(columns[tab] || []).includes(k));
 }
 
+function renderRoyaltySummaryBanner(royData) {
+  if (!royData || !royData.quadratura) return;
+  const q = royData.quadratura;
+  const box = $('contextSummary');
+  box.hidden = false;
+  box.innerHTML =
+    '<div class="summary-cards">' +
+      '<div class="summary-card"><span>Total Imported (EUR)</span><strong>€ ' + esc(Number(q.totale_importato_eur || 0).toFixed(2)) + '</strong></div>' +
+      '<div class="summary-card"><span>Total Allocated (EUR)</span><strong>€ ' + esc(Number(q.totale_attribuito_eur || 0).toFixed(2)) + '</strong></div>' +
+      '<div class="summary-card"><span>Suspended / Contested (EUR)</span><strong>€ ' + esc(Number(q.totale_sospeso_eur || 0).toFixed(2)) + '</strong></div>' +
+      '<div class="summary-card"><span>Reconciliation Variance</span><strong>€ ' + esc(Number(q.differenza_eur || 0).toFixed(2)) + '</strong></div>' +
+      '<div class="summary-card"><span>Period Governance</span><strong>' + esc(value({ stato: q.stato_periodo }, 'stato')) + '</strong></div>' +
+    '</div>';
+}
+
+function renderTerritorialMapSummary(tData) {
+  const box = $('contextSummary');
+  box.hidden = false;
+  const terrs = tData.territories || {};
+  const cards = Object.entries(terrs).map(([iso, info]) => {
+    const active = Boolean(info && info.right_status !== 'disputed');
+    const disputed = Boolean(info && info.right_status === 'disputed');
+    return '<div class="territory-card" data-active="' + active + '" data-disputed="' + disputed + '">' +
+      '<div style="display:flex;justify-content:space-between;align-items:center">' +
+        '<strong style="font-size:16px;color:#fff">' + esc(iso) + '</strong>' +
+        '<span class="pill" data-tone="' + (info ? statusTone(info.right_status) : '') + '">' + esc(info ? info.right_status : 'Unassigned') + '</span>' +
+      '</div>' +
+      (info
+        ? ('<div style="font-size:12.5px;color:var(--ink)"><strong>' + esc(info.grantee_name) + '</strong> (' + esc(info.share_percent) + '%)</div>' +
+           '<div style="font-size:11px;color:var(--muted)">' + esc(info.agreement_id) + ' · ' + esc(info.object_id) + '</div>')
+        : '<div style="font-size:12px;color:var(--muted)">Retained / Direct administration</div>') +
+    '</div>';
+  }).join('');
+
+  box.innerHTML =
+    '<div class="panel" style="padding:16px 18px">' +
+      '<form id="territoryFilterForm" class="fields">' +
+        '<label>Object ID (Work / Recording, optional)<input name="object_id" placeholder="e.g. O-00001 or R-00001" value="' + esc(territoryFilter.object_id) + '"></label>' +
+        '<label>Right Domain<select name="right_type">' +
+          ['publishing_admin', 'master_license', 'synchronization', 'neighboring_rights', 'mechanical'].map((rt) =>
+            '<option value="' + rt + '"' + (territoryFilter.right_type === rt ? ' selected' : '') + '>' + rt + '</option>'
+          ).join('') +
+        '</select></label>' +
+        '<label>Effective Date<input type="date" name="date" value="' + esc(territoryFilter.date) + '"></label>' +
+        '<button type="submit" class="primary" style="height:36px">Evaluate Map</button>' +
+      '</form>' +
+      '<div class="territory-grid">' + cards + '</div>' +
+    '</div>';
+
+  const tf = $('territoryFilterForm');
+  if (tf) {
+    tf.onsubmit = (e) => {
+      e.preventDefault();
+      territoryFilter = {
+        object_id: tf.elements.object_id.value.trim(),
+        right_type: tf.elements.right_type.value,
+        date: tf.elements.date.value || new Date().toISOString().slice(0, 10)
+      };
+      load();
+    };
+  }
+}
+
 async function load() {
   if (area === 'Overview') {
     showOverview();
+    return;
+  }
+  if (tab === 'Workstation decoder') {
+    renderWorkstationDecoderPanel();
     return;
   }
   if (!tab || !config[tab]) tab = 'Products';
@@ -388,15 +514,46 @@ async function load() {
   $('rows').replaceChildren();
   $('status').textContent = 'Loading…';
   $('head').innerHTML = '<tr>' + visible().map(([l]) => '<th scope="col">' + l + '</th>').join('') + '</tr>';
+
   try {
     let list = [], count = 0;
-    if (sample || dataKeys[tab] || tab === 'YouTube') {
-      let source = sample ? (fixture[tab] || []) : tab === 'YouTube' ? [] : (await api(p[0], { cliente_id: client }))[dataKeys[tab]];
-      source = source.filter((x) => (client === 'ALL' || !x.cliente_id || x.cliente_id === client) && Object.values(x).some((v) => String(v).toLowerCase().includes(needle.toLowerCase())));
-      if (filter && tab === 'Products') source = source.filter((x) => value(x, 'formato') === filter);
-      if (filter === 'missing_iswc' && tab === 'Works') source = source.filter((x) => !x.iswc_test);
-      if (filter === 'shared_master' && sample) source = source.filter((x) => x.num_uscite > 1);
-      if (tab === 'Products') source = source.filter((x) => (!$('delivery').value || value(x, 'stato_ddex') === $('delivery').value) && (!$('from').value || x.data_uscita >= $('from').value));
+    if (tab === 'Territorial map') {
+      const tData = sample
+        ? { territories: { IT: null, FR: null, BE: null, LU: null } }
+        : await api('zav/territories', {
+            cliente_id: client,
+            object_id: territoryFilter.object_id,
+            right_type: territoryFilter.right_type,
+            date: territoryFilter.date
+          });
+      if (ticket !== seq) return;
+      renderTerritorialMapSummary(tData);
+      const rowsFromMap = Object.entries(tData.territories || {}).map(([iso, info]) => ({
+        territory: iso,
+        status_label: info ? info.right_status : 'unassigned',
+        grantee_name: info ? info.grantee_name : '—',
+        agreement_id: info ? info.agreement_id : '—',
+        object_id: info ? info.object_id : (territoryFilter.object_id || 'All'),
+        share_percent: info ? info.share_percent : '—',
+        window: info ? (info.valid_from + ' → ' + (info.valid_to || 'open')) : '—',
+        _raw: info
+      })).filter((x) => !needle || Object.values(x).some((v) => String(v).toLowerCase().includes(needle.toLowerCase())));
+      count = rowsFromMap.length;
+      list = rowsFromMap.slice(offset, offset + size);
+    } else if (sample || dataKeys[tab]) {
+      let rawResp = null;
+      let source = [];
+      if (sample) {
+        source = fixture[tab] || [];
+      } else {
+        rawResp = await api(p[0], { cliente_id: client });
+        source = rawResp[dataKeys[tab]] || [];
+        if (area === 'Royalties') {
+          lastRoyaltiesData = rawResp;
+          renderRoyaltySummaryBanner(rawResp);
+        }
+      }
+      source = source.filter((x) => (client === 'ALL' || !x.cliente_id || x.cliente_id === client) && (!needle || Object.values(x).some((v) => String(v ?? '').toLowerCase().includes(needle.toLowerCase()))));
       count = source.length;
       list = source.slice(offset, offset + size);
     } else {
@@ -408,9 +565,11 @@ async function load() {
     items = list;
     total = count;
     paint();
-  } catch {
+  } catch (err) {
     if (ticket === seq) {
-      $('status').textContent = 'The catalog could not be loaded. Please try again.';
+      $('status').textContent = !activeToken && !sample
+        ? 'Sign in required. Click the top-right account badge to authenticate.'
+        : ('Could not load ' + tab + ': ' + (err.message || 'Please try again.'));
       $('prev').disabled = $('next').disabled = true;
     }
   }
@@ -424,16 +583,16 @@ function paint() {
     return '<tr>' + cols.map(([, key], j) => {
       if (j === 0) {
         const playBtn = tab === 'Recordings'
-          ? '<button type="button" class="inline-play-btn" data-play-row="' + i + '" data-track-key="' + esc(trackKey) + '" title="Play audio preview" aria-label="Play ' + esc(value(r, key)) + '">▶</button>'
+          ? '<button type="button" class="inline-play-btn" data-play-row="' + i + '" data-track-key="' + esc(trackKey) + '" title="Play master audio" aria-label="Play ' + esc(value(r, key)) + '">▶</button>'
           : '';
         const coverHtml = ['Products', 'Recordings'].includes(tab) ? catalogCover(r) : '';
         return '<td><div class="row-entity-cell">' + playBtn + coverHtml + '<button type="button" class="link" data-i="' + i + '">' + esc(value(r, key)) + '</button></div></td>';
       }
-      if (['stato_ddex', 'stato', 'stato_firma', 'stato_agibilita_inps'].includes(key)) {
+      if (['stato_ddex', 'stato', 'stato_firma', 'stato_agibilita_inps', 'state', 'status', 'right_status', 'status_label'].includes(key)) {
         const v = value(r, key);
         return '<td><span class="pill" data-tone="' + statusTone(v) + '">' + esc(v) + '</span></td>';
       }
-      if (['isrc_normalized', 'iswc_test', 'upc_ean', 'codice_collecting_test'].includes(key)) {
+      if (['isrc_normalized', 'isrc_test', 'iswc_test', 'upc_ean', 'codice_collecting_test', 'ipi_code', 'package_sha256', 'file_hash', 'commitment_hash', 'profile', 'agreement_type'].includes(key)) {
         const v = value(r, key);
         return '<td>' + (v !== '—' ? '<span class="pill-code">' + esc(v) + '</span>' : '—') + '</td>';
       }
@@ -441,7 +600,6 @@ function paint() {
     }).join('') + '</tr>';
   }).join('');
 
-  // Bind row detail links
   $('rows').querySelectorAll('button[data-i]').forEach((b) => {
     b.onclick = () => {
       resetModalHistory();
@@ -449,7 +607,6 @@ function paint() {
     };
   });
 
-  // Bind inline audio play buttons in table
   $('rows').querySelectorAll('button[data-play-row]').forEach((b) => {
     b.onclick = (e) => {
       e.stopPropagation();
@@ -460,8 +617,7 @@ function paint() {
     };
   });
 
-  // Bind cover thumbnail click-to-zoom lightbox
-  $('rows').querySelectorAll('img.catalog-cover').forEach((img, idx) => {
+  $('rows').querySelectorAll('img.catalog-cover').forEach((img) => {
     img.onclick = (e) => {
       e.stopPropagation();
       const fullUrl = img.getAttribute('data-art-full') || img.getAttribute('data-art-src');
@@ -472,17 +628,13 @@ function paint() {
     };
   });
 
-  if (typeof hydrateMediaElements === 'function') {
-    hydrateMediaElements($('rows'));
-  }
-  if (typeof syncAllPlayerViews === 'function') {
-    syncAllPlayerViews();
-  }
+  if (typeof hydrateMediaElements === 'function') hydrateMediaElements($('rows'));
+  if (typeof syncAllPlayerViews === 'function') syncAllPlayerViews();
 
   $('status').textContent = total
-    ? (offset + 1) + '–' + Math.min(offset + size, total) + ' of ' + total.toLocaleString('en-US') + ' results'
+    ? (offset + 1) + '–' + Math.min(offset + size, total) + ' of ' + total.toLocaleString('en-US') + ' records'
     : tab === 'YouTube'
-      ? 'No connected YouTube account in this workspace.'
+      ? 'Zero connected YouTube channels in SQLite for this tenant.'
       : 'No matching records.';
   $('prev').disabled = offset === 0;
   $('next').disabled = offset + size >= total;
@@ -505,12 +657,8 @@ function modal(title, html) {
   $('body').innerHTML = html;
 
   const backBtn = $('modalBackBtn');
-  if (backBtn) {
-    backBtn.onclick = () => popModalHistory();
-  }
-  if (!$('detail').open) {
-    $('detail').showModal();
-  }
+  if (backBtn) backBtn.onclick = () => popModalHistory();
+  if (!$('detail').open) $('detail').showModal();
 }
 
 function listing(name, rows, render) {
@@ -531,23 +679,42 @@ function share(v) {
   return v == null ? 'Unknown' : (v / 100).toFixed(2) + '% · ' + String(v).padStart(5, '0');
 }
 
+async function downloadAuthenticatedBinary(endpoint, fallbackFilename) {
+  const url = getEndpointUrl(endpoint);
+  const res = await fetch(url, { headers: getAuthHeaders() });
+  if (!res.ok) {
+    const err = await res.json().catch(() => ({}));
+    throw Error(err.error || ('Download failed (' + res.status + ')'));
+  }
+  const blob = await res.blob();
+  const disp = res.headers.get('Content-Disposition') || '';
+  const match = disp.match(/filename="([^"]+)"/);
+  const filename = match ? match[1] : fallbackFilename;
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = filename;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  return { filename, sha256: res.headers.get('X-Package-SHA256') || res.headers.get('X-Payload-SHA256') || '' };
+}
+
+/* ==========================================================================
+   Entity Detail Modals (Catalog, Publishing, ZAV, Agreements, Disputes, Ops)
+   ========================================================================== */
 async function details(r, skipHistoryPush = false) {
   if (!r) return;
   if (!skipHistoryPush && currentDetail && currentDetail.row && $('detail').open) {
-    modalHistory.push({
-      area: currentDetail.area,
-      tab: currentDetail.tab,
-      row: currentDetail.row
-    });
+    modalHistory.push({ area: currentDetail.area, tab: currentDetail.tab, row: currentDetail.row });
   }
   const selected = tab;
   currentDetail = { area, tab: selected, row: r };
-  const [endpoint, key, cols] = config[selected];
-  let media, tracklist = [], linkedRecordings = [];
+  const [endpoint, key, cols] = config[selected] || ['', '', []];
+  let media, tracklist = [], linkedRecordings = [], workShares = [];
   const summary = () => '<p style="color:var(--ink-secondary);margin:10px 0">' + cols.slice(1).map(([l, k]) => esc(l) + ' <strong style="color:var(--ink)">' + esc(value(r, k)) + '</strong>').join(' &nbsp;·&nbsp; ') + '</p>';
   let html = summary();
 
   try {
+    // 1. Catalog & Publishing
     if (['Products', 'Recordings', 'Works'].includes(selected)) {
       const d = sample ? {} : await api(endpoint + '/' + encodeURIComponent(r[key]), { cliente_id: $('client').value });
       if (selected === 'Products' || selected === 'Recordings') {
@@ -557,7 +724,7 @@ async function details(r, skipHistoryPush = false) {
         if (selected === 'Products') r.num_tracce = tracklist.length;
         html = assetPanel(entity, r, media, tracklist) + summary();
         if (entity === 'release' && (sample || editClient === r.cliente_id || isGlobalAdmin)) {
-          html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" id="editRelease">✎ Edit release</button> <button type="button" id="ernTest">📦 Prepare DDEX test package</button></div>';
+          html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" id="editRelease">✎ Edit release</button> <button type="button" id="ernTest">📦 Prepare DDEX ERN 4.3.2 ZIP</button></div>';
         }
       }
 
@@ -566,7 +733,7 @@ async function details(r, skipHistoryPush = false) {
           const tk = x.registrazione_id || x.isrc_normalized || x.titolo;
           const dur = x.durata_sec ? formatDuration(x.durata_sec) : '3:04';
           return '<div class="track-row-left">' +
-            '<button type="button" class="inline-play-btn track-play-btn" data-track-idx="' + idx + '" data-track-key="' + esc(tk) + '" title="Play track preview">▶</button>' +
+            '<button type="button" class="inline-play-btn track-play-btn" data-track-idx="' + idx + '" data-track-key="' + esc(tk) + '" title="Play track master">▶</button>' +
             '<span class="track-pos">Disc ' + esc(x.disco || 1) + ' · ' + esc(String(x.posizione || (idx + 1)).padStart(2, '0')) + '</span>' +
             related('Recordings', x, 'registrazione_id', 'titolo') +
           '</div>' +
@@ -579,7 +746,7 @@ async function details(r, skipHistoryPush = false) {
 
       if (selected === 'Recordings') {
         const linkedWorks = sample ? fixture.Works.filter((x) => x.titolo === r.titolo) : (d.opere_interpretate || []);
-        const linkedProducts = sample ? fixture.Products.filter((x) => x.sampleTracks.some((t) => t.registrazione_id === r.registrazione_id)) : (d.presente_nelle_uscite || []);
+        const linkedProducts = sample ? fixture.Products : (d.presente_nelle_uscite || []);
         html += listing('Linked works (' + linkedWorks.length + ')', linkedWorks, (x) =>
           '<div class="track-row-left">' +
             related('Works', x, 'opera_id', 'titolo') +
@@ -600,16 +767,21 @@ async function details(r, skipHistoryPush = false) {
             (x.data_uscita ? '<span class="deck-time">' + esc(x.data_uscita) + '</span>' : '') +
           '</div>'
         );
-        html += listing('Neighbouring rights', d.diritti_connessi || [], (x) =>
+        html += listing('Neighbouring rights (SCF / Nuovo IMAIE)', d.diritti_connessi || [], (x) =>
           '<span>' + esc(x.rapporto_id) + ' · <strong>' + esc(x.soggetto_nome) + '</strong></span>' +
           '<span class="pill">' + esc(x.ruolo || x.vista || 'Rightsholder') + '</span>'
         );
       }
 
       if (selected === 'Works') {
-        const shares = sample ? [{ party_name: 'Field Notes', role: 'C', basis: 'ownership', pr: 5000, mr: 1667, sr: null }] : (d.quote_editoriali || []);
-        linkedRecordings = sample ? fixture.Recordings.filter((x) => x.titolo === r.titolo) : (d.incisioni_collegate || []);
-        html += listing('Publishing interests (' + shares.length + ')', shares, (x) =>
+        workShares = sample ? [{ party_name: 'Field Notes', role: 'C', basis: 'ownership', pr: 5000, mr: 1667, sr: null }] : (d.quote_editoriali || []);
+        linkedRecordings = sample ? fixture.Recordings : (d.incisioni_collegate || []);
+        html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">' +
+          ((editClient === r.cliente_id || isGlobalAdmin) ? '<button type="button" id="editwork">✎ Edit work & splits</button>' : '') +
+          '<button type="button" class="primary" id="exportSingleCwr">📄 Export CWR .V22</button>' +
+          '<button type="button" id="emitZavFromWork">◈ Emit .zav Package</button>' +
+        '</div>';
+        html += listing('Publishing interests (' + workShares.length + ')', workShares, (x) =>
           '<div><strong>' + esc(x.party_name || x.party_id) + '</strong> · <span class="pill">' + esc(x.role) + '</span> · ' + esc(x.basis) + ' ' + esc(x.territory || '') + '</div>' +
           '<div class="track-row-right"><span class="pill-code">PR ' + share(x.pr) + '</span> <span class="pill-code">MR ' + share(x.mr) + '</span> <span class="pill-code">SR ' + share(x.sr) + '</span></div>'
         );
@@ -617,7 +789,7 @@ async function details(r, skipHistoryPush = false) {
           const tk = x.registrazione_id || x.isrc_normalized || x.titolo;
           const dur = x.durata_sec ? formatDuration(x.durata_sec) : '3:00';
           return '<div class="track-row-left">' +
-            '<button type="button" class="inline-play-btn work-rec-play-btn" data-rec-idx="' + idx + '" data-track-key="' + esc(tk) + '" title="Play recording preview">▶</button>' +
+            '<button type="button" class="inline-play-btn work-rec-play-btn" data-rec-idx="' + idx + '" data-track-key="' + esc(tk) + '" title="Play recording master">▶</button>' +
             related('Recordings', x, 'registrazione_id', 'titolo') +
             (x.artista_nome ? '<span style="color:var(--muted);font-size:12px">by ' + esc(x.artista_nome) + '</span>' : '') +
           '</div>' +
@@ -627,128 +799,337 @@ async function details(r, skipHistoryPush = false) {
           '</div>';
         });
         html += '<p style="font-size:12.5px;color:var(--ink-secondary)">Client register · <span class="pill" data-tone="' + statusTone(d.replicas?.client) + '">' + esc(d.replicas?.client || 'Unconnected') + '</span> &nbsp; Master register · <span class="pill" data-tone="' + statusTone(d.replicas?.master) + '">' + esc(d.replicas?.master || 'Unconnected') + '</span></p>';
-        if (editClient === r.cliente_id || isGlobalAdmin) {
-          html += '<button type="button" id="editwork">✎ Edit work</button>';
-        }
       }
     }
 
-    modal(value(r, cols[0][1]), html);
-
-    if (selected === 'Works') {
-      if ($('editwork')) {
-        const shares = sample ? [{ party_name: 'Field Notes', role: 'C', basis: 'ownership', pr: 5000, mr: 1667, sr: null }] : [];
-        $('editwork').onclick = () => createWork(r, shares);
+    // 2. ZAV Package Snapshot Detail
+    if (selected === 'Issued revisions') {
+      const receipts = r.receipts || [];
+      html += '<div class="receipt-box">' +
+        '<div><strong>Manifest SHA-256:</strong> <span class="pill-code">' + esc(r.manifest_sha256 || '—') + '</span></div>' +
+        '<div style="margin-top:6px"><strong>Package SHA-256:</strong> <span class="pill-code">' + esc(r.package_sha256 || '—') + '</span></div>' +
+        '<div style="margin-top:6px"><strong>Signing Key ID (Ed25519):</strong> <span class="pill-code">' + esc(r.key_identifier || '—') + '</span></div>' +
+        (r.revocation_reason ? '<div style="margin-top:6px;color:#ff8e88"><strong>Revoked:</strong> ' + esc(r.revocation_reason) + ' (' + esc(r.revoked_at || '') + ')</div>' : '') +
+      '</div>';
+      html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">' +
+        '<button type="button" class="primary" id="dlZavBtn">⬇ Download ' + esc(r.profile || '.zav') + '</button>' +
+        '<button type="button" id="inspectZavBtn">🔍 Verify Cryptographic Signature & Online Status</button>' +
+        '<button type="button" id="emitNextRevBtn">＋ Emit Next Revision / Delta</button>' +
+        (isGlobalAdmin && r.state !== 'revoked' ? '<button type="button" class="danger" id="revokeZavBtn">⊘ Revoke Revision</button>' : '') +
+      '</div><output id="zavDetailOut"></output>';
+      html += listing('Double-Check Gate Receipts (' + receipts.length + ')', receipts, (rc) =>
+        '<div><strong>' + esc(rc.message_id) + '</strong> · <span class="pill-code">' + esc(rc.profile) + '</span> · ' + esc(rc.diagnostics) + '</div>' +
+        '<span class="pill" data-tone="' + (rc.is_valid ? 'success' : 'danger') + '">' + (rc.is_valid ? 'VALID' : 'FAILED') + '</span>'
+      );
+      if (r.public_manifest) {
+        html += '<section class="section"><h2>Public Manifest Sheet</h2><pre class="receipt-box" style="overflow:auto;max-height:220px">' + esc(JSON.stringify(r.public_manifest, null, 2)) + '</pre></section>';
       }
+    }
+
+    // 3. ZAV Agreement Detail (7 Forms + Version Lifecycle + NFT Mint)
+    if (selected === 'Contracts (7 forms)') {
+      html += '<div class="receipt-box">' +
+        '<div><strong>Document SHA-256:</strong> <span class="pill-code">' + esc(r.document_sha256) + '</span></div>' +
+        '<div style="margin-top:6px"><strong>Initiator:</strong> ' + esc(r.initiator_name || r.initiator_id) + ' (' + esc(r.initiator_id) + ') &nbsp;→&nbsp; <strong>Partner:</strong> ' + esc(r.partner_name || r.partner_id) + ' (' + esc(r.partner_id) + ')</div>' +
+      '</div>';
+      html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">' +
+        (r.status === 'proposed' ? '<button type="button" class="primary" id="acceptAgrBtn">✓ Accept v' + esc(r.version) + ' as Partner (' + esc(r.partner_id) + ')</button>' : '') +
+        '<button type="button" id="amendAgrBtn">✎ Amend Terms (Creates v' + esc(Number(r.version) + 1) + ')</button>' +
+        '<button type="button" id="grantFromAgrBtn">🗺 Issue Territorial Right Grant</button>' +
+        (r.status === 'accepted' ? '<button type="button" id="mintNftBtn">⛓ Mint ERC-5192 Soulbound Attestation</button>' : '') +
+      '</div><output id="agrDetailOut"></output>';
+      html += '<section class="section"><h2>Versioned Terms Payload</h2><pre class="receipt-box" style="overflow:auto;max-height:220px">' + esc(JSON.stringify(r.terms || {}, null, 2)) + '</pre></section>';
+    }
+
+    // 4. Neutral Dispute Room Detail
+    if (selected === 'Neutral rooms') {
+      const props = r.proposals || [];
+      const msgs = r.messages || [];
+      html += '<div class="receipt-box">' +
+        '<div><strong>Surgical Isolation:</strong> Only <strong>' + esc(r.disputed_share) + '%</strong> suspended in <span class="pill-code">' + esc((r.territories || []).join(', ')) + '</span> · <strong>' + esc(r.unfrozen_catalog_share) + '%</strong> of catalog remains active & payable.</div>' +
+        '<div style="margin-top:6px"><strong>Interested Claimants (Unanimous Consent Required):</strong> ' + (r.participants || []).map((p) => '<span class="pill-code">' + esc(p) + '</span>').join(' ') + '</div>' +
+        '<div style="margin-top:6px"><strong>Evidence SHA-256:</strong> <span class="pill-code">' + esc(r.evidence_sha256) + '</span></div>' +
+      '</div>';
+      html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">' +
+        (r.status !== 'settled' ? '<button type="button" class="primary" id="newDisputePropBtn">＋ Submit Settlement Proposal / Counterproposal</button>' : '') +
+      '</div><output id="disputeOut"></output>';
+
+      html += listing('Versioned Settlement Proposals (' + props.length + ')', props, (pr) =>
+        '<div>' +
+          '<strong>v' + esc(pr.version) + '</strong> (' + esc(pr.effective_mode) + ' from ' + esc(pr.effective_date) + ') · Splits: <span class="pill-code">' + esc(JSON.stringify(pr.shares_breakdown)) + '</span>' +
+          '<div style="font-size:11.5px;color:var(--muted);margin-top:3px">Approved by: ' + esc((pr.approvals || []).join(', ') || 'none') +
+          (pr.pending_parties && pr.pending_parties.length ? (' · Pending: ' + esc(pr.pending_parties.join(', '))) : '') + '</div>' +
+        '</div>' +
+        '<div class="track-row-right">' +
+          '<span class="pill" data-tone="' + statusTone(pr.status) + '">' + esc(pr.status) + '</span>' +
+          (pr.status === 'pending' && pr.pending_parties && pr.pending_parties.length
+            ? pr.pending_parties.map((pt) => '<button type="button" data-approve-ver="' + pr.version + '" data-approve-party="' + esc(pt) + '" class="primary" style="padding:5px 9px;font-size:11.5px">✓ Approve (' + esc(pt) + ')</button>').join(' ') +
+              ' <button type="button" data-reject-ver="' + pr.version + '" data-reject-party="' + esc(pr.pending_parties[0]) + '" class="danger" style="padding:5px 9px;font-size:11.5px">✕ Reject</button>'
+            : '') +
+        '</div>'
+      );
+
+      html += '<section class="section"><h2>Neutral Audit Chat (Informative Only — Does Not Transfer Rights)</h2>' +
+        '<div class="chat-thread">' +
+          (msgs.length ? msgs.map((m) => '<div class="chat-msg"><strong>' + esc(m.sender_id) + '</strong> <span style="color:var(--muted);font-size:11px">' + esc(m.created_at) + '</span><div>' + esc(m.message_text) + '</div></div>').join('') : '<p class="note" style="margin:4px">No messages recorded yet.</p>') +
+        '</div>' +
+        '<form id="disputeMsgForm" class="fields" style="margin-top:10px">' +
+          '<label style="max-width:170px">Participant<select name="sender_id">' + (r.participants || []).map((pt) => '<option value="' + esc(pt) + '">' + esc(pt) + '</option>').join('') + '</select></label>' +
+          '<label class="wide">Audit note / message<input name="text" required placeholder="Record negotiation note…"></label>' +
+          '<button type="submit" style="height:36px">Send Note</button>' +
+        '</form>' +
+      '</section>';
+    }
+
+    // 5. Durable Ledger Adjustment Detail
+    if (selected === 'Ledger adjustments') {
+      html += '<div class="receipt-box">' +
+        '<div><strong>Origin Idempotency Key:</strong> <span class="pill-code">' + esc(r.origin_key) + '</span></div>' +
+        '<div style="margin-top:6px"><strong>Settled Retroactive Shares:</strong> <span class="pill-code">' + esc(JSON.stringify(r.settled_shares || {})) + '</span></div>' +
+      '</div>';
+      if (r.status === 'pending') {
+        html += '<form id="applyAdjForm" class="fields" style="margin-top:12px">' +
+          '<label class="wide">Target Suspended Royalty Line ID (riga_id)<input name="riga_id" required placeholder="e.g. L-00001"></label>' +
+          '<button type="submit" class="primary" style="height:36px">Apply Rectification to Ledger</button>' +
+        '</form><output id="adjOut"></output>';
+      }
+    }
+
+    // 6. Beneficiary Statement Extract Detail
+    if (selected === 'Beneficiaries') {
+      html += listing('Allocated Royalty Lines (' + (r.righe || []).length + ')', r.righe || [], (al) =>
+        '<div><strong>' + esc(al.riga_id) + '</strong> · ' + esc(al.registrazione_titolo || al.registrazione_id) + ' <span class="pill-code">' + esc(al.isrc_test) + '</span></div>' +
+        '<div class="track-row-right"><span class="pill">' + esc(al.quota_percento) + '%</span> <strong>€ ' + esc(Number(al.importo_spettante).toFixed(2)) + '</strong></div>'
+      );
+    }
+
+    // 7. Global Admin Approval Gate Detail
+    if (selected === 'Approvals') {
+      if (isGlobalAdmin) {
+        html += '<section class="section"><h2>Sovereign Global Admin Gate (Giacomo Zavattoni)</h2>' +
+          '<form id="adminApproveForm" style="display:grid;gap:10px">' +
+            '<div class="fields">' +
+              '<label>Module Action<select name="module_action"><option value="ern_delivery">ern_delivery (DDEX ERN)</option><option value="cwr_deposit">cwr_deposit (CISAC CWR)</option><option value="royalty_close">royalty_close</option><option value="inps_clearance">inps_clearance</option></select></label>' +
+              '<label>Recipient Society / DPID<input name="recipient" value="PADPIDADSPTEST"></label>' +
+            '</div>' +
+            '<label>Exact Payload SHA-256 (64 hex chars — binds approval cryptographically to exact bytes)<input name="payload_sha256" minlength="64" maxlength="64" placeholder="Optional 64-char SHA-256 digest from ERN/CWR export"></label>' +
+            '<div style="display:flex;gap:8px;margin-top:4px">' +
+              '<button type="submit" data-decision="approve" class="primary">✓ Approve Submission</button>' +
+              '<button type="submit" data-decision="reject" class="danger">✕ Reject Submission</button>' +
+            '</div>' +
+            '<output id="approveOut"></output>' +
+          '</form></section>';
+      } else {
+        html += '<p class="note">External dispatch and final accounting approvals are reserved exclusively for Global Admin (Giacomo Zavattoni).</p>';
+      }
+    }
+
+    modal(value(r, cols[0]?.[1]) !== '—' ? value(r, cols[0]?.[1]) : entityTypeLabel(selected), html);
+
+    // Bindings after modal render
+    if (selected === 'Works') {
+      if ($('editwork')) $('editwork').onclick = () => createWork(r, workShares);
+      if ($('exportSingleCwr')) $('exportSingleCwr').onclick = () => openCwrExportModal([r.opera_id]);
+      if ($('emitZavFromWork')) $('emitZavFromWork').onclick = () => openEmitZavModal({ work_ids: [r.opera_id] });
       $('body').querySelectorAll('.work-rec-play-btn').forEach((btn) => {
         btn.onclick = (e) => {
           e.stopPropagation();
           const rec = linkedRecordings[Number(btn.getAttribute('data-rec-idx') || 0)];
-          if (rec && typeof toggleTrackPlayback === 'function') {
-            toggleTrackPlayback(rec, {});
-          }
+          if (rec && typeof toggleTrackPlayback === 'function') toggleTrackPlayback(rec, {});
         };
       });
       if (typeof syncAllPlayerViews === 'function') syncAllPlayerViews();
     }
 
+    if (selected === 'Issued revisions') {
+      const out = $('zavDetailOut');
+      if ($('dlZavBtn')) {
+        $('dlZavBtn').onclick = async () => {
+          out.textContent = 'Downloading authenticated ZAV container…';
+          try {
+            const dl = await downloadAuthenticatedBinary('/api/zav/packages/' + encodeURIComponent(r.package_id) + '/' + r.revision + '/download', r.package_id + '_rev' + r.revision + '.zav');
+            out.textContent = '✓ Downloaded ' + dl.filename + ' · SHA-256: ' + dl.sha256;
+          } catch (e) {
+            out.textContent = e.message;
+          }
+        };
+      }
+      if ($('inspectZavBtn')) {
+        $('inspectZavBtn').onclick = async () => {
+          out.textContent = 'Verifying Ed25519 signature & live revocation status…';
+          try {
+            const ins = await apiPostJson('zav/packages/inspect', { package_id: r.package_id, revision: r.revision });
+            out.textContent = (ins.is_signature_valid ? '✓ VALID: ' : '✕ INVALID: ') + ins.diagnostics + ' · Latest rev: ' + ins.latest_revision + (ins.has_update ? ' (Update available)' : ' (Current)');
+          } catch (e) {
+            out.textContent = e.message;
+          }
+        };
+      }
+      if ($('emitNextRevBtn')) {
+        $('emitNextRevBtn').onclick = () => openEmitZavModal({
+          package_id: r.package_id,
+          package_type: 'delta',
+          release_ids: r.release_ids || [],
+          work_ids: r.work_ids || [],
+          recipient: r.recipient || 'PARTNER-DEFAULT'
+        });
+      }
+      if ($('revokeZavBtn')) {
+        $('revokeZavBtn').onclick = async () => {
+          const reason = prompt('Enter administrative revocation reason for ' + r.package_id + ' rev ' + r.revision + ':', 'Superseded / administrative revocation');
+          if (!reason) return;
+          try {
+            await apiPostJson('zav/packages/revoke', { package_id: r.package_id, revision: r.revision, reason });
+            $('detail').close();
+            await load();
+          } catch (e) {
+            out.textContent = e.message;
+          }
+        };
+      }
+    }
+
+    if (selected === 'Contracts (7 forms)') {
+      const out = $('agrDetailOut');
+      if ($('acceptAgrBtn')) {
+        $('acceptAgrBtn').onclick = async () => {
+          try {
+            await apiPostJson('zav/agreements', { action: 'accept', agreement_id: r.agreement_id, version: r.version, partner_id: r.partner_id });
+            $('detail').close();
+            await load();
+          } catch (e) {
+            out.textContent = e.message;
+          }
+        };
+      }
+      if ($('amendAgrBtn')) {
+        $('amendAgrBtn').onclick = () => openAmendAgreementModal(r);
+      }
+      if ($('grantFromAgrBtn')) {
+        $('grantFromAgrBtn').onclick = () => openGrantRightModal(r);
+      }
+      if ($('mintNftBtn')) {
+        $('mintNftBtn').onclick = () => openMintNftModal(r);
+      }
+    }
+
+    if (selected === 'Neutral rooms') {
+      const out = $('disputeOut');
+      if ($('newDisputePropBtn')) {
+        $('newDisputePropBtn').onclick = () => openDisputeProposalModal(r);
+      }
+      $('body').querySelectorAll('[data-approve-ver]').forEach((btn) => {
+        btn.onclick = async () => {
+          try {
+            const ver = Number(btn.getAttribute('data-approve-ver'));
+            const party = btn.getAttribute('data-approve-party');
+            const res = await apiPostJson('zav/disputes', { action: 'approve', case_id: r.case_id, version: ver, party_id: party });
+            out.textContent = res.status === 'settled'
+              ? ('✓ Unanimous consent reached! Dispute settled.' + (res.durable_instruction ? (' Queued ledger instruction ' + res.durable_instruction.instruction_id) : ''))
+              : ('Recorded approval from ' + party + '. Pending: ' + (res.pending_parties || []).join(', '));
+            await load();
+            const refreshed = items.find((x) => x.case_id === r.case_id);
+            if (refreshed) setTimeout(() => details(refreshed, true), 500);
+          } catch (e) {
+            out.textContent = e.message;
+          }
+        };
+      });
+      $('body').querySelectorAll('[data-reject-ver]').forEach((btn) => {
+        btn.onclick = async () => {
+          const reason = prompt('Formal rejection reason:', 'Proposed split does not reflect signed schedule');
+          if (!reason) return;
+          try {
+            await apiPostJson('zav/disputes', {
+              action: 'reject',
+              case_id: r.case_id,
+              version: Number(btn.getAttribute('data-reject-ver')),
+              party_id: btn.getAttribute('data-reject-party'),
+              reason
+            });
+            await load();
+            const refreshed = items.find((x) => x.case_id === r.case_id);
+            if (refreshed) details(refreshed, true);
+          } catch (e) {
+            out.textContent = e.message;
+          }
+        };
+      });
+      const msgForm = $('disputeMsgForm');
+      if (msgForm) {
+        msgForm.onsubmit = async (e) => {
+          e.preventDefault();
+          try {
+            await apiPostJson('zav/disputes', {
+              action: 'message',
+              case_id: r.case_id,
+              sender_id: msgForm.elements.sender_id.value,
+              text: msgForm.elements.text.value.trim()
+            });
+            await load();
+            const refreshed = items.find((x) => x.case_id === r.case_id);
+            if (refreshed) details(refreshed, true);
+          } catch (err) {
+            out.textContent = err.message;
+          }
+        };
+      }
+    }
+
+    if (selected === 'Ledger adjustments' && $('applyAdjForm')) {
+      $('applyAdjForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const out = $('adjOut');
+        try {
+          const rigaId = e.currentTarget.elements.riga_id.value.trim();
+          const res = await apiPostJson('zav/disputes', { action: 'apply_adjustment', instruction_id: r.instruction_id, riga_id: rigaId });
+          out.textContent = '✓ Ledger rectification ' + res.status + ' on ' + res.riga_id;
+          await load();
+        } catch (err) {
+          out.textContent = err.message;
+        }
+      };
+    }
+
+    if (selected === 'Approvals' && $('adminApproveForm')) {
+      let chosenDecision = 'approve';
+      $('adminApproveForm').querySelectorAll('button[data-decision]').forEach((b) => {
+        b.onclick = () => { chosenDecision = b.getAttribute('data-decision'); };
+      });
+      $('adminApproveForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const f = e.currentTarget;
+        const out = $('approveOut');
+        try {
+          await apiPostJson('approve', {
+            approval_id: r.approval_id,
+            action: chosenDecision,
+            module_action: f.elements.module_action.value,
+            recipient: f.elements.recipient.value.trim(),
+            payload_sha256: f.elements.payload_sha256.value.trim()
+          });
+          $('detail').close();
+          await load();
+        } catch (err) {
+          out.textContent = err.message;
+        }
+      };
+    }
+
     if (media) {
       bindAssets(selected === 'Products' ? 'release' : 'recording', r, media, tracklist);
     }
-  } catch {
-    modal('Record unavailable', '<p>Close this window and try again.</p>');
+  } catch (err) {
+    modal('Record unavailable', '<p>' + esc(err.message || 'Close this window and try again.') + '</p>');
   }
 }
 
-function createWork(existing = null, prior = []) {
-  modal(existing ? 'Edit work' : 'New work', '<form id="workForm"><label>Work title<input name="title" required maxlength="250"></label><label>ISWC (when assigned)<input name="iswc"></label><div id="interests"></div><button type="button" id="add">Add publishing interest</button><p class="note">Saving queues the client and master registers. Prepare a CWR file when creating a registration.</p><output></output><button class="primary">Save draft</button></form>');
-  const f = $('workForm'), id = existing?.opera_id || crypto.randomUUID();
-  f.elements.title.value = existing?.titolo || '';
-  f.elements.iswc.value = existing?.iswc_test || '';
-  $('add').onclick = () => {
-    const el = document.createElement('fieldset');
-    el.className = 'section';
-    el.innerHTML = '<legend>Publishing interest</legend><div class="fields"><label>Party ID<input name="party" required></label><label>Role<select name="role"><option>C</option><option>A</option><option>CA</option><option>E</option><option>SE</option><option>AM</option></select></label><label>Share type<select name="basis"><option>ownership</option><option>collection</option></select></label><label>Territory code<input name="territory"></label></div><div class="fields">' + ['PR', 'MR', 'SR'].map((k) => '<label>' + k + ' share (%)<input type="number" step=".01" min="0" max="100" name="' + k + '"></label>').join('') + '</div><button type="button">Remove</button>';
-    el.querySelector('button').onclick = () => el.remove();
-    $('interests').append(el);
-  };
-  for (const interest of prior) {
-    $('add').click();
-    const field = $('interests').lastElementChild;
-    for (const [key, val] of Object.entries({ party: interest.party_id, role: interest.role, basis: interest.basis, territory: interest.territory, PR: interest.pr, MR: interest.mr, SR: interest.sr })) {
-      const input = field.querySelector('[name="' + key + '"]');
-      if (key === 'role' && ![...input.options].some((o) => o.value === val)) input.add(new Option(val, val));
-      input.value = ['PR', 'MR', 'SR'].includes(key) ? (val == null ? '' : (val / 100).toFixed(2)) : val || '';
-    }
-  }
-  f.onsubmit = async (ev) => {
-    ev.preventDefault();
-    const interests = [...f.querySelectorAll('fieldset')].map((e) => {
-      const val = (n) => e.querySelector('[name="' + n + '"]').value;
-      const cents = (n) => val(n) === '' ? null : Math.round(Number(val(n)) * 100);
-      return { party_id: val('party'), role: val('role'), basis: val('basis'), territory: val('territory'), pr: cents('PR'), mr: cents('MR'), sr: cents('SR') };
-    });
-    if (sample || (!editClient && !isGlobalAdmin)) {
-      f.querySelector('output').textContent = 'Preview only. Sign in with an authorized operator account to save.';
-      return;
-    }
-    try {
-      const result = await fetch(getEndpointUrl('/api/works'), {
-        method: 'POST',
-        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ work_id: id, title: f.elements.title.value, iswc: f.elements.iswc.value, expected_version: existing?.version || 0, interests })
-      });
-      if (!result.ok) throw Error();
-      $('detail').close();
-      navigate('Publishing', 'Works');
-      $('search').value = id;
-      await load();
-    } catch {
-      f.querySelector('output').textContent = 'Could not save. Check the party IDs, rights and territory.';
-    }
-  };
-}
-
-// Bidirectional Relational Navigation Handler inside Modal (#body)
-$('body').addEventListener('click', async (e) => {
-  const b = e.target.closest('button[data-target]');
-  if (!b) return;
-  const targetTab = b.dataset.target;
-  const targetId = b.dataset.id;
-  const targetArea = targetTab === 'Works' ? 'Publishing' : 'Catalog';
-
-  try {
-    // 1. Snapshot current modal BEFORE switching tab/area!
-    if (currentDetail && currentDetail.row && $('detail').open) {
-      modalHistory.push({
-        area: currentDetail.area,
-        tab: currentDetail.tab,
-        row: currentDetail.row
-      });
-    }
-
-    // 2. Fetch target record
-    const d = sample ? null : await api(config[targetTab][0] + '/' + encodeURIComponent(targetId), { cliente_id: $('client').value });
-    const row = sample
-      ? fixture[targetTab].find((x) => x[config[targetTab][1]] === targetId)
-      : d[{ Products: 'release', Works: 'work', Recordings: 'recording' }[targetTab]];
-
-    if (!row) throw Error('Target record not found');
-
-    // 3. Switch background context and render target modal without duplicating history push
-    area = targetArea;
-    tab = targetTab;
-    syncNavigationUI(area, tab);
-    await details(row, true);
-  } catch {
-    modal('Record unavailable', '<p>Close this window and try again.</p>');
-  }
-});
-
-$('newRelease').onclick = () => { resetModalHistory(); releaseEditor(); };
-$('newRec').onclick = () => {
+/* ==========================================================================
+   Action Workflows: Publishing CWR, ZAV Packager/Decoder, Agreements, Disputes, Royalties
+   ========================================================================== */
+function openNewRecordingModal() {
   resetModalHistory();
-  modal('New recording', '<form id="recordForm"><label>Recording title<input name="title" required></label><div class="fields"><label>ISRC<input name="isrc" required></label><label>Duration (seconds)<input name="duration" type="number" step="1" min="1" required></label></div><div class="fields"><label>Catalog ID<input name="catalog_id" required></label><label>Artist ID<input name="artist_id" required></label></div><label>Publishing work<select name="choice"><option value="existing">Link existing work(s)</option><option value="new">Create a new draft work</option></select></label><label id="workIds">Work IDs in performance order, separated by commas<input name="ids" required></label><output></output><button class="primary">Save recording</button></form>');
+  modal('New recording', '<form id="recordForm"><label>Recording title<input name="title" required></label><div class="fields"><label>ISRC<input name="isrc" required placeholder="IT... or ZZTST..."></label><label>Duration (seconds)<input name="duration" type="number" step="1" min="1" required value="180"></label></div><div class="fields"><label>Catalog ID<input name="catalog_id" required placeholder="CAT-00001"></label><label>Artist Subject ID<input name="artist_id" required placeholder="S-00001"></label></div><label>Publishing work<select name="choice"><option value="existing">Link existing work(s)</option><option value="new">Create a new draft work</option></select></label><label id="workIds">Work IDs in performance order, separated by commas<input name="ids" required placeholder="O-00001"></label><output></output><button class="primary" type="submit">Save recording</button></form>');
   const f = $('recordForm'), recording_id = crypto.randomUUID();
   f.elements.choice.onchange = () => {
     const existing = f.elements.choice.value === 'existing';
@@ -766,33 +1147,695 @@ $('newRec').onclick = () => {
     p.duration = Number(p.duration);
     p.work_ids = p.choice === 'new' ? [] : p.ids.split(',').map((s) => s.trim());
     try {
-      const response = await fetch(getEndpointUrl('/api/recordings'), {
-        method: 'POST',
-        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify(p)
-      });
-      if (!response.ok) throw Error();
+      await apiPostJson('recordings', p);
       $('detail').close();
       navigate('Catalog', 'Recordings');
       $('search').value = p.isrc.replaceAll('-', '');
       await load();
-      const saved = await api('recordings/' + recording_id, { cliente_id: editClient || $('client').value });
-      await details(saved.recording);
-    } catch {
-      f.querySelector('output').textContent = 'Check the ISRC, catalog, artist and work IDs.';
+    } catch (err) {
+      f.querySelector('output').textContent = err.message || 'Check the ISRC, catalog, artist and work IDs.';
     }
   };
-};
+}
 
-$('new').onclick = () => { resetModalHistory(); createWork(); };
-$('close').onclick = () => { resetModalHistory(); $('detail').close(); };
-$('detail').addEventListener('close', () => {
+function createWork(existing = null, prior = []) {
+  modal(existing ? 'Edit work' : 'New work', '<form id="workForm"><label>Work title<input name="title" required maxlength="250"></label><label>ISWC (when assigned)<input name="iswc" placeholder="T1234567890"></label><div id="interests"></div><button type="button" id="add">＋ Add publishing interest</button><p class="note">Shares are stored in 5-character CISAC CWR cent-points (e.g. 50.00% → 05000, 16.67% → 01667).</p><output></output><button class="primary" type="submit">Save work</button></form>');
+  const f = $('workForm'), id = existing?.opera_id || crypto.randomUUID();
+  f.elements.title.value = existing?.titolo || '';
+  f.elements.iswc.value = existing?.iswc_test || '';
+  $('add').onclick = () => {
+    const el = document.createElement('fieldset');
+    el.className = 'section';
+    el.innerHTML = '<legend>Publishing interest</legend><div class="fields"><label>Party Subject ID<input name="party" required placeholder="S-00001"></label><label>Role<select name="role"><option>C</option><option>A</option><option>CA</option><option>E</option><option>SE</option><option>AM</option></select></label><label>Share type<select name="basis"><option>ownership</option><option>collection</option></select></label><label>Territory (ISO/TIS)<input name="territory" placeholder="IT or 0836"></label></div><div class="fields">' + ['PR', 'MR', 'SR'].map((k) => '<label>' + k + ' share (%)<input type="number" step=".01" min="0" max="100" name="' + k + '"></label>').join('') + '</div><button type="button">Remove</button>';
+    el.querySelector('button').onclick = () => el.remove();
+    $('interests').append(el);
+  };
+  for (const interest of prior) {
+    $('add').click();
+    const field = $('interests').lastElementChild;
+    for (const [key, val] of Object.entries({ party: interest.party_id, role: interest.role, basis: interest.basis, territory: interest.territory, PR: interest.pr, MR: interest.mr, SR: interest.sr })) {
+      const input = field.querySelector('[name="' + key + '"]');
+      if (key === 'role' && ![...input.options].some((o) => o.value === val)) input.add(new Option(val, val));
+      input.value = ['PR', 'MR', 'SR'].includes(key) ? (val == null ? '' : (val / 100).toFixed(2)) : val || '';
+    }
+  }
+  f.onsubmit = async (ev) => {
+    ev.preventDefault();
+    const interests = [...f.querySelectorAll('fieldset')].map((e) => {
+      const val = (n) => e.querySelector('[name="' + n + '"]').value;
+      const cents = (n) => val(n) === '' ? null : Math.round(Number(val(n)) * 100);
+      return { party_id: val('party').trim(), role: val('role'), basis: val('basis'), territory: val('territory').trim(), pr: cents('PR'), mr: cents('MR'), sr: cents('SR') };
+    });
+    try {
+      await apiPostJson('works', { work_id: id, title: f.elements.title.value, iswc: f.elements.iswc.value, expected_version: existing?.version || 0, interests });
+      $('detail').close();
+      navigate('Publishing', 'Works');
+      $('search').value = id;
+      await load();
+    } catch (err) {
+      f.querySelector('output').textContent = err.message || 'Could not save. Check party IDs, rights and territory.';
+    }
+  };
+}
+
+function openCwrExportModal(prefillWorks = []) {
   resetModalHistory();
+  modal('Export CISAC CWR v2.2 (.V22)', '<form id="cwrGenForm"><p class="note">Generates fixed-width CISAC CWR v2.2 records (HDR/GRH/NWR/SPU/SPT/SWR/SWT/GRT/TRL). Non-test dispatch requires Global Admin SHA-256 snapshot approval.</p><label>Work IDs (comma-separated, leave blank for first tenant works)<input name="work_ids" value="' + esc(prefillWorks.join(', ')) + '" placeholder="O-00001, O-00005"></label><div class="fields"><label>Receiving Society<select name="recipient"><option>SIAE</option><option>SACEM</option><option>GEMA</option><option>PRS</option><option>ASCAP</option></select></label><label>Sender IPI<input name="sender_ipi" required value="00123456789"></label></div><div class="fields"><label>Sender Publisher Name<input name="sender_name" required value="OMA EDIZIONI MUSICALI SRL"></label><label>Dispatch Mode<select name="mode"><option value="test">Test / Staging Filing (.V22)</option><option value="live">Official External Deposit (Requires Admin SHA-256 Gate)</option></select></label></div><output id="cwrOut"></output><button type="submit" class="primary">Generate & Download .V22</button></form>');
+  $('cwrGenForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget, out = $('cwrOut');
+    const workIds = f.elements.work_ids.value.split(',').map((s) => s.trim()).filter(Boolean);
+    out.textContent = 'Building CISAC CWR v2.2 fixed-width file…';
+    try {
+      const res = await fetch(getEndpointUrl('/api/cwr/generate'), {
+        method: 'POST',
+        headers: getAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          work_ids: workIds,
+          recipient: f.elements.recipient.value,
+          sender_ipi: f.elements.sender_ipi.value.trim(),
+          sender_name: f.elements.sender_name.value.trim(),
+          test_mode: f.elements.mode.value === 'test'
+        })
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw Error((err.error || 'CWR generation failed') + (err.detail ? (' — ' + err.detail) : ''));
+      }
+      const sha = res.headers.get('X-Payload-SHA256') || '';
+      const disp = res.headers.get('Content-Disposition') || '';
+      const fname = (disp.match(/filename="([^"]+)"/) || [])[1] || 'OMA_EXPORT.V22';
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = fname;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      out.textContent = '✓ Downloaded ' + fname + (sha ? (' · Payload SHA-256: ' + sha) : '');
+    } catch (err) {
+      out.textContent = err.message;
+    }
+  };
+}
+
+function openCwrAckModal() {
+  resetModalHistory();
+  modal('Process Society CWR ACK File', '<form id="cwrAckForm"><p class="note">Upload or paste a CISAC CWR acknowledgement (.ACK / .V22). Malformed headers/trailers or cross-tenant works are automatically quarantined with zero DB mutations.</p><label class="picker" style="margin-bottom:8px">📂 Load .ACK file from disk<input type="file" id="ackFilePicker" accept=".ack,.v22,.txt"></label><label>Raw CWR ACK Records<textarea name="ack_text" rows="7" required placeholder="HDR...&#10;GRH...&#10;ACK...&#10;GRT...&#10;TRL..."></textarea></label><output id="ackOut"></output><button type="submit" class="primary">Validate & Apply ACK</button></form><div id="ackResultBox"></div>');
+  const f = $('cwrAckForm');
+  $('ackFilePicker').onchange = async (e) => {
+    const file = e.target.files[0];
+    if (file) f.elements.ack_text.value = await file.text();
+  };
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const out = $('ackOut'), box = $('ackResultBox');
+    out.textContent = 'Parsing & verifying batch correlation…';
+    try {
+      const res = await apiPostJson('cwr/ack', { ack_text: f.elements.ack_text.value });
+      out.textContent = res.updates?.applied ? '✓ ACK applied cleanly.' : ('⚠ Quarantined: ' + (res.updates?.error || 'No mutations applied.'));
+      box.innerHTML = '<pre class="receipt-box" style="overflow:auto;max-height:220px">' + esc(JSON.stringify(res, null, 2)) + '</pre>';
+    } catch (err) {
+      out.textContent = err.message;
+    }
+  };
+}
+
+function openEmitZavModal(prefill = {}) {
+  resetModalHistory();
+  modal('Emit Official ZAV Package (.zav / .zavlight / .zavdelta)', '<form id="emitZavForm"><p class="note">Fail-Closed Double-Check Gate: Every revision must pass both <strong>DDEX ERN 4.3.2 XMLSchema</strong> and <strong>CISAC CWR v2.2</strong> validation before Ed25519 manifest signing and AES-256-GCM private encryption.</p><div class="fields"><label>Package ID (leave blank for new, or specify to increment revision)<input name="package_id" value="' + esc(prefill.package_id || '') + '" placeholder="Auto-generated e.g. ZAV-C-00001-..."></label><label>Container Profile<select name="package_type"><option value="full"' + (prefill.package_type === 'full' ? ' selected' : '') + '>Full (.zav · Encrypted payload + WAV masters)</option><option value="light"' + (!prefill.package_type || prefill.package_type === 'light' ? ' selected' : '') + '>Light (.zavlight · SHA-256 master references)</option><option value="delta"' + (prefill.package_type === 'delta' ? ' selected' : '') + '>Mandate Delta (.zavdelta · 0 audio bytes)</option></select></label></div><div class="fields"><label>Release IDs (comma-separated)<input name="release_ids" value="' + esc((prefill.release_ids || []).join(', ')) + '" placeholder="e.g. U-00001"></label><label>Work IDs (optional, auto-resolved from tracklist if blank)<input name="work_ids" value="' + esc((prefill.work_ids || []).join(', ')) + '" placeholder="e.g. O-00001"></label></div><div class="fields"><label>Partner / Recipient ID<input name="recipient" required value="' + esc(prefill.recipient || 'PARTNER-SUBPUB-EU') + '"></label><label>Deal Territory (ISO-2)<input name="territory" required minlength="2" maxlength="2" value="FR"></label><label>CWR Society Profile<select name="recipient_society"><option>SIAE</option><option>SACEM</option><option>GEMA</option></select></label></div><output id="emitZavOut"></output><button type="submit" class="primary">Run Double-Check Gate & Emit Signed Package</button></form><div id="emitZavReceipts"></div>');
+  $('emitZavForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget, out = $('emitZavOut'), rbox = $('emitZavReceipts');
+    const rels = f.elements.release_ids.value.split(',').map((s) => s.trim()).filter(Boolean);
+    const wrks = f.elements.work_ids.value.split(',').map((s) => s.trim()).filter(Boolean);
+    out.textContent = 'Executing ERN 4.3.2 XSD + CWR v2.2 validation & Ed25519 signing…';
+    rbox.innerHTML = '';
+    try {
+      const res = await apiPostJson('zav/packages/emit', {
+        package_id: f.elements.package_id.value.trim() || undefined,
+        package_type: f.elements.package_type.value,
+        release_ids: rels,
+        work_ids: wrks,
+        recipient: f.elements.recipient.value.trim(),
+        territory: f.elements.territory.value.trim(),
+        recipient_society: f.elements.recipient_society.value
+      });
+      out.textContent = '✓ Emitted ' + res.package_id + ' rev ' + res.revision + ' (' + res.byte_size.toLocaleString('en-US') + ' bytes) · Key: ' + res.key_id;
+      rbox.innerHTML =
+        '<div class="receipt-box">' +
+          '<div><strong>Package SHA-256:</strong> <span class="pill-code">' + esc(res.package_sha256) + '</span></div>' +
+          '<div style="margin-top:8px"><button type="button" class="primary" id="dlJustEmittedBtn">⬇ Download ' + esc(res.package_id) + ' (rev ' + esc(res.revision) + ')</button></div>' +
+        '</div>' +
+        listing('Validation Receipts', res.receipts || [], (rc) =>
+          '<div><strong>' + esc(rc.message_id) + '</strong> · ' + esc(rc.diagnostics) + '</div><span class="pill" data-tone="success">PASS</span>'
+        );
+      $('dlJustEmittedBtn').onclick = () => downloadAuthenticatedBinary(res.download_endpoint, res.package_id + '_rev' + res.revision + '.zav');
+      if (area === 'ZAV Packages' && tab === 'Issued revisions') load();
+    } catch (err) {
+      out.textContent = err.message;
+    }
+  };
+}
+
+function renderWorkstationDecoderPanel() {
+  $('gridSection').hidden = true;
+  const box = $('contextSummary');
+  box.hidden = false;
+  box.innerHTML =
+    '<section class="panel" style="padding:22px 24px">' +
+      '<h2 style="margin:0 0 6px;font-family:\'Instrument Serif\',serif;font-size:28px;font-weight:400">ZAV Workstation Decoder & Signature Verifier</h2>' +
+      '<p class="note" style="margin:0 0 16px">Inspect any local <code>.zav</code>, <code>.zavlight</code> or <code>.zavdelta</code> file (or verify an issued package ID) against OMA live Ed25519 keys and revocation ledger.</p>' +
+      '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px">' +
+        '<form id="decodeFileForm" class="receipt-box" style="margin:0">' +
+          '<strong style="display:block;margin-bottom:8px">1. Decode Local Container File</strong>' +
+          '<label class="picker">📂 Select .zav / .zavlight / .zavdelta<input type="file" id="zavFileInput" accept=".zav,.zavlight,.zavdelta,.zip"></label>' +
+          '<p class="note" id="selectedZavFileName" style="margin:8px 0">No file selected.</p>' +
+          '<button type="submit" class="primary">Verify & Open Container</button>' +
+        '</form>' +
+        '<form id="decodeIdForm" class="receipt-box" style="margin:0">' +
+          '<strong style="display:block;margin-bottom:8px">2. Verify Issued Package by ID</strong>' +
+          '<div class="fields">' +
+            '<label>Package ID<input name="package_id" required placeholder="ZAV-C-00001-..."></label>' +
+            '<label style="max-width:95px">Revision<input name="revision" type="number" min="1" value="1" required></label>' +
+          '</div>' +
+          '<button type="submit" style="margin-top:8px">Check Live Status & Decode</button>' +
+        '</form>' +
+      '</div>' +
+      '<output id="decoderOut" style="margin-top:14px"></output>' +
+      '<div id="decoderResult"></div>' +
+    '</section>';
+
+  let pickedFile = null;
+  $('zavFileInput').onchange = (e) => {
+    pickedFile = e.target.files[0] || null;
+    $('selectedZavFileName').textContent = pickedFile ? (pickedFile.name + ' (' + pickedFile.size.toLocaleString('en-US') + ' bytes)') : 'No file selected.';
+  };
+
+  const renderDecoded = (ins) => {
+    const pm = ins.public_manifest || {};
+    $('decoderResult').innerHTML =
+      '<div class="summary-cards" style="margin:14px 0">' +
+        '<div class="summary-card"><span>Cryptographic Signature</span><strong>' + (ins.is_signature_valid ? '✓ Authentic' : '✕ Invalid / Revoked') + '</strong></div>' +
+        '<div class="summary-card"><span>Package & Revision</span><strong>' + esc(ins.package_id) + ' · r' + esc(ins.revision) + '</strong></div>' +
+        '<div class="summary-card"><span>Online Sync State</span><strong>' + (ins.is_revoked ? 'REVOKED' : (ins.has_update ? ('Update → r' + esc(ins.latest_revision)) : 'Current')) + '</strong></div>' +
+        '<div class="summary-card"><span>Profile & Key</span><strong>' + esc(pm.profile || 'zav') + '</strong></div>' +
+      '</div>' +
+      '<div class="receipt-box"><strong>Diagnostics:</strong> ' + esc(ins.diagnostics) + ' · <strong>Key ID:</strong> <span class="pill-code">' + esc(ins.key_id) + '</span></div>' +
+      listing('Public Sheet · Releases (' + (pm.releases || []).length + ')', pm.releases || [], (rel) =>
+        '<div><strong>' + esc(rel.titolo) + '</strong> · <span class="pill-code">' + esc(rel.uscita_id) + '</span> · UPC ' + esc(rel.upc_ean || '—') + '</div>' +
+        '<span class="pill">' + esc(rel.formato || 'Release') + ' · ' + esc(rel.data_uscita || '') + '</span>'
+      ) +
+      listing('Public Sheet · Recordings (' + (pm.recordings || []).length + ')', pm.recordings || [], (rec) =>
+        '<div>Disc ' + esc(rec.disco) + '.' + esc(rec.posizione) + ' · <strong>' + esc(rec.titolo) + '</strong> — ' + esc(rec.artista || '') + '</div>' +
+        '<span class="pill-code">' + esc(rec.isrc || rec.registrazione_id) + '</span>'
+      ) +
+      listing('Public Sheet · Works (' + (pm.works || []).length + ')', pm.works || [], (w) =>
+        '<div><strong>' + esc(w.titolo) + '</strong> · <span class="pill-code">' + esc(w.opera_id) + '</span></div>' +
+        '<span class="pill">' + (w.iswc ? ('ISWC ' + esc(w.iswc)) : 'Awaiting ISWC') + '</span>'
+      );
+  };
+
+  $('decodeFileForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const out = $('decoderOut');
+    if (!pickedFile) {
+      out.textContent = 'Select a .zav, .zavlight or .zavdelta file first.';
+      return;
+    }
+    out.textContent = 'Reading container & verifying Ed25519 signature online…';
+    try {
+      const buf = new Uint8Array(await pickedFile.arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < buf.length; i += 8192) {
+        bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+      }
+      const res = await apiPostJson('zav/packages/inspect', { package_b64: btoa(bin) });
+      out.textContent = '';
+      renderDecoded(res);
+    } catch (err) {
+      out.textContent = err.message;
+    }
+  };
+
+  $('decodeIdForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget, out = $('decoderOut');
+    out.textContent = 'Checking package snapshot on OMA server…';
+    try {
+      const res = await apiPostJson('zav/packages/inspect', {
+        package_id: f.elements.package_id.value.trim(),
+        revision: Number(f.elements.revision.value)
+      });
+      out.textContent = '';
+      renderDecoded(res);
+    } catch (err) {
+      out.textContent = err.message;
+    }
+  };
+}
+
+async function ensureAgreementForms() {
+  if (!cachedAgreementForms && !sample) {
+    cachedAgreementForms = await api('zav/forms');
+  }
+  return cachedAgreementForms || {
+    forms: [
+      { id: 'SUB', title: 'Territorial Sub-Publishing Agreement', clause: 'Sub-publishing mandate.', fields: ['Original publisher', 'Sub-publisher', 'Territories'] },
+      { id: 'ROY', title: 'Royalty Split Agreement', clause: 'Royalty accounting schedule.', fields: ['Reporting party', 'Payee', 'Rate (%)'] },
+      { id: 'DST', title: 'Digital Distribution Agreement', clause: 'DSP delivery mandate.', fields: ['Rightsholder', 'Distributor', 'DSPs'] },
+      { id: 'LIC', title: 'Master Licence Agreement', clause: 'Master licensing grant.', fields: ['Licensor', 'Licensee', 'Territories'] },
+      { id: 'OWN', title: 'Master Ownership Transfer Agreement', clause: 'Master title assignment.', fields: ['Transferor', 'Transferee', 'Amount (%)'] },
+      { id: 'PUB', title: 'Publishing Split and Assignment Agreement', clause: 'Writer/publisher split.', fields: ['Writers', 'Publishers', 'Work ID'] },
+      { id: 'NR', title: 'Neighbouring Rights Collection Mandate', clause: 'SCF / Nuovo IMAIE mandate.', fields: ['Mandating party', 'Representative', 'Capacity'] }
+    ]
+  };
+}
+
+async function openProposeAgreementModal() {
+  resetModalHistory();
+  const formsCatalog = await ensureAgreementForms();
+  const forms = formsCatalog.forms || [];
+  let subjOptions = '';
+  if (!sample) {
+    try {
+      const sData = await api('subjects', { cliente_id: $('client').value, limit: 100 });
+      subjOptions = (sData.items || []).map((s) => '<option value="' + esc(s.soggetto_id) + '">' + esc(s.soggetto_id + ' · ' + s.nome_fittizio) + '</option>').join('');
+    } catch {}
+  }
+  const partyInput = (name) => subjOptions
+    ? '<select name="' + name + '" required>' + subjOptions + '</select>'
+    : '<input name="' + name + '" required placeholder="S-00001">';
+
+  modal('Propose ZAV Agreement (7 Official Forms)', '<form id="proposeAgrForm">' +
+    '<label>Agreement Form<select name="form_type" id="agrFormSelect">' +
+      forms.map((f) => '<option value="' + esc(f.id) + '">' + esc(f.id + ' — ' + f.title) + '</option>').join('') +
+    '</select></label>' +
+    '<div id="agrClauseBox" class="receipt-box"></div>' +
+    '<div class="fields"><label>Initiator Subject (Billed Once)' + partyInput('initiator_id') + '</label><label>Counterparty Subject (Free Access)' + partyInput('partner_id') + '</label></div>' +
+    '<div class="fields"><label>Effective From<input type="date" name="effective_from" required value="' + new Date().toISOString().slice(0, 10) + '"></label><label>Effective To (optional)<input type="date" name="effective_to"></label></div>' +
+    '<div class="fields"><label>Scheduled Object IDs (Works/Recordings)<input name="scheduled_objects" placeholder="O-00001, R-00001"></label><label>Territories (ISO comma-separated)<input name="territories" value="FR,BE,LU"></label><label>Share / Rate (%)<input name="rate_pct" type="number" step="0.01" min="0" max="100" value="50"></label></div>' +
+    '<label>Additional Schedule Notes / Clause Parameters<textarea name="notes" rows="3" placeholder="Post-term collection 12 months, sub-quota rules…"></textarea></label>' +
+    '<output id="propAgrOut"></output>' +
+    '<button type="submit" class="primary">Propose Version 1 & Issue Initiator Receipt</button>' +
+  '</form>');
+
+  const sel = $('agrFormSelect'), cbox = $('agrClauseBox');
+  const updateClause = () => {
+    const fObj = forms.find((x) => x.id === sel.value) || forms[0];
+    if (fObj) {
+      cbox.innerHTML = '<div><strong>Clause:</strong> ' + esc(fObj.clause) + '</div>' +
+        '<div style="margin-top:5px;color:var(--muted);font-size:11.5px"><strong>Standard fields:</strong> ' + esc((fObj.fields || []).join(' · ')) + '</div>';
+    }
+  };
+  sel.onchange = updateClause;
+  updateClause();
+
+  const pSel = $('proposeAgrForm').elements.partner_id;
+  if (pSel && pSel.options && pSel.options.length > 1) pSel.selectedIndex = 1;
+
+  $('proposeAgrForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget, out = $('propAgrOut');
+    try {
+      await apiPostJson('zav/agreements', {
+        action: 'propose',
+        form_type: f.elements.form_type.value,
+        initiator_id: f.elements.initiator_id.value.trim(),
+        partner_id: f.elements.partner_id.value.trim(),
+        effective_from: f.elements.effective_from.value,
+        effective_to: f.elements.effective_to.value || null,
+        terms: {
+          scheduled_objects: f.elements.scheduled_objects.value.trim(),
+          territories: f.elements.territories.value.trim(),
+          rate_pct: Number(f.elements.rate_pct.value),
+          notes: f.elements.notes.value.trim()
+        }
+      });
+      $('detail').close();
+      navigate('Agreements', 'Contracts (7 forms)');
+    } catch (err) {
+      out.textContent = err.message;
+    }
+  };
+}
+
+async function openHistoricalAgreementModal() {
+  resetModalHistory();
+  const formsCatalog = await ensureAgreementForms();
+  const forms = formsCatalog.forms || [];
+  modal('Register Signed Historical Agreement', '<form id="histAgrForm"><p class="note">Workflow 2 (<code>register_signed_agreement</code>): Computes immutable SHA-256 of the original signed PDF/document and records its structured transcript.</p>' +
+    '<label>Agreement Form<select name="form_type">' + forms.map((f) => '<option value="' + esc(f.id) + '">' + esc(f.id + ' — ' + f.title) + '</option>').join('') + '</select></label>' +
+    '<div class="fields"><label>Party A (Subject ID)<input name="initiator_id" required placeholder="S-00001"></label><label>Party B (Subject ID)<input name="partner_id" required placeholder="S-00007"></label></div>' +
+    '<div class="fields"><label>Effective From<input type="date" name="effective_from" required value="2024-01-01"></label><label>Effective To<input type="date" name="effective_to"></label></div>' +
+    '<label class="picker">📎 Attach Signed Original PDF / Document (computed locally + hashed)<input type="file" id="histDocFile"></label>' +
+    '<label>Structured Transcript (JSON or summary)<textarea name="transcript" rows="3" required placeholder=\'{"territories":"IT","share_pct":50}\'></textarea></label>' +
+    '<output id="histOut"></output><button type="submit" class="primary">Register Signed Historical Agreement</button></form>');
+
+  let docB64 = '';
+  $('histDocFile').onchange = async (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const buf = new Uint8Array(await file.arrayBuffer());
+    let bin = '';
+    for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+    docB64 = btoa(bin);
+    $('histOut').textContent = 'Attached ' + file.name + ' (' + file.size + ' bytes)';
+  };
+  $('histAgrForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget, out = $('histOut');
+    let terms = {};
+    try {
+      terms = JSON.parse(f.elements.transcript.value);
+    } catch {
+      terms = { transcript_summary: f.elements.transcript.value.trim() };
+    }
+    try {
+      await apiPostJson('zav/agreements', {
+        action: 'register_historical',
+        form_type: f.elements.form_type.value,
+        initiator_id: f.elements.initiator_id.value.trim(),
+        partner_id: f.elements.partner_id.value.trim(),
+        effective_from: f.elements.effective_from.value,
+        effective_to: f.elements.effective_to.value || null,
+        document_b64: docB64 || undefined,
+        terms
+      });
+      $('detail').close();
+      navigate('Agreements', 'Contracts (7 forms)');
+    } catch (err) {
+      out.textContent = err.message;
+    }
+  };
+}
+
+function openAmendAgreementModal(agr) {
+  modal('Amend Agreement ' + agr.agreement_id + ' (→ v' + (Number(agr.version) + 1) + ')', '<form id="amendForm"><p class="note">Amending terms creates a new immutable version and automatically invalidates prior partner signatures.</p><label>Updated Terms JSON<textarea name="terms_json" rows="7" required>' + esc(JSON.stringify(agr.terms || {}, null, 2)) + '</textarea></label><output id="amendOut"></output><button type="submit" class="primary">Publish Amended Version</button></form>');
+  $('amendForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const out = $('amendOut');
+    try {
+      const parsed = JSON.parse(e.currentTarget.elements.terms_json.value);
+      await apiPostJson('zav/agreements', { action: 'update_terms', agreement_id: agr.agreement_id, terms: parsed });
+      $('detail').close();
+      await load();
+    } catch (err) {
+      out.textContent = err.message;
+    }
+  };
+}
+
+function openGrantRightModal(prefillAgr = null) {
+  resetModalHistory();
+  modal('Issue Territorial Right Grant', '<form id="grantForm"><p class="note">Links an object (Work or Recording) to an agreement with automatic competing-exclusive conflict detection.</p>' +
+    '<div class="fields"><label>Agreement ID<input name="agreement_id" required value="' + esc(prefillAgr?.agreement_id || '') + '" placeholder="AGR-..."></label><label style="max-width:110px">Agreement Ver<input name="agreement_version" type="number" min="1" required value="' + esc(prefillAgr?.version || 1) + '"></label></div>' +
+    '<div class="fields"><label>Object Type<select name="object_type"><option value="work">work</option><option value="recording">recording</option></select></label><label>Object ID<input name="object_id" required placeholder="O-00001 or R-00001"></label><label>Right Type<select name="right_type"><option>publishing_admin</option><option>master_license</option><option>synchronization</option><option>neighboring_rights</option><option>mechanical</option></select></label></div>' +
+    '<div class="fields"><label>Grantor Subject ID<input name="grantor_id" required value="' + esc(prefillAgr?.initiator_id || '') + '" placeholder="S-00001"></label><label>Grantee Subject ID<input name="grantee_id" required value="' + esc(prefillAgr?.partner_id || '') + '" placeholder="S-00007"></label></div>' +
+    '<div class="fields"><label>Scope<select name="territory_scope"><option value="REGIONAL">REGIONAL</option><option value="WORLDWIDE">WORLDWIDE</option></select></label><label>Included Territories (ISO)<input name="territories_included" required value="FR,BE,LU"></label><label>Excluded Territories<input name="territories_excluded" placeholder="IT"></label></div>' +
+    '<div class="fields"><label>Share (%)<input name="share_percent" type="number" step="0.01" min="0.01" max="100" required value="50"></label><label>Exclusivity<select name="exclusive"><option value="1">Exclusive</option><option value="0">Non-exclusive</option></select></label><label>Valid From<input type="date" name="valid_from" required value="' + esc(prefillAgr?.effective_from || new Date().toISOString().slice(0, 10)) + '"></label><label>Valid To<input type="date" name="valid_to" value="' + esc(prefillAgr?.effective_to || '') + '"></label></div>' +
+    '<output id="grantOut"></output><button type="submit" class="primary">Confirm Territorial Grant</button></form>');
+
+  $('grantForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget, out = $('grantOut');
+    try {
+      await apiPostJson('zav/agreements', {
+        action: 'grant_right',
+        agreement_id: f.elements.agreement_id.value.trim(),
+        agreement_version: Number(f.elements.agreement_version.value),
+        object_type: f.elements.object_type.value,
+        object_id: f.elements.object_id.value.trim(),
+        right_type: f.elements.right_type.value,
+        grantor_id: f.elements.grantor_id.value.trim(),
+        grantee_id: f.elements.grantee_id.value.trim(),
+        territory_scope: f.elements.territory_scope.value,
+        territories_included: f.elements.territories_included.value.trim(),
+        territories_excluded: f.elements.territories_excluded.value.trim(),
+        share_percent: Number(f.elements.share_percent.value),
+        exclusive: f.elements.exclusive.value === '1',
+        valid_from: f.elements.valid_from.value,
+        valid_to: f.elements.valid_to.value || null
+      });
+      $('detail').close();
+      navigate('Agreements', 'Territorial grants');
+    } catch (err) {
+      out.textContent = err.message;
+    }
+  };
+}
+
+function openMintNftModal(agr) {
+  modal('Mint ERC-5192 Soulbound Mandate Attestation', '<form id="mintForm"><p class="note">Mints a non-transferable (<code>locked=true</code>) ERC-5192 token containing only <code>SHA256(version || doc_sha256 || terms_sha256 || private_salt)</code>. Zero private metadata on-chain; token possession grants zero master/contract access.</p><label>Beneficiary Wallet Address<input name="owner_wallet" required value="0x71C7656EC7ab88b098defB751B7401B5f6d8976F"></label><output id="mintOut"></output><button type="submit" class="primary">Mint Locked ERC-5192 Token</button></form><div id="mintReceipt"></div>');
+  $('mintForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const out = $('mintOut'), box = $('mintReceipt');
+    try {
+      const res = await apiPostJson('zav/agreements', {
+        action: 'mint_nft',
+        agreement_id: agr.agreement_id,
+        version: agr.version,
+        owner_wallet: e.currentTarget.elements.owner_wallet.value.trim()
+      });
+      out.textContent = '✓ Minted Locked Token #' + res.token_id + ' · Save your private salt for independent verification!';
+      box.innerHTML = '<pre class="receipt-box" style="overflow:auto">' + esc(JSON.stringify(res, null, 2)) + '</pre>';
+    } catch (err) {
+      out.textContent = err.message;
+    }
+  };
+}
+
+function openVerifyNftModal() {
+  resetModalHistory();
+  modal('Independent On-Chain ERC-5192 Commitment Verifier', '<form id="verNftForm"><p class="note">Verifies token lock state and canonical commitment hash directly against the EVM contract state.</p><div class="fields"><label>Chain ID<input name="chain_id" type="number" value="1337" required></label><label>Contract Address<input name="contract_address" value="0x1234567890123456789012345678901234567890" required></label><label style="max-width:100px">Token ID<input name="token_id" type="number" min="1" value="1" required></label></div><div class="fields"><label style="max-width:120px">Agreement Ver<input name="agreement_version" type="number" min="1" value="1" required></label><label>Document SHA-256<input name="document_sha256" required></label></div><label>Private Salt (from ZAV package / mint receipt)<input name="private_salt" required></label><label>Terms JSON<textarea name="terms_json" rows="3" required>{}</textarea></label><output id="verNftOut"></output><button type="submit" class="primary">Verify On-Chain Commitment</button></form>');
+  $('verNftForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget, out = $('verNftOut');
+    try {
+      const res = await apiPostJson('zav/agreements', {
+        action: 'verify_nft',
+        chain_id: Number(f.elements.chain_id.value),
+        contract_address: f.elements.contract_address.value.trim(),
+        token_id: Number(f.elements.token_id.value),
+        agreement_version: Number(f.elements.agreement_version.value),
+        document_sha256: f.elements.document_sha256.value.trim(),
+        private_salt: f.elements.private_salt.value.trim(),
+        terms: JSON.parse(f.elements.terms_json.value)
+      });
+      out.textContent = (res.verified ? '✓ VERIFIED: ' : '✕ MISMATCH: ') + res.diagnostics;
+    } catch (err) {
+      out.textContent = err.message;
+    }
+  };
+}
+
+async function registerReachabilityConsentPrompt() {
+  const party = prompt('Enter Subject / User ID granting Premium Dispute Reachability Consent (v2026.1):', currentUser !== 'Guest' ? currentUser : 'S-00001');
+  if (!party) return;
+  try {
+    await apiPostJson('zav/disputes', { action: 'consent', party_id: party.trim(), consent_version: 'v2026.1' });
+    modal('Reachability Consent Recorded', '<p>Subject <strong>' + esc(party) + '</strong> is now registered under Premium Reachability Rule <code>v2026.1</code>.</p>');
+  } catch (err) {
+    modal('Consent Error', '<p>' + esc(err.message) + '</p>');
+  }
+}
+
+function openNewDisputeModal() {
+  resetModalHistory();
+  modal('Open Neutral Dispute Room', '<form id="openDispForm"><p class="note">Suspends <strong>only</strong> the contested share slice in the specified territories. All remaining catalog points continue normal accounting. Unilateral closure is strictly prohibited.</p>' +
+    '<div class="fields"><label>Initiator Party ID<input name="initiator_id" required placeholder="S-00001"></label><label>All Interested Claimants (comma-separated)<input name="participants" required placeholder="S-00001, S-00007"></label></div>' +
+    '<div class="fields"><label>Object Type<select name="object_type"><option value="work">work</option><option value="recording">recording</option></select></label><label>Object ID<input name="object_id" required placeholder="O-00001"></label><label>Right Domain<select name="right_type"><option>publishing_admin</option><option>master_license</option><option>neighboring_rights</option></select></label></div>' +
+    '<div class="fields"><label>Contested Share (%)<input name="disputed_share" type="number" step="0.01" min="0.01" max="100" required value="10"></label><label>Territories (ISO)<input name="territories" required value="BE"></label><label>Period From<input type="date" name="period_from" required value="2026-01-01"></label></div>' +
+    '<label>Supporting Evidence Summary (SHA-256 anchored)<textarea name="evidence_note" rows="3" required placeholder="Overlapping sub-publishing claim on 10% collection slice…"></textarea></label>' +
+    '<output id="openDispOut"></output><button type="submit" class="primary">Open Neutral Room & Isolate Slice</button></form>');
+
+  $('openDispForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget, out = $('openDispOut');
+    try {
+      await apiPostJson('zav/disputes', {
+        action: 'open',
+        initiator_id: f.elements.initiator_id.value.trim(),
+        participants: f.elements.participants.value,
+        object_type: f.elements.object_type.value,
+        object_id: f.elements.object_id.value.trim(),
+        right_type: f.elements.right_type.value,
+        disputed_share: Number(f.elements.disputed_share.value),
+        territories: f.elements.territories.value,
+        period_from: f.elements.period_from.value,
+        evidence_note: f.elements.evidence_note.value.trim(),
+        auto_consent: true
+      });
+      $('detail').close();
+      navigate('Disputes', 'Neutral rooms');
+    } catch (err) {
+      out.textContent = err.message;
+    }
+  };
+}
+
+function openDisputeProposalModal(disputeCase) {
+  const defaultBreakdown = {};
+  const pts = disputeCase.participants || [];
+  pts.forEach((p, idx) => {
+    defaultBreakdown[p] = idx === 0 ? Number((disputeCase.disputed_share * 0.6).toFixed(2)) : Number((disputeCase.disputed_share * 0.4 / Math.max(1, pts.length - 1)).toFixed(2));
+  });
+  modal('Submit Settlement Proposal · ' + disputeCase.case_id, '<form id="dispPropForm"><p class="note">Submitting a new proposal increments the version and invalidates prior approvals. Sum of shares must match the contested slice (<strong>' + esc(disputeCase.disputed_share) + '%</strong>) or 100%.</p>' +
+    '<div class="fields"><label>Proposer Party<select name="proposer_id">' + pts.map((p) => '<option value="' + esc(p) + '">' + esc(p) + '</option>').join('') + '</select></label>' +
+    '<label>Accounting Mode<select name="effective_mode"><option value="retroactive">retroactive (Generates Ledger Adjustment Instruction)</option><option value="future">future (Prospective only; historical stays suspended)</option></select></label>' +
+    '<label>Effective Date<input type="date" name="effective_date" required value="' + esc(disputeCase.period_from) + '"></label></div>' +
+    '<label>Shares Breakdown JSON (Beneficiary → %)<textarea name="shares_json" rows="4" required>' + esc(JSON.stringify(defaultBreakdown, null, 2)) + '</textarea></label>' +
+    '<output id="dispPropOut"></output><button type="submit" class="primary">Publish Versioned Proposal</button></form>');
+
+  $('dispPropForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget, out = $('dispPropOut');
+    try {
+      const shares = JSON.parse(f.elements.shares_json.value);
+      await apiPostJson('zav/disputes', {
+        action: 'propose',
+        case_id: disputeCase.case_id,
+        proposer_id: f.elements.proposer_id.value,
+        effective_mode: f.elements.effective_mode.value,
+        effective_date: f.elements.effective_date.value,
+        shares_breakdown: shares
+      });
+      $('detail').close();
+      await load();
+    } catch (err) {
+      out.textContent = err.message;
+    }
+  };
+}
+
+async function openImportRoyaltyCsvModal() {
+  resetModalHistory();
+  let catOptions = '';
+  if (!sample) {
+    try {
+      const cats = await api('catalogs', { cliente_id: $('client').value });
+      catOptions = (cats.items || []).map((c) => '<option value="' + esc(c.catalogo_id) + '">' + esc(c.catalogo_id + ' · ' + (c.nome_catalogo || c.cliente_id)) + '</option>').join('');
+    } catch {}
+  }
+  modal('Import Normalized Monthly Royalty CSV', '<form id="impCsvForm"><p class="note">Normalized EUR header required: <code>isrc,netto_eur</code>. Re-importing the same SHA-256 payload for the same period is strictly idempotent (zero duplicate credits).</p>' +
+    '<div class="fields"><label>Catalog' + (catOptions ? '<select name="catalogo_id">' + catOptions + '</select>' : '<input name="catalogo_id" required value="CAT-00001">') + '</label>' +
+    '<label>DSP / Provider<input name="provider" required value="Spotify"></label>' +
+    '<label>Account Ref<input name="account" required value="oma-main"></label>' +
+    '<label>Competence (YYYY-MM)<input name="period" required value="2026-07" pattern="\\d{4}-\\d{2}"></label></div>' +
+    '<label class="picker" style="margin:6px 0">📂 Load .CSV from disk<input type="file" id="csvFileInput" accept=".csv,text/csv"></label>' +
+    '<label>CSV Content (<code>isrc,netto_eur</code>)<textarea name="csv_text" rows="6" required>isrc,netto_eur\nZZTST2600001,100.00\nZZTST2600007,100.00</textarea></label>' +
+    '<output id="impCsvOut"></output><button type="submit" class="primary">Ingest & Reconcile Statement</button></form>');
+
+  let fname = 'statement.csv';
+  $('csvFileInput').onchange = async (e) => {
+    const file = e.target.files[0];
+    if (file) {
+      fname = file.name;
+      $('impCsvForm').elements.csv_text.value = await file.text();
+    }
+  };
+  $('impCsvForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget, out = $('impCsvOut');
+    try {
+      const res = await apiPostJson('royalties/import', {
+        file_name: fname,
+        catalogo_id: f.elements.catalogo_id.value.trim(),
+        provider: f.elements.provider.value.trim(),
+        account: f.elements.account.value.trim(),
+        period: f.elements.period.value.trim(),
+        csv_text: f.elements.csv_text.value.trim()
+      });
+      out.textContent = res.idempotent_replay
+        ? ('✓ Idempotent replay detected: batch ' + res.import_id + ' already registered (zero duplicate postings).')
+        : ('✓ Imported batch ' + res.import_id + ' (' + res.rows_imported + ' lines allocated).');
+      if (area === 'Royalties') load();
+    } catch (err) {
+      out.textContent = err.message;
+    }
+  };
+}
+
+function openRoyaltySimulatorModal() {
+  resetModalHistory();
+  modal('Deterministic Royalty & Suspension Simulator', '<div style="display:grid;gap:12px">' +
+    '<p class="note">Run formal verification probes against the active ledger without mutating published beneficiary statements.</p>' +
+    '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
+      '<button type="button" class="primary" id="simIdemBtn">1. Verify SHA-256 Re-Import Idempotency (145€ / 55€)</button>' +
+      '<button type="button" id="simUnkBtn">2. Verify Unknown ISRC Suspension Quarantine</button>' +
+    '</div>' +
+    '<div id="simResultBox"></div></div>');
+  const runSim = async (mode) => {
+    const box = $('simResultBox');
+    box.innerHTML = '<p class="note">Running deterministic check…</p>';
+    try {
+      const res = await apiPostJson('royalties/simulate', { mode });
+      box.innerHTML = '<div class="receipt-box"><strong>' + esc(res.message) + '</strong></div><pre class="receipt-box" style="overflow:auto">' + esc(JSON.stringify(res, null, 2)) + '</pre>';
+    } catch (err) {
+      box.innerHTML = '<p class="note">' + esc(err.message) + '</p>';
+    }
+  };
+  $('simIdemBtn').onclick = () => runSim('reimport_idempotent');
+  $('simUnkBtn').onclick = () => runSim('unknown_isrc_test');
+}
+
+function openQuickAdminApproveModal() {
+  resetModalHistory();
+  modal('Global Admin Cryptographic Snapshot Approval', '<form id="quickAdminForm"><p class="note">Bind Giacomo Zavattoni’s Global Admin authorization to an exact recipient and 64-char payload SHA-256 digest (for DDEX ERN delivery or CISAC CWR deposit).</p>' +
+    '<div class="fields"><label>Approval Record ID (optional)<input name="approval_id" placeholder="APP-00001"></label><label>Module Action<select name="module_action"><option value="ern_delivery">ern_delivery</option><option value="cwr_deposit">cwr_deposit</option></select></label><label>Recipient DPID / Society<input name="recipient" required value="SIAE"></label></div>' +
+    '<label>Exact Payload SHA-256 (64 hex chars)<input name="payload_sha256" required minlength="64" maxlength="64" placeholder="Paste X-Payload-SHA256 or X-Package-SHA256"></label>' +
+    '<output id="quickAdmOut"></output><button type="submit" class="primary">Record Cryptographic Approval Snapshot</button></form>');
+  $('quickAdminForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget, out = $('quickAdmOut');
+    try {
+      const res = await apiPostJson('approve', {
+        approval_id: f.elements.approval_id.value.trim(),
+        action: 'approve',
+        module_action: f.elements.module_action.value,
+        recipient: f.elements.recipient.value.trim(),
+        payload_sha256: f.elements.payload_sha256.value.trim()
+      });
+      out.textContent = '✓ Recorded decision ' + res.decision_id + ' by ' + res.actor;
+      if (area === 'Operations' && tab === 'Approvals') load();
+    } catch (err) {
+      out.textContent = err.message;
+    }
+  };
+}
+
+// Bidirectional Relational Navigation Handler inside Modal (#body)
+$('body').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-target]');
+  if (!b) return;
+  const targetTab = b.dataset.target;
+  const targetId = b.dataset.id;
+  const targetArea = targetTab === 'Works' ? 'Publishing' : 'Catalog';
+
+  try {
+    if (currentDetail && currentDetail.row && $('detail').open) {
+      modalHistory.push({ area: currentDetail.area, tab: currentDetail.tab, row: currentDetail.row });
+    }
+    const d = sample ? null : await api(config[targetTab][0] + '/' + encodeURIComponent(targetId), { cliente_id: $('client').value });
+    const row = sample
+      ? fixture[targetTab].find((x) => x[config[targetTab][1]] === targetId)
+      : d[{ Products: 'release', Works: 'work', Recordings: 'recording' }[targetTab]];
+    if (!row) throw Error('Target record not found');
+    area = targetArea;
+    tab = targetTab;
+    syncNavigationUI(area, tab);
+    await details(row, true);
+  } catch {
+    modal('Record unavailable', '<p>Close this window and try again.</p>');
+  }
 });
 
+$('close').onclick = () => { resetModalHistory(); $('detail').close(); };
+$('detail').addEventListener('close', () => resetModalHistory());
+
 $('colbtn').onclick = () => {
+  if (!tab || !config[tab]) return;
   resetModalHistory();
-  modal('Visible columns', '<div id="columns">' + config[tab][2].map(([l, k], i) => '<label><input type="checkbox" data-k="' + k + '" ' + (visible().some((x) => x[1] === k) ? 'checked ' : '') + (!i ? 'disabled' : '') + '>' + l + '</label>').join('') + '</div>');
+  modal('Visible columns · ' + tab, '<div id="columns">' + config[tab][2].map(([l, k], i) => '<label><input type="checkbox" data-k="' + k + '" ' + (visible().some((x) => x[1] === k) ? 'checked ' : '') + (!i ? 'disabled' : '') + '>' + esc(l) + '</label>').join('') + '</div>');
   $('columns').onchange = () => {
     columns[tab] = [...$('columns').querySelectorAll('input:not(:checked)')].map((n) => n.dataset.k);
     paint();
@@ -803,62 +1846,76 @@ $('search').oninput = () => {
   clearTimeout(timer);
   timer = setTimeout(() => { offset = 0; load(); }, 180);
 };
-$('delivery').onchange = $('from').onchange = $('filter').onchange = $('client').onchange = () => { offset = 0; load(); };
+$('delivery').onchange = $('from').onchange = $('filter').onchange = $('client').onchange = () => {
+  offset = 0;
+  if (area === 'Overview') showOverview();
+  else load();
+};
 $('prev').onclick = () => { offset -= size; load(); };
 $('next').onclick = () => { offset += size; load(); };
-
-(async () => {
-  try {
-    updateAuthUI();
-    const overview = sample ? { clients: [{ cliente_id: 'C-001' }, { cliente_id: 'C-002' }] } : await api('overview');
-    for (const c of overview.clients) {
-      if (![...$('client').options].some((o) => o.value === c.cliente_id)) {
-        $('client').add(new Option(c.nome ? (c.cliente_id + ' · ' + c.nome) : c.cliente_id, c.cliente_id));
-      }
-    }
-    editClient = overview.edit_client || null;
-    if (editClient) $('client').value = editClient;
-    $('mode').textContent = sample ? 'Design preview' : editClient ? 'Client workspace' : 'Read-only catalog';
-  } catch {
-    $('mode').textContent = 'Sign in required';
-  }
-  navigate('Overview', null);
-  const id = new URLSearchParams(location.search).get('release');
-  if (id && !sample) {
-    try {
-      const d = await api('releases/' + encodeURIComponent(id), { cliente_id: editClient || 'ALL' });
-      await details(d.release);
-    } catch {
-      modal('Release unavailable', '<p>Open a release from the catalog.</p>');
-    }
-  }
-})();
-
 $('viewCatalog').onclick = () => navigate('Catalog', 'Products');
 
 async function showOverview() {
-  const box = $('metrics'), latest = $('latest');
-  box.innerHTML = '<p class="note">Loading your workspace…</p>';
+  const box = $('metrics'), sec = $('overviewSecondary'), latest = $('latest');
+  box.innerHTML = '<p class="note">Loading workspace telemetry…</p>';
+  sec.innerHTML = '';
   latest.innerHTML = '';
   try {
     const overview = sample
-      ? { metrics: { total_recordings: fixture.Recordings.length, total_works: fixture.Works.length, total_releases: fixture.Products.length, pending_approvals: 0 } }
+      ? {
+          metrics: {
+            total_recordings: fixture.Recordings.length,
+            total_works: fixture.Works.length,
+            total_releases: fixture.Products.length,
+            pending_approvals: 0,
+            total_zav_packages: 0,
+            total_agreements: 0,
+            open_disputes: 0,
+            minted_attestations: 0
+          },
+          royalty_summary: []
+        }
       : await api('overview', { cliente_id: $('client').value });
     const data = sample
       ? { items: fixture.Products.slice(0, 4) }
       : await api('releases', { cliente_id: $('client').value, limit: 4 });
     if (area !== 'Overview') return;
+
     const metrics = [
-      ['Recordings', 'total_recordings'],
-      ['Works', 'total_works'],
-      ['Releases', 'total_releases'],
-      ['Pending approvals', 'pending_approvals']
+      ['Recordings (ISRC)', 'total_recordings', () => navigate('Catalog', 'Recordings')],
+      ['Musical Works', 'total_works', () => navigate('Publishing', 'Works')],
+      ['Releases (UPC)', 'total_releases', () => navigate('Catalog', 'Products')],
+      ['Pending Approvals', 'pending_approvals', () => navigate('Operations', 'Approvals')],
+      ['ZAV Revisions', 'total_zav_packages', () => navigate('ZAV Packages', 'Issued revisions')],
+      ['ZAV Agreements', 'total_agreements', () => navigate('Agreements', 'Contracts (7 forms)')],
+      ['Open Disputes', 'open_disputes', () => navigate('Disputes', 'Neutral rooms')],
+      ['ERC-5192 NFTs', 'minted_attestations', () => navigate('Agreements', 'NFT attestations')]
     ];
-    box.innerHTML = metrics.map(([label, key]) =>
-      '<div class="metric"><span>' + label + '</span><strong>' + esc(Number(overview.metrics[key] || 0).toLocaleString('en-US')) + '</strong></div>'
-    ).join('');
+    box.replaceChildren();
+    for (const [label, key, onClick] of metrics) {
+      const card = document.createElement('div');
+      card.className = 'metric';
+      card.style.cursor = 'pointer';
+      card.innerHTML = '<span>' + esc(label) + '</span><strong>' + esc(Number(overview.metrics[key] || 0).toLocaleString('en-US')) + '</strong>';
+      card.onclick = onClick;
+      box.append(card);
+    }
+
+    if (overview.royalty_summary && overview.royalty_summary.length) {
+      sec.innerHTML =
+        '<div class="overview-heading"><h2>Verified Royalty Ledger Totals</h2><button type="button" id="ovGoRoyalties">Open Royalties ↗</button></div>' +
+        '<div class="summary-cards">' +
+          overview.royalty_summary.map((rs) =>
+            '<div class="summary-card"><span>' + esc(value({ b: rs.beneficiario }, 'b')) + ' (' + esc(rs.righe) + ' lines)</span><strong>€ ' + esc(Number(rs.totale || 0).toFixed(2)) + '</strong></div>'
+          ).join('') +
+        '</div>';
+      const btn = $('ovGoRoyalties');
+      if (btn) btn.onclick = () => navigate('Royalties', 'Statements');
+    }
+
     for (const release of data.items) {
       const card = document.createElement('button');
+      card.type = 'button';
       card.className = 'release-card';
       const url = coverUrl(release);
       const title = value(release, 'titolo');
@@ -875,15 +1932,44 @@ async function showOverview() {
       };
       latest.append(card);
     }
-    if (typeof hydrateMediaElements === 'function') {
-      hydrateMediaElements(latest);
-    }
+    if (typeof hydrateMediaElements === 'function') hydrateMediaElements(latest);
     if (!data.items.length) latest.textContent = 'No releases found.';
   } catch {
-    box.innerHTML = '<p class="note">Sign in from the top-right account menu to view your workspace.</p>';
+    box.innerHTML = '<p class="note">Sign in from the top-right account menu to access your OMA & ZAV workspace.</p>';
     latest.textContent = '';
   }
 }
+
+(async () => {
+  try {
+    updateAuthUI();
+    const overview = sample ? { clients: [{ cliente_id: 'C-001' }, { cliente_id: 'C-002' }] } : await api('overview');
+    const clientSel = $('client');
+    clientSel.replaceChildren();
+    if (isGlobalAdmin || sample) clientSel.add(new Option('All clients', 'ALL'));
+    for (const c of (overview.clients || [])) {
+      clientSel.add(new Option(c.nome ? (c.cliente_id + ' · ' + c.nome) : c.cliente_id, c.cliente_id));
+    }
+    editClient = overview.edit_client || null;
+    if (editClient && [...clientSel.options].some((o) => o.value === editClient)) {
+      clientSel.value = editClient;
+    }
+    $('mode').textContent = sample ? 'Design preview' : (isGlobalAdmin ? 'Global Admin · Sovereign' : (editClient ? ('Tenant · ' + editClient) : 'Authenticated workspace'));
+  } catch {
+    $('mode').textContent = 'Sign in required';
+  }
+  navigate('Overview', null);
+  const id = new URLSearchParams(location.search).get('release');
+  if (id && !sample && activeToken) {
+    try {
+      const d = await api('releases/' + encodeURIComponent(id), { cliente_id: editClient || 'ALL' });
+      navigate('Catalog', 'Products');
+      await details(d.release);
+    } catch {
+      modal('Release unavailable', '<p>Open a release from the catalog.</p>');
+    }
+  }
+})();
 
 window.addEventListener('DOMContentLoaded', () => {
   updateAuthUI();

@@ -1,4 +1,6 @@
--- Schema di integrazione ZAV Fase 2: Modello Musicale, Accordi, Concessioni Territoriali e Cronologia Eventi a Doppia Data
+-- Schema di integrazione ZAV Completo (Fasi 2–8):
+-- Modello Musicale, Snapshot Pacchetti, Accordi (7 Forme), Concessioni Territoriali,
+-- Cronologia Eventi a Doppia Data, Stanze di Contestazione Neutrali, Rettifiche Ledger e Attestazioni NFT ERC-5192.
 
 -- 1. Snapshot e Versioni Attese per Revisioni Immutabili
 CREATE TABLE IF NOT EXISTS package_snapshots (
@@ -18,6 +20,26 @@ CREATE TABLE IF NOT EXISTS package_snapshots (
     FOREIGN KEY(cliente_id) REFERENCES clients(cliente_id)
 );
 CREATE INDEX IF NOT EXISTS idx_pkg_client ON package_snapshots(cliente_id, state);
+
+-- 1b. Metadati e Artefatti Fisici dei Pacchetti ZAV Emessi (.zav / .zavlight / .zavdelta)
+CREATE TABLE IF NOT EXISTS zav_package_artifacts (
+    package_id TEXT NOT NULL,
+    revision INTEGER NOT NULL,
+    cliente_id TEXT NOT NULL,
+    package_type TEXT NOT NULL CHECK(package_type IN ('full', 'light', 'delta')),
+    recipient TEXT NOT NULL,
+    release_ids_json TEXT NOT NULL DEFAULT '[]',
+    work_ids_json TEXT NOT NULL DEFAULT '[]',
+    public_manifest_json TEXT NOT NULL,
+    receipts_json TEXT NOT NULL DEFAULT '[]',
+    file_path TEXT NOT NULL,
+    byte_size INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY(package_id, revision),
+    FOREIGN KEY(package_id, revision) REFERENCES package_snapshots(package_id, revision),
+    FOREIGN KEY(cliente_id) REFERENCES clients(cliente_id)
+);
+CREATE INDEX IF NOT EXISTS idx_zav_art_client ON zav_package_artifacts(cliente_id, created_at);
 
 -- 2. Accordi e Versioni Immutabili (7 tipologie di accordo previste in agreement-forms.en.json)
 CREATE TABLE IF NOT EXISTS agreements (
@@ -54,7 +76,7 @@ CREATE TABLE IF NOT EXISTS right_grants (
     grantee_id TEXT NOT NULL,
     exclusive INTEGER NOT NULL DEFAULT 0 CHECK(exclusive IN (0, 1)),
     territory_scope TEXT NOT NULL DEFAULT 'WORLDWIDE',
-    territories_included TEXT NOT NULL, -- Elenco ISO (es. IT,FR,DE o ["IT","FR"])
+    territories_included TEXT NOT NULL,
     territories_excluded TEXT DEFAULT '',
     share_percent NUMERIC NOT NULL DEFAULT 100.00 CHECK(share_percent >= 0 AND share_percent <= 100.00),
     right_status TEXT NOT NULL DEFAULT 'declared' CHECK(right_status IN ('missing', 'declared', 'confirmed', 'disputed', 'expired')),
@@ -71,7 +93,6 @@ CREATE INDEX IF NOT EXISTS idx_grant_obj ON right_grants(cliente_id, object_type
 CREATE INDEX IF NOT EXISTS idx_grant_period ON right_grants(valid_from, valid_to);
 
 -- 4. Ledger Eventi con Cronologia a Doppia Data (tempo di registrazione ed efficacia formale)
--- Un evento di correzione aggiunge una riga immutabile; una vecchia copia non annulla un evento successivo.
 CREATE TABLE IF NOT EXISTS right_ledger_events (
     event_id TEXT PRIMARY KEY NOT NULL,
     cliente_id TEXT NOT NULL,
@@ -79,8 +100,8 @@ CREATE TABLE IF NOT EXISTS right_ledger_events (
     object_id TEXT NOT NULL,
     event_type TEXT NOT NULL CHECK(event_type IN ('proposed', 'accepted', 'rejected', 'disputed', 'amended', 'revoked', 'expired')),
     expected_version INTEGER NOT NULL DEFAULT 1,
-    registered_at TEXT NOT NULL DEFAULT (datetime('now')), -- Tempo di registrazione nel sistema
-    effective_at TEXT NOT NULL,                           -- Tempo di efficacia giuridica/operativa
+    registered_at TEXT NOT NULL DEFAULT (datetime('now')),
+    effective_at TEXT NOT NULL,
     actor_id TEXT NOT NULL,
     correlation_id TEXT,
     proof_sha256 TEXT,
@@ -89,3 +110,102 @@ CREATE TABLE IF NOT EXISTS right_ledger_events (
 );
 CREATE INDEX IF NOT EXISTS idx_evt_timeline ON right_ledger_events(cliente_id, object_id, effective_at);
 CREATE INDEX IF NOT EXISTS idx_evt_reg ON right_ledger_events(registered_at);
+
+-- 5. Stanze di Contestazione Neutrali (Fase 6)
+CREATE TABLE IF NOT EXISTS zav_reachability_consents (
+    user_id TEXT PRIMARY KEY NOT NULL,
+    consent_version TEXT NOT NULL,
+    consented_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS zav_dispute_cases (
+    case_id TEXT PRIMARY KEY NOT NULL,
+    cliente_id TEXT NOT NULL,
+    initiator_id TEXT NOT NULL,
+    object_type TEXT NOT NULL CHECK(object_type IN ('work', 'recording')),
+    object_id TEXT NOT NULL,
+    right_type TEXT NOT NULL,
+    territories_json TEXT NOT NULL,
+    period_from TEXT NOT NULL,
+    period_to TEXT,
+    disputed_share REAL NOT NULL CHECK(disputed_share > 0 AND disputed_share <= 100.0),
+    participants_json TEXT NOT NULL,
+    evidence_sha256 TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'open' CHECK(status IN ('open', 'in_negotiation', 'settled', 'rejected', 'closed')),
+    current_proposal_version INTEGER NOT NULL DEFAULT 0,
+    suspension_active INTEGER NOT NULL DEFAULT 1 CHECK(suspension_active IN (0, 1)),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY(cliente_id) REFERENCES clients(cliente_id)
+);
+CREATE INDEX IF NOT EXISTS idx_disp_client ON zav_dispute_cases(cliente_id, status);
+
+CREATE TABLE IF NOT EXISTS zav_dispute_proposals (
+    case_id TEXT NOT NULL,
+    version INTEGER NOT NULL CHECK(version >= 1),
+    proposer_id TEXT NOT NULL,
+    shares_breakdown_json TEXT NOT NULL,
+    effective_mode TEXT NOT NULL CHECK(effective_mode IN ('future', 'retroactive')),
+    effective_date TEXT NOT NULL,
+    proposal_sha256 TEXT NOT NULL,
+    approvals_json TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending', 'accepted', 'superseded', 'rejected')),
+    rejection_reason TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    PRIMARY KEY(case_id, version),
+    FOREIGN KEY(case_id) REFERENCES zav_dispute_cases(case_id)
+);
+
+CREATE TABLE IF NOT EXISTS zav_dispute_messages (
+    message_id TEXT PRIMARY KEY NOT NULL,
+    case_id TEXT NOT NULL,
+    sender_id TEXT NOT NULL,
+    message_text TEXT NOT NULL,
+    attachment_sha256 TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    FOREIGN KEY(case_id) REFERENCES zav_dispute_cases(case_id)
+);
+
+-- 6. Coda Durevole Istruzioni di Rettifica Contabile & Applicazioni Ledger (Fase 7A)
+CREATE TABLE IF NOT EXISTS zav_adjustment_instructions (
+    instruction_id TEXT PRIMARY KEY NOT NULL,
+    origin_key TEXT UNIQUE NOT NULL,
+    case_id TEXT NOT NULL,
+    cliente_id TEXT NOT NULL,
+    object_id TEXT NOT NULL,
+    right_type TEXT NOT NULL,
+    territory TEXT NOT NULL,
+    retroactive_from TEXT NOT NULL,
+    period_to TEXT,
+    settled_shares_json TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('pending', 'applied', 'cancelled')),
+    applied_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE TABLE IF NOT EXISTS zav_ledger_rectifications (
+    rectification_id TEXT PRIMARY KEY NOT NULL,
+    instruction_id TEXT NOT NULL REFERENCES zav_adjustment_instructions(instruction_id),
+    riga_id TEXT NOT NULL,
+    beneficiario TEXT NOT NULL,
+    share_percent REAL NOT NULL,
+    amount_eur REAL NOT NULL,
+    applied_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(instruction_id, riga_id, beneficiario)
+);
+
+-- 7. Attestazioni On-Chain Soulbound ERC-5192 (Fase 7B)
+CREATE TABLE IF NOT EXISTS zav_nft_attestations (
+    attestation_id TEXT PRIMARY KEY NOT NULL,
+    agreement_id TEXT NOT NULL,
+    agreement_version INTEGER NOT NULL,
+    token_id INTEGER NOT NULL,
+    contract_address TEXT NOT NULL,
+    chain_id INTEGER NOT NULL,
+    owner_wallet TEXT NOT NULL,
+    commitment_hash TEXT NOT NULL,
+    private_salt TEXT NOT NULL,
+    tx_hash TEXT NOT NULL,
+    status TEXT NOT NULL CHECK(status IN ('minted', 'revoked')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    UNIQUE(agreement_id, agreement_version)
+);
