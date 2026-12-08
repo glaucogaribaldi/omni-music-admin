@@ -4,7 +4,7 @@ Un editore italiano manda un brano a un partner francese. Il brano è già uscit
 
 ## Piano definitivo di integrazione
 
-Aprire la [mappa tecnica](MAPPA-ZAV.md) per entità, API e dipendenze; seguire il [workflow in otto fasi](WORKFLOW-ZAV.md) per costruzione e backtest. Il [copione di collaudo e consegna](COLLAUDO-E-CONSEGNA.md) comprende simulazione UX, report finale e passaggio conclusivo a OMA Master.
+Aprire la [mappa tecnica](MAPPA-ZAV.md) per entità, API e dipendenze; seguire il [workflow in nove fasi](WORKFLOW-ZAV.md) per costruzione e backtest. Il [copione di collaudo e consegna](COLLAUDO-E-CONSEGNA.md) comprende simulazione UX, report finale e passaggio conclusivo a OMA Master.
 
 ## Avvio in un minuto
 
@@ -24,6 +24,7 @@ Per conservare la bozza, esegui `python3 -B demo.py --out esempio.zavdraft` sceg
 |---|---|
 | Dare il primo incarico a OpenClaw | [Avvio dell’agente](OPENCLAW.md) |
 | Capire cosa succede online, offline e per territorio | [Decoder e accordi territoriali](DECODER-E-TERRITORI.md) |
+| Aprire una contestazione e proporre un nuovo split | [contestazioni e sala trattative](CONTESTAZIONI.md) |
 | Seguire verifica dei titolari, contratti e flussi economici | [Schemi di identità e rendicontazione](IDENTITA-E-RENDICONTI.md) |
 | Conoscere le decisioni di prodotto già prese | [Specifica e permessi](SPEC.md) |
 | Vedere ordine del lavoro e prove di accettazione | [Workflow definitivo](WORKFLOW-ZAV.md) |

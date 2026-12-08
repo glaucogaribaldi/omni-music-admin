@@ -1,14 +1,14 @@
 # Schede tecniche del laboratorio
 
-Il [workflow definitivo in otto fasi](WORKFLOW-ZAV.md) stabilisce ordine, dipendenze e criteri di chiusura. Queste schede conservano i dettagli tecnici del kit iniziale.
+Il [workflow definitivo in nove fasi](WORKFLOW-ZAV.md) stabilisce ordine, dipendenze e criteri di chiusura. Queste schede conservano i dettagli tecnici del kit iniziale.
 
 | Scheda | Fasi del workflow definitivo |
 |---|---|
 | S0, S1 | 1–3, baseline, modello dati e validatori |
 | S2 | 4, emissione e revisioni |
-| S3, S4 | 5–6, identità, accordi e contabilità |
-| S5 | 7, workstation e decoder |
-| S6 | 8, UX, correzioni, report e amministrazione |
+| S3, S4 | 5–7, identità, accordi, sala trattative e contabilità |
+| S5 | 8, workstation e decoder |
+| S6 | 9, UX, correzioni, report e amministrazione |
 
 ## S0 · Giro locale disponibile
 

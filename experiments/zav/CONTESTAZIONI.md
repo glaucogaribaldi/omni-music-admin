@@ -1,0 +1,38 @@
+# Contestazioni e sala trattative
+
+Specifica funzionale della [fase 6](WORKFLOW-ZAV.md). OMA collega le parti, custodisce le loro dichiarazioni e applica gli esiti che hanno approvato. La piattaforma e i suoi agenti non decidono chi ha ragione. Un partecipante può limitarsi a leggere la proposta e usare **Approve revised split** senza intervenire in chat.
+
+## Apertura e partecipazione
+
+L'apertura di una contestazione è una funzione Premium. All'attivazione o al rinnovo che introduce la funzione, presentare la regola di reperibilità per contestazioni pertinenti, registrandone versione e accettazione esplicita da un rappresentante autorizzato. L'accettazione è condizione del piano Premium. Chi non accetta può mantenere l’account gratuito. L’adesione consente l’invito nella stanza privata; ogni proposta economica richiede una decisione separata. Il silenzio, l’apertura di una mail e il trascorrere del tempo non approvano uno split.
+
+Il proponente individua il proprio titolo sul repertorio e la posizione contestata. Richiedere oggetto OMA, diritto, periodo, territorio, soggetti coinvolti, quota o uso controverso, motivo ed elemento a sostegno. OMA controlla identità, rappresentanza, perimetro e duplicati. Un intermediario privo di mandato pertinente non può usare il modulo come rubrica. Invitare tutte le parti i cui diritti cambierebbero. Ogni invitato verificato, anche gratuito, può vedere i termini necessari, rispondere, rifiutare o controproporre. Un invito non amplia i suoi permessi sul catalogo. Il downgrade del proponente lascia accessibile la pratica già aperta alle parti. Se nasce una cessione a pagamento, il costo resta al suo iniziatore e il consenso della controparte è gratuito.
+
+## Percorso operativo
+
+| Stato | Azione delle parti | Effetto OMA |
+|---|---|---|
+| Bozza → aperta | Il titolare indica posizione e prove. | Assegna un ID caso, registra lo stato di partenza e presenta un'anteprima del perimetro prima dell'invio. |
+| Aperta → in trattativa | Le parti accedono alla stanza. Possono scriversi, allegare prove e proporre un confronto live. | Chat privata in tempo reale con storico, thread email tramite relay e link autenticato. Per un incontro live, invito privato con data e accesso dei partecipanti. Registrazione esclusa per impostazione iniziale. Nessun allegato privato o indirizzo personale esposto nelle notifiche. |
+| In trattativa → proposta vN | Un rappresentante propone una correzione di dati oppure una cessione, indicando la natura dell'atto. | Mostra posizione prima/dopo, base percentuale, diritto, territorio, date, parti e versione del documento. Distingue la decorrenza dell'accordo dalla data di accettazione. |
+| Proposta → approvata, rifiutata o sostituita | Ciascuna parte interessata può approvare, rifiutare o inviare una controproposta. | Il tasto **Approve revised split** richiede login e conferma della versione esatta. Un cambio ai termini invalida le precedenti approvazioni. Una mail o un messaggio libero rimane conversazione. |
+| Approvata → registrata | Raccolte tutte le conferme e, per la cessione, le firme previste dal flusso contrattuale, OMA ricontrolla i poteri e la quota disponibile. | Scrive una sola transazione idempotente, collega contratto, evento e caso. Applica la posizione alla decorrenza e genera i messaggi interessati. Per una nuova emissione ufficiale ZAV valgono sempre i controlli ERN e CWR. |
+| Aperta/in trattativa → ritirata o chiusa senza accordo | Il proponente ritira la propria segnalazione oppure le parti archiviano il confronto senza esito. | Conserva storico e posizione precedente. Un promemoria o termine di inattività può chiudere la conversazione, senza trasferire diritti o sbloccare somme contese. Per un successivo accordo esterno usare il percorso di acquisizione del firmato. |
+
+## Cosa cambia mentre il caso è aperto
+
+Una segnalazione unilaterale apre il contatto. L’ordine di sospendere somme o facoltà ha una base separata, registrata e verificabile, ad esempio un’istruzione concordata dalle parti o una disposizione applicabile gestita dal responsabile umano. Le somme che il motore già non riesce ad attribuire per due mandati incompatibili rimangono in sospeso per quel preciso perimetro. La sala non ha un comando per attribuirle discrezionalmente a una parte.
+
+Esempio di backtest: due editori rivendicano gli stessi 10 punti di diritti editoriali in Belgio per il secondo semestre 2027, su una base netta di 100 EUR. Con un blocco di attribuzione documentato, 10 EUR rimangono sospesi e gli altri 90 EUR seguono il riparto certo; Francia, master e diritti AIE proseguono autonomamente. Se tutti approvano 6 punti ad A e 4 a B con efficacia retroattiva su quel semestre, l’esito genera attribuzioni 6 e 4 EUR e azzera il sospeso. Se il nuovo accordo decorre dal 2028, i 10 EUR del 2027 restano da risolvere. Un periodo già chiuso richiede rettifica tracciata e approvazioni previste. Le chiusure contabili e gli invii esterni conservano la governance di OMA.
+
+## Permesso sul file master
+
+Richiedere piano Premium e una delle seguenti basi verificabili: titolarità con facoltà di concedere quell’uso sul master, oppure una delega territoriale attiva sullo stesso master che autorizzi espressamente quella concessione. Controllare organizzazione, registrazione e asset, azione (ascolto, download, conversione), formato, territorio di utilizzo autorizzato, periodo e limiti di subdelega. In caso di comproprietà verificare i poteri di rappresentanza o gli assensi richiesti dal titolo. La mera quota editoriale sull’opera, la partecipazione alla stanza e il piano Premium non conferiscono questi poteri.
+
+La delega derivata eredita i limiti del titolo a monte. Vietare un grant mondiale da una delega FR o un WAV da una delega solo MP3. In assenza di perimetro dimostrabile, la concessione resta bloccata. Rivalutare al rilascio del grant e a ogni accesso al file o avvio della conversione; revoca/scadenza a monte interrompe gli accessi futuri. L’indirizzo IP del destinatario da solo non prova l’ambito contrattuale. L’invitato al download deve avere un account. Upload, creazione del pacchetto e proprietà del file sul disco non dimostrano la facoltà di delegare.
+
+## Componenti e backtest per OpenClaw
+
+- **Persistenza.** Caso, perimetro, partecipante e poteri; versione della regola Premium; messaggio e canale; allegato riservato; versione proposta, conferme e firme; regolazione contabile e prova della sua base. Usare chiavi idempotenti per inviti, messaggi in ingresso, accettazioni, registrazione e addebito. Collegare la revisione iniziale e quella risultante.
+- **Accessi.** Chat, allegati e identità dei partecipanti visibili soltanto nel relativo caso online. Le notifiche mail contengono il minimo necessario. Una risposta dal relay va associata a un partecipante verificato; le operazioni dispositive avvengono in OMA. Prevedere sostituzione del rappresentante, segnalazione di abuso, invito non recapitato e revoca delle sessioni senza cancellare la storia. L’assistenza modera l’uso della stanza senza decidere quote.
+- **Prove.** Parte gratuita invitata, Premium con adesione registrata, tentativo da estraneo, mancata consegna email e retry, controproposta dopo una conferma, terzo cointeressato mancante, doppio clic e doppio addebito, nessuna risposta e revoca del potere del firmatario prima del commit. Verificare anche la sospensione parziale, l'accordo futuro, la rettifica retroattiva e il rifiuto di un grant audio oltre territorio/formato. Registrare risultati attesi e osservati. Le prove con persone reali richiedono un ambiente e una sessione concordati.

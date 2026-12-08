@@ -65,3 +65,7 @@ Conservare ID del lotto e della riga, fonte, periodo di utilizzo/competenza e di
 - [IFPI · ISRC e titolarità](https://isrc.ifpi.org/why-use-isrc/ownership)
 - [SCAPR · International Performer Number](https://www.scapr.org/wp-content/uploads/2025/07/SCAPR-Public-Report-2025-v2.pdf)
 - [GDPR · artt. 5, 25 e 32](https://eur-lex.europa.eu/legal-content/IT/TXT/?uri=CELEX%3A32016R0679)
+
+## Contestazioni economiche
+
+Seguire [contestazioni e sala trattative](CONTESTAZIONI.md) per distinguere una segnalazione da una sospensione documentata e dal consenso ad una nuova ripartizione. Riconciliare la quota controversa per oggetto, territorio, periodo e valuta e conservare la parte certa separata.

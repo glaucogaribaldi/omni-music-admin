@@ -19,8 +19,8 @@ Un ID stabile identifica il pacchetto, una revisione identifica lo snapshot, un 
 |---|---|
 | Anonimo | Decoder gratuito per macOS, Windows, Linux. Drag-and-drop locale, metadati pubblici, cover disponibili, autori, produttori, link DSP. Riproduzione di una copia di ascolto solo se abilitata. |
 | Account gratuito | Richiesta di verifica o delega. Download nominativo nei soli formati concessi. |
-| Avente diritto verificato con account | Intera catena, tutte le quote e contratti pertinenti al repertorio a cui partecipa, più relativi accessi al master. Calcolare il perimetro per opera e registrazione anche nei pacchetti multitraccia. |
-| Qualunque avente diritto verificato Premium | Può autorizzare ascolto e download sul repertorio pertinente, anche se il pacchetto è stato creato da un altro soggetto. Il destinatario del download deve avere un account. Specificare asset, formato e scadenza. |
+| Avente diritto verificato con account | Intera catena, tutte le quote e contratti pertinenti al repertorio a cui partecipa, con accesso audio verificato separatamente per il master. Calcolare il perimetro per opera e registrazione anche nei pacchetti multitraccia. |
+| Premium con poteri sul master | Per concedere ascolto o download, il soggetto Premium deve avere la facoltà documentata sullo specifico master per titolarità o delega territoriale attiva. Controllare uso, formato, destinatario, territorio e scadenza sia alla concessione sia all’accesso. Il download richiede un account. |
 | Piano OMA da 13 tracce in su | Creazione, importazione nel proprio catalogo, esportazione e download del pacchetto dal gestionale. L'inoltro e l'apertura del file ricevuto sono liberi. |
 
 Contratti e rendiconti privati come allegati cifrati nel pacchetto completo o riferimenti opachi nel leggero, con login e verifica lato server. DDEX/CWR integrali possono contenere dati privati. Al destinatario di un nuovo mandato esporre i termini necessari alla decisione anche prima dell'accettazione. La delega al download è un'operazione distinta dal mandato. La revoca interessa gli accessi futuri.
@@ -36,3 +36,7 @@ La [specifica di identità e rendicontazione](IDENTITA-E-RENDICONTI.md) definisc
 ## Decoder e copertura territoriale
 
 Ogni revisione include la mappa privata degli accordi, delle esclusioni e dei sub-editori per territorio e diritto. Vedi [regole del decoder, storico e collaudi](DECODER-E-TERRITORI.md).
+
+## Contestazioni
+
+Per apertura Premium, inviti gratuiti, proposte e rettifiche vedere [contestazioni e sala trattative](CONTESTAZIONI.md). L’accettazione della funzione Premium abilita il contatto. Il nuovo split richiede l’approvazione distinta dei soggetti interessati.

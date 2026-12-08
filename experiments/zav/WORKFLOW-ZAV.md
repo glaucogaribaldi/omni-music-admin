@@ -1,6 +1,6 @@
-# Integrare ZAV in OMA · workflow definitivo in otto fasi
+# Integrare ZAV in OMA · workflow definitivo in nove fasi
 
-Mandato operativo per OpenClaw. Seguire le fasi 1–8 nell’ordine indicato. La [mappa tecnica](MAPPA-ZAV.md) definisce oggetti, dipendenze esterne e contratti applicativi. I nomi S0–S6 delle [schede di dettaglio](TASKS.md) sono riferimenti storici. La numerazione di questo documento governa l’esecuzione, inclusa l’ultima azione di consegna.
+Mandato operativo per OpenClaw. Seguire le fasi 1–9 nell’ordine indicato. La [mappa tecnica](MAPPA-ZAV.md) definisce oggetti, dipendenze esterne e contratti applicativi. I nomi S0–S6 delle [schede di dettaglio](TASKS.md) sono riferimenti storici. La numerazione di questo documento governa l’esecuzione, inclusa l’ultima azione di consegna.
 
 ## Protocollo comune di backtest
 
@@ -24,6 +24,8 @@ In fase 1 creare il runner proposto `python3 -m zav_backtest --phase N --fixture
 **Backtest BT01.** Dalla radice eseguire `python3 -B -m unittest discover -s tests -v`; poi, da `experiments/zav/`, `python3 -B demo.py` e `python3 -B -m unittest -v`. Registrare conteggi effettivi e prerequisiti mancanti. Ricreare il DB dal seed e confrontare inventario, tracklist e date con l’oracolo. Ripetere da ambiente pulito.
 
 **Uscita.** Baseline con commit, comandi, esiti e matrice dipendenze. Misurare tempi e pesi iniziali. Qualunque regressione preesistente deve essere riproducibile e risolta per il percorso interessato.
+
+**Pilota esterno: Dischi Sotterranei.** Il partner ha già compilato il questionario di ricostruzione del catalogo. Con il referente individuare un campione di circa dieci opere/registrazioni, usando le risposte esistenti senza richiedere nuovamente gli stessi dati. Confermare i ruoli: il partner è il destinatario pilota; il sub-editore francese resta una persona di test, salvo riscontro effettivo. Concordare in privato campione e modalità. Registrare sul flusso attuale tempo fino all’import utilizzabile, campi reinseriti, anomalie e chiarimenti. Conservare risposte, contratti e dati identificativi fuori dal repo. In Git usare fixture sintetiche equivalenti. Se la prova non ha ancora avuto luogo, indicare “pilota da eseguire”.
 
 ## Fase 2 — Integrare il modello musicale e la storia
 
@@ -59,7 +61,7 @@ In fase 1 creare il runner proposto `python3 -m zav_backtest --phase N --fixture
 
 **Dipendenze.** Fasi 2–4, identità OMA, archivio riservato, provider di verifica/firma e billing in ambiente di test, [dizionario dei sette moduli](agreement-forms.en.json).
 
-**Costruire.** Accesso gratuito anonimo/pubblico e registrazione gratuita dei destinatari. Persona fisica con documento, IPI/alias per autori ed editori e prova alternativa per interpreti, incluso IPN se disponibile. Per società verificare rappresentanza, IPI/prefissi pertinenti, cinque titoli con split ed evidenza indipendente; prevedere revisione su repertorio più piccolo. Il diritto verificato per oggetto abilita catena, quote e contratti pertinenti. Ogni avente diritto Premium può concedere ascolto o download per il proprio perimetro; il download privato richiede account.
+**Costruire.** Accesso gratuito anonimo/pubblico e registrazione gratuita dei destinatari. Persona fisica con documento, IPI/alias per autori ed editori e prova alternativa per interpreti, incluso IPN se disponibile. Per società verificare rappresentanza, IPI/prefissi pertinenti, cinque titoli con split ed evidenza indipendente; prevedere revisione su repertorio più piccolo. Il diritto verificato per oggetto abilita catena, quote e contratti pertinenti. Per concedere ascolto o download, il soggetto Premium deve avere la facoltà documentata sullo specifico master per titolarità o delega territoriale attiva. Controllare uso, formato, destinatario, territorio e scadenza sia alla concessione sia all’accesso. Il download richiede un account.
 
 Implementare i sette form inglesi per royalty split, distribuzione, licenza master, cessione master, publishing split/assignment, sub-publishing e mandato NR. Per accordi storici caricare l’originale e confermare la trascrizione; per nuovi accordi confermare o firmare gli stessi termini versionati. Registrare rifiuto, nuova proposta, subdelega, proroga, revoca e scadenza. Agganciare prezzo e incasso al proponente, destinatario gratuito. Versionare il contratto con il provider di pagamento e riconciliare callback e retry con un solo addebito. Rendere esplicita la gestione degli esiti di pagamento incerti. Riapplicare disponibilità di quota e conflitti territoriali al commit. L’accettazione non anticipa la decorrenza.
 
@@ -67,36 +69,50 @@ Implementare i sette form inglesi per royalty split, distribuzione, licenza mast
 
 **Uscita.** Matrice ruolo/oggetto/azione, ricevute di prova, storico prima/dopo, verifica dell’isolamento tra repertori e quote.
 
-## Fase 6 — Collegare royalties, connessi, publishing e documenti
+## Fase 6 — Gestire contestazioni e sala trattative
 
-**Dipendenze.** Fasi 2, 4 e 5, motore royalties, righe sorgente riproducibili e contratti efficaci. La conversione di utilizzi e importi si basa sul profilo della fonte.
+**Dipendenze.** Fasi 2, 4 e 5. Riutilizzare identità, poteri e accettazione versionata. Creare stanza privata, relay di posta, chat in tempo reale, stati della pratica e riferimento al ledger della fase 7. Le regole complete sono in [contestazioni e sala trattative](CONTESTAZIONI.md).
+
+**Costruire.** Adesione esplicita e necessaria alla reperibilità per chi sceglie Premium, apertura Premium, partecipazione gratuita delle controparti verificate. Identificare tutte le parti interessate e circoscrivere opera o master, tipo di diritto, territorio, periodo e quota. Offrire chat, notifiche/risposte via mail, confronto live e approvazione diretta della proposta versione per versione. OMA registra le decisioni delle parti; per una cessione applica i controlli contrattuali della fase 5. La chat non trasferisce diritti.
+
+**Backtest BT06.** Con due rivendicazioni sui medesimi 10 punti in Belgio, verificare sia apertura senza blocco automatico, sia sospensione documentata dei soli 10 punti. Provare controparte gratuita, silenzio, rifiuto, partecipante mancante, doppio clic e controproposta che invalida le precedenti conferme. Verificare che un accordo futuro lasci in sospeso il periodo storico e che un accordo retroattivo generi l’istruzione di rettifica attesa. Provare l’interfaccia col ledger usando la fixture; ripetere sul ledger reale in BT07. Nessuna decisione unilaterale di OMA o di oma-master.
+
+**Uscita.** Stato del caso e storico riproducibili, consensi distinti dalle approvazioni delle proposte, verbale dei dinieghi e delle revisioni. Al termine effettuare con il pilota una prima prova guidata del passaggio usando un prototipo, prima di completare i tre client desktop; raccogliere difficoltà e correggere il percorso.
+
+## Fase 7 — Collegare royalties, connessi, publishing e documenti
+
+**Dipendenze.** Fasi 2, 4, 5 e 6, motore royalties, righe sorgente riproducibili e contratti efficaci. La conversione di utilizzi e importi si basa sul profilo della fonte.
 
 **Costruire.** Importatori per fonte con chiavi di deduplica, ledger separato per master, NR produttore, NR AIE e publishing, quadratura per valuta, recuperi e storni. Conservare base lorda/netta, trattenute, beneficiario, periodo d’utilizzo e rendicontazione, saldo, importo maturato/approvato/liquidato. Produrre estratti protetti per beneficiario o mandato e documenti pertinenti per oggetto. Collegare gli allegati cifrati alla revisione ZAV; nel leggero usare riferimenti protetti. Per la chiusura reale mantenere l’approvazione di Giacomo.
 
-**Backtest BT06.** Ripetere import del lotto e chiusura di prova: nessuna seconda contabilizzazione. Una vendita attribuita all’ISRC presente su singolo e album conserva un solo importo. Verificare 80/20, centesimi residui, più valute e storno. Ricevere a marzo il conguaglio master di novembre sulla licenza scaduta a dicembre: applicare la competenza originaria. Controllare NR produttore/AIE e publishing separatamente. Su un documento cumulativo l’estratto non deve esporre righe di altri beneficiari.
+**Backtest BT07.** Ripetere import del lotto e chiusura di prova: nessuna seconda contabilizzazione. Una vendita attribuita all’ISRC presente su singolo e album conserva un solo importo. Verificare 80/20, centesimi residui, più valute e storno. Ricevere a marzo il conguaglio master di novembre sulla licenza scaduta a dicembre: applicare la competenza originaria. Controllare NR produttore/AIE e publishing separatamente. Su un documento cumulativo l’estratto non deve esporre righe di altri beneficiari.
+
+**Rigioco della sala trattative.** Su 100 EUR con 10 EUR in sospeso, approvare la rettifica retroattiva 6/4 e riconciliare il lotto: 90 EUR certi, 6 e 4 attribuiti, sospeso zero, nessun duplicato. Con sola denuncia senza base di sospensione, nessun movimento contabile.
 
 **Uscita.** Riconciliazione verificabile sorgente → riga → diritto → beneficiario → estratto, con differenza zero per valuta dopo gli arrotondamenti espliciti. Ogni importo sospeso ha motivo e provenienza.
 
-## Fase 7 — Connettere workstation, decoder e distribuzione della release
+## Fase 8 — Connettere workstation, decoder e distribuzione della release
 
-**Dipendenze.** Fasi 3–6, risolutore delle revisioni raggiungibile, client desktop, credenziali API test e host di collaudo per ogni OS.
+**Dipendenze.** Fasi 3–7, risolutore delle revisioni raggiungibile, client desktop, credenziali API test e host di collaudo per ogni OS.
 
 **Costruire.** Flussi di authoring/import in OMA e client gratuito macOS, Windows, Linux. Drag-and-drop, doppio clic, vista IT/EN, player, informazioni pubbliche, inviti, revisione corrente, diritti e formati privati. Verificare presso OMA ogni apertura online, anche anonima e a revisione corrente; controllare aggiornamenti durante la sessione. Download differenziale con sostituzione atomica o copia gestita su supporto in sola lettura. Disconnessione: chiudere il privato, interrompere flussi protetti e invalidare i dati temporanei. Copertina per release: caricamento label, fallback Spotify conforme, caricamento manuale se la fonte viene meno. Mostrare chiaramente stato offline, revisione locale e indisponibilità del servizio.
 
 Preparare distribuzione applicativa, osservabilità priva di dati sensibili, backup e ripristino di DB/oggetti/riferimenti a chiavi; provare compatibilità del reader dopo upgrade. Misurare apertura pubblica, sincronizzazione, consumo di memoria e dimensioni su una fixture piccola e una di volume dichiarato. Documentare soglie operative misurate sul dispositivo/connessione identificati.
 
-**Backtest BT07.** Eseguire su ciascun OS: apertura offline anonima e da titolare già autenticato; riapertura di copia corrente revocata; salto r3→r5, interruzione, retry e supporto read-only; vecchio decoder su profilo sconosciuto; perdita rete con contratto aperto; delega MP3 scaduta durante la sessione. Provare due cover sullo stesso ISRC, API temporaneamente giù e cover manuale persistente. Eseguire ripristino di una revisione ed esercizio di ritorno alla release applicativa precedente senza riabilitare diritti scaduti.
+**Backtest BT08.** Eseguire su ciascun OS: apertura offline anonima e da titolare già autenticato; riapertura di copia corrente revocata; salto r3→r5, interruzione, retry e supporto read-only; vecchio decoder su profilo sconosciuto; perdita rete con contratto aperto; delega MP3 scaduta durante la sessione. Provare due cover sullo stesso ISRC, API temporaneamente giù e cover manuale persistente. Eseguire ripristino di una revisione ed esercizio di ritorno alla release applicativa precedente senza riabilitare diritti scaduti.
 
 **Uscita.** Build identificata per OS, risultati e misure per piattaforma, manuale operativo e ambiente di staging pronto per una prova completa da utente.
 
-## Fase 8 — Simulare l’esperienza completa, correggere, riferire e consegnare l’amministrazione
+## Fase 9 — Simulare l’esperienza completa, correggere, riferire e consegnare l’amministrazione
 
 **Dipendenze.** Tutte le uscite precedenti, release candidata congelata, inventario delle identità amministrative, ambiente equivalente per provare la consegna dei privilegi e disponibilità del proprietario umano per le operazioni reali di sua competenza.
 
-**8A · Simulazione integrale della UX.** Partire da account nuovi e decoder appena installati. Seguire in ordine il [copione di collaudo finale](COLLAUDO-E-CONSEGNA.md). Usare i normali punti di ingresso e osservare esiti, testi, permessi, attese e recupero dopo errori. Includere proposta→firma→decorrenza→incassi→scadenza. Coprire tutti i moduli, ruoli e OS e confrontare le risposte UI con DB, registro e ricevute.
+**9A · Simulazione integrale della UX.** Partire da account nuovi e decoder appena installati. Seguire in ordine il [copione di collaudo finale](COLLAUDO-E-CONSEGNA.md). Usare i normali punti di ingresso e osservare esiti, testi, permessi, attese e recupero dopo errori. Includere proposta→firma→decorrenza→incassi→scadenza. Coprire tutti i moduli, ruoli e OS e confrontare le risposte UI con DB, registro e ricevute.
 
-**8B · Correzioni e backtest BT08.** Aprire un difetto riproducibile per ogni differenza con atteso, impatto e scenario. Correggere alla fonte, aggiungere una regressione dove serve, ripetere caso e fasi coinvolte, poi ripartire da snapshot pulito e ripetere l’intero viaggio. Nessuna chiusura con difetti aperti che alterano accessi, soldi, integrità, mandati o doppia validazione. Conservare evidenze prima e dopo.
+**Pilota comparativo.** Ripetere con Dischi Sotterranei sul medesimo campione il percorso manuale e quello ZAV fino all'import nel gestionale del partner. Chiedere di indicare senza assistenza repertorio, territorio, quota e decorrenza. Confrontare tempi, reinserimenti, anomalie e richieste di chiarimento con la fase 1, indicando limiti del confronto. Registrare separatamente replay sintetico e risultato osservato dal partner.
 
-**8C · Report finale delle funzioni.** Scrivere il report sulla build corretta usando la matrice del copione. Coprire anche funzioni parziali o bloccate. Proporre miglioramenti ordinati per impatto, costo e dipendenze. Il verdetto su una funzione nasce dalle prove; il rapporto distingue eventuali decisioni di go-live del proprietario. Chiudere il report funzionale prima di costituire l’agente.
+**9B · Correzioni e backtest BT09.** Aprire un difetto riproducibile per ogni differenza con atteso, impatto e scenario. Correggere alla fonte, aggiungere una regressione dove serve, ripetere caso e fasi coinvolte, poi ripartire da snapshot pulito e ripetere l’intero viaggio. Nessuna chiusura con difetti aperti che alterano accessi, soldi, integrità, mandati o doppia validazione. Conservare evidenze prima e dopo.
 
-**8D · Ultima operazione: costruire e rendere operativo OMA Master.** Applicare il [protocollo di consegna](COLLAUDO-E-CONSEGNA.md#consegna-finale-a-oma-master) nell’ordine indicato. Dopo verifica su staging, trasferire la manutenzione al solo agente dedicato con privilegi amministrativi su OMA; gli altri agenti restano senza capacità di cambiare il sistema attivo. Conservare la possibilità di recupero umano e le approvazioni di dominio. Come parte del passaggio, allegare al report la ricevuta della prova positiva, dei dinieghi e del recupero. Nessuna ulteriore fase segue il passaggio.
+**9C · Report finale delle funzioni.** Scrivere il report sulla build corretta usando la matrice del copione. Coprire anche funzioni parziali o bloccate. Proporre miglioramenti ordinati per impatto, costo e dipendenze. Il verdetto su una funzione nasce dalle prove; il rapporto distingue eventuali decisioni di go-live del proprietario. Chiudere il report funzionale prima di costituire l’agente.
+
+**9D · Ultima operazione: costruire e rendere operativo OMA Master.** Applicare il [protocollo di consegna](COLLAUDO-E-CONSEGNA.md#consegna-finale-a-oma-master) nell’ordine indicato. Dopo verifica su staging, trasferire la manutenzione al solo agente dedicato con privilegi amministrativi su OMA; gli altri agenti restano senza capacità di cambiare il sistema attivo. Conservare la possibilità di recupero umano e le approvazioni di dominio. Come parte del passaggio, allegare al report la ricevuta della prova positiva, dei dinieghi e del recupero. Nessuna ulteriore fase segue il passaggio.

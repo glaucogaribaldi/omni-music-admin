@@ -30,3 +30,7 @@ Ogni revisione ricostruita contiene nel suo perimetro privato la mappa completa 
 3. Aprire offline dopo avere letto un contratto online. Ripetere togliendo la connessione a documento aperto. Restano visibili soltanto metadati pubblici, copertina disponibile e link; la riconnessione rivaluta anche un permesso revocato nel frattempo.
 4. Usare una sola opera con sub-editore A in Francia, B in Belgio, gestione diretta documentata in Italia e nessuna informazione per il Lussemburgo. Collegare un distinto licenziatario master in Francia. Cambiare soltanto il mandato belga con decorrenza futura: l'esportazione completa e quella leggera devono ricostruire tutte le posizioni, prima e dopo la decorrenza.
 5. Introdurre una seconda esclusiva editoriale francese incompatibile: mostrare il conflitto agli autorizzati senza duplicare la quota o il compenso. Ripetere su un file in sola lettura e distinguere chiaramente copia sorgente e copia aggiornata.
+
+## Autorizzazione sul master
+
+Per concedere ascolto o download, il soggetto Premium deve avere la facoltà documentata sullo specifico master per titolarità o delega territoriale attiva. Controllare uso, formato, destinatario, territorio e scadenza sia alla concessione sia all’accesso. Il download richiede un account. Provare utente Premium con sola quota editoriale, FR valido/BE escluso, MP3 ammesso/WAV escluso e delega revocata. Lo stato della controversia si consulta solo online nel perimetro del caso.

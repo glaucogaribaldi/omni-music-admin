@@ -1,6 +1,6 @@
 # Collaudo dell’esperienza e consegna amministrativa
 
-Documento operativo della fase 8 del [workflow ZAV](WORKFLOW-ZAV.md). Gli esiti vengono compilati dall’esecutore sulla release candidata e aggiornati dopo le correzioni.
+Documento operativo della fase 9 del [workflow ZAV](WORKFLOW-ZAV.md). Gli esiti vengono compilati dall’esecutore sulla release candidata e aggiornati dopo le correzioni.
 
 ## Copione UX da ripetere su installazione pulita
 
@@ -12,13 +12,15 @@ Usare identità e organizzazioni diverse e materiale sintetico. Conservare orari
 | 2 · Autore e interprete | Creare account gratuiti distinti, far proporre le opere da IPI e verificare un ruolo AIE senza IPI. | Entrambi riconoscono i propri oggetti. Un omonimo rimane da verificare. |
 | 3 · Label Premium | Selezionare master, opere e release, caricare un WAV e una cover, completare i dati e generare completo e leggero. Provare anche account sotto soglia. | Un ERN per le release previste, CWR nel perimetro, ricevute, digest e revisione. Il piano abilita la gestione dal livello 13 tracce. |
 | 4 · Destinatario anonimo | Aprire il file ricevuto, online e offline, su Mac, Windows e Linux. Navigare fra singolo e album e scegliere un link DSP. | Cover e crediti corretti; verifica immediata online, indicazione chiara della copia locale offline; accesso privato chiuso. |
-| 5 · Titolare e fonico | Entrare come titolare, consultare tutta la catena pertinente, concedere un MP3 a un fonico con account gratuito. Aprire anche la traccia estranea. | Solo risorse pertinenti; MP3 accessibile entro scadenza, contratto e originale preclusi al fonico. Isolare i dati anche nelle anteprime. |
+| 5 · Titolare e fonico | Concedere un MP3 dal titolare Premium del master o da suo delegato territoriale abilitato. Provare poi con un autore Premium titolare della sola quota editoriale e fuori dal territorio della delega. Aprire anche la traccia estranea. | Solo risorse pertinenti; MP3 accessibile entro scadenza, contratto e originale preclusi al fonico. Isolare i dati anche nelle anteprime. |
 | 6 · Editore e sub-editore | Proporre la Francia, modificare termini, accettare con i due rappresentanti, registrare anche un accordo storico. | Conferme sulla versione finale, originale storico collegato, un addebito al proponente, destinatario gratuito, altri territori preservati. |
 | 7 · Acquirente e licenziatario | Eseguire cessione parziale di publishing e vendita/licenza master con date differenti. Completare anche gli altri moduli del registro English. | Riparto prima/dopo comprensibile, quota disponibile ricontrollata, date del master indipendenti dall’opera, consenso non trasferibile a un’altra versione. |
 | 8 · Partner con altro gestionale | Estrarre i messaggi autorizzati; ripetere con un partner OMA che importi due volte lo stesso file. | Messaggi validati nel perimetro; nessun duplicato. L’invio reale rimane separato dal collaudo. |
 | 9 · Amministrazione e beneficiari | Ingerire vendite, NR e publishing, riconciliare, stornare una riga e ricevere un conguaglio dopo la scadenza. | Quadratura per valuta, storico e visibilità degli estratti coerenti con beneficiario e mandato. |
 | 10 · Utente in mobilità | Perdere la rete mentre è aperto un contratto, revocare la delega e riconnettere; aprire una vecchia copia su un supporto in sola lettura. | Privato chiuso alla disconnessione; alla riconnessione vecchio permesso rifiutato, stato storico leggibile nei limiti del diritto, percorso della copia aggiornata esplicito. |
 | 11 · Operatore OMA | Simulare indisponibilità del validatore, del servizio chiavi e dell’archivio. Ripristinare da backup e riprendere emissione/aggiornamento. | Nessun pacchetto ufficiale parziale, doppio addebito o regressione dei permessi; tempi di ripristino osservati e confronto delle impronte. |
+| 12 · Parti in contestazione | Aprire la stanza su 10 punti in Belgio, usare chat e mail, sottoporre una controproposta e raccogliere tutte le approvazioni con il tasto dedicato. Ripetere lasciando una parte silente. | Nuova versione e rettifica soltanto con i necessari poteri e le conferme. Il resto del catalogo continua. Nel caso silente nessuna cessione. |
+| 13 · Dischi Sotterranei | Ripetere il ciclo di scambio sul campione del questionario e confrontare con il metodo abituale del partner. | Verbale privato e metriche aggregate, con risultati effettivi distinti dalle attese. |
 
 ## Report finale da produrre dopo le correzioni
 
