@@ -1,0 +1,66 @@
+{
+  "python_version": "3.14.4 (main, Aug 20 2026, 10:41:58) [GCC 15.2.0]",
+  "platform": "Linux-7.0.0-44-generic-x86_64-with-glibc2.43",
+  "sqlite_version": "3.46.1",
+  "components": {
+    "catalog_migration": {
+      "file": "backend/migrate_catalog.py",
+      "status": "real_data",
+      "source": "oma.db / oma_stage_v3.db"
+    },
+    "ern_validator": {
+      "file": "backend/ern.py",
+      "status": "real_schema_lxml",
+      "schema": "schemas/ddex-432/ddex-ern-v432.xsd"
+    },
+    "cwr_engine": {
+      "file": "backend/cwr_engine.py",
+      "status": "real_parser_and_generator",
+      "standard": "CISAC CWR v2.2"
+    },
+    "distribution_engine": {
+      "file": "backend/distribution_engine.py",
+      "status": "real_logic",
+      "approval_lock": "enforced"
+    },
+    "media_archive": {
+      "file": "backend/media_archive.py",
+      "status": "real_ftps_atomic",
+      "target": "ftplnx02.aruba.it"
+    },
+    "auth_security": {
+      "file": "backend/auth.py",
+      "status": "real_pbkdf2_hmac",
+      "iterations": 100000
+    },
+    "royalty_engine": {
+      "file": "backend/royalty_engine.py",
+      "status": "real_calculation",
+      "splits": "80/20, 65/35"
+    },
+    "opensign_contracts": {
+      "status": "cloud_sandbox_pending",
+      "hardware_bound": "Brody 964MB RAM"
+    },
+    "google_stitch_mcp": {
+      "status": "remote_pending",
+      "endpoint": "https://stitch.googleapis.com/mcp"
+    },
+    "zav_draft_generator": {
+      "file": "experiments/zav/draft.py",
+      "status": "prototype_synthetic",
+      "output": ".zavdraft"
+    },
+    "zav_mandates_engine": {
+      "file": "experiments/zav/mandates.py",
+      "status": "prototype_synthetic",
+      "rules": "mandates & territorial grants"
+    }
+  },
+  "dischi_sotterranei_pilot": {
+    "tenant_id": "C-00007",
+    "catalog_id": "CAT-00007",
+    "staging_status": "pilota da eseguire (campionatura concordata in privato)",
+    "sample_target": "~10 opere/registrazioni"
+  }
+}
