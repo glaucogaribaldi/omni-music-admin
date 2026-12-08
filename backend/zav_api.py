@@ -16,6 +16,7 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import tempfile
 import re
 from master_media import read_original, permits_master
 from access_control import (
@@ -45,6 +46,18 @@ from mandate_dispute_governance import (
     apply_dispute_instruction_to_accounting_line,
     discover_required_dispute_participants,
     validate_grant_against_accepted_mandate,
+)
+from package_destinations import (
+    authorize_artwork,
+    configure_partner_identity,
+    expand_releases_for_masters,
+    import_zav_package_roundtrip,
+    record_partner_acceptance,
+    register_dsp_link,
+    register_recording_credit,
+    resolve_authorized_cover,
+    resolve_destination_identities,
+    revoke_artwork_authorization,
 )
 from zipfile import BadZipFile
 from distribution import current
@@ -502,6 +515,29 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                 ).fetchall()
             )
         handler.send_json({"total": len(entries), "entries": entries})
+        return True
+
+    if path == "/api/zav/destinations":
+        if not verify_client_access(user_auth, client_filter, require_write=False) and not has_scoped_client_access(conn, user_auth, client_filter):
+            handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
+            return True
+        identities = _rows(cur.execute(f"SELECT * FROM zav_partner_identities {where_cli} ORDER BY role, code", params).fetchall()) if _has_table(conn, "zav_partner_identities") else []
+        credits = _rows(cur.execute(f"SELECT * FROM zav_recording_credits {where_cli} ORDER BY registrazione_id, sequence_no", params).fetchall()) if _has_table(conn, "zav_recording_credits") else []
+        dsp_links = _rows(cur.execute(f"SELECT * FROM zav_dsp_links {where_cli} ORDER BY entity_type, entity_id, dsp_name", params).fetchall()) if _has_table(conn, "zav_dsp_links") else []
+        art_auths = _rows(cur.execute(f"SELECT * FROM zav_artwork_authorizations {where_cli} ORDER BY authorized_at DESC", params).fetchall()) if _has_table(conn, "zav_artwork_authorizations") else []
+        deliveries = _rows(cur.execute(f"SELECT * FROM zav_package_deliveries {where_cli} ORDER BY updated_at DESC", params).fetchall()) if _has_table(conn, "zav_package_deliveries") else []
+        for d in deliveries:
+            try:
+                d["reconstructed_summary"] = json.loads(d.pop("reconstructed_summary_json", "{}"))
+            except Exception:
+                d["reconstructed_summary"] = {}
+        handler.send_json({
+            "identities": identities,
+            "credits": credits,
+            "dsp_links": dsp_links,
+            "artwork_authorizations": art_auths,
+            "deliveries": deliveries,
+        })
         return True
 
     if path == "/api/zav/proofs":
@@ -980,6 +1016,79 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             }, 201)
             return True
 
+        # 1b. P1 Block 5 Destinations: Real DPID/IPI Identities, Credits, DSP Links & Artwork Authorizations
+        if path == "/api/zav/destinations":
+            if not is_catalog_operator(conn, user_auth, client):
+                handler.send_json({"error": "Catalog operator authority required for destination metadata", "code": "OPERATOR_REQUIRED"}, 403)
+                return True
+            action = (payload.get("action") or "").strip()
+            if action == "configure_identity":
+                res = configure_partner_identity(
+                    conn=conn,
+                    client_id=client,
+                    role=(payload.get("role") or "").strip(),
+                    code=(payload.get("code") or "").strip(),
+                    legal_name=(payload.get("legal_name") or "").strip(),
+                    dpid=(payload.get("dpid") or "").strip() or None,
+                    ipi_name_number=(payload.get("ipi_name_number") or "").strip() or None,
+                    cisac_society_code=(payload.get("cisac_society_code") or "").strip() or None,
+                    isni=(payload.get("isni") or "").strip() or None,
+                    require_real=bool(payload.get("require_real", True)),
+                )
+                handler.send_json(res, 201)
+                return True
+            if action == "add_credit":
+                res = register_recording_credit(
+                    conn=conn,
+                    client_id=client,
+                    recording_id=(payload.get("registrazione_id") or payload.get("recording_id") or "").strip(),
+                    contributor_name=(payload.get("contributor_name") or "").strip(),
+                    role=(payload.get("role") or "").strip(),
+                    soggetto_id=(payload.get("soggetto_id") or "").strip() or None,
+                    ipi_code=(payload.get("ipi_code") or "").strip() or None,
+                    isni=(payload.get("isni") or "").strip() or None,
+                    sequence_no=int(payload.get("sequence_no") or 1),
+                )
+                handler.send_json(res, 201)
+                return True
+            if action == "add_dsp_link":
+                res = register_dsp_link(
+                    conn=conn,
+                    client_id=client,
+                    entity_type=(payload.get("entity_type") or "release").strip(),
+                    entity_id=(payload.get("entity_id") or "").strip(),
+                    dsp_name=(payload.get("dsp_name") or "").strip(),
+                    url=(payload.get("url") or "").strip(),
+                    external_id=(payload.get("external_id") or "").strip() or None,
+                )
+                handler.send_json(res, 201)
+                return True
+            if action == "authorize_artwork":
+                res = authorize_artwork(
+                    conn=conn,
+                    client_id=client,
+                    entity_type=(payload.get("entity_type") or "release").strip(),
+                    entity_id=(payload.get("entity_id") or "").strip(),
+                    file_id=(payload.get("file_id") or "").strip(),
+                    rights_holder_id=(payload.get("rights_holder_id") or "").strip(),
+                    evidence_sha256=(payload.get("evidence_sha256") or "").strip(),
+                    territories=(payload.get("territories") or "WORLDWIDE").strip(),
+                )
+                handler.send_json(res, 201)
+                return True
+            if action == "revoke_artwork":
+                res = revoke_artwork_authorization(
+                    conn=conn,
+                    client_id=client,
+                    entity_type=(payload.get("entity_type") or "release").strip(),
+                    entity_id=(payload.get("entity_id") or "").strip(),
+                    file_id=(payload.get("file_id") or "").strip(),
+                )
+                handler.send_json(res)
+                return True
+            handler.send_json({"error": f"Unsupported destinations action: {action}"}, 400)
+            return True
+
         # 2. Emit Signed & Double-Checked ZAV Package (.zav / .zavlight / .zavdelta)
         if path == "/api/zav/packages/emit":
             verified_subject(premium=True)
@@ -995,9 +1104,26 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
 
             recipient = (payload.get("recipient") or "PARTNER-DEFAULT").strip()
             territory = (payload.get("territory") or "IT").strip().upper()[:2]
-            sender_dpid = (payload.get("sender_dpid") or "PADPIDAOMATEST").strip()
-            recipient_dpid = (payload.get("recipient_dpid") or "PADPIDADSPTEST").strip()
-            recipient_society = (payload.get("recipient_society") or "SIAE").strip().upper()
+            require_real_ids = bool(payload.get("require_real_identifiers", False))
+            require_auth_art = bool(payload.get("require_authorized_artwork", False))
+            include_all_master_releases = bool(payload.get("include_all_master_releases", False))
+
+            dest_ids = resolve_destination_identities(
+                conn=conn,
+                client_id=client,
+                recipient_code=recipient,
+                society_code=(payload.get("recipient_society") or "").strip() or None,
+                sender_dpid_override=(payload.get("sender_dpid") or "").strip() or None,
+                recipient_dpid_override=(payload.get("recipient_dpid") or "").strip() or None,
+                sender_ipi_override=(payload.get("sender_ipi") or "").strip() or None,
+                sender_name_override=(payload.get("sender_name") or "").strip() or None,
+                require_real=require_real_ids,
+            )
+            sender_dpid = dest_ids["sender_dpid"]
+            recipient_dpid = dest_ids["recipient_dpid"]
+            sender_ipi = dest_ids["sender_ipi"]
+            sender_name = dest_ids["sender_name"]
+            recipient_society = dest_ids["recipient_society"]
             package_id = (payload.get("package_id") or f"ZAV-{client}-{uuid.uuid4().hex[:8].upper()}").strip()
 
             if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", package_id):
@@ -1017,6 +1143,10 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
 
             if revision != (prev_rev or 0) + 1:
                 raise RuntimeError("Revision must immediately follow the last issued revision")
+
+            # Expand to ALL releases sharing any master recording/ISRC when requested (Single + Album -> 2 UPCs, 1 master)
+            if include_all_master_releases and release_ids:
+                release_ids = expand_releases_for_masters(conn, client, release_ids)
 
             # Auto-discover linked works from selected releases if work_ids omitted
             if release_ids and not work_ids:
@@ -1056,13 +1186,16 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             # Enforce tenant ownership on all selected entities
             snapshot = adapter.get_authorized_snapshot(release_ids, work_ids)
 
-            # Generate & Validate DDEX ERN 4.3.2 messages + CISAC CWR v2.2 batch
+            # Generate & Validate DDEX ERN 4.3.2 messages for ALL releases + CISAC CWR v2.2 batch
             expected_msgs = []
             delivered_payloads = {}
             receipts = []
 
             for rel_id in release_ids:
-                ern_bytes = build_catalog_ern_432_xml(conn, client, rel_id, sender_dpid, recipient_dpid, territory)
+                ern_bytes = build_catalog_ern_432_xml(
+                    conn, client, rel_id, sender_dpid, recipient_dpid, territory,
+                    require_authorized_artwork=require_auth_art,
+                )
                 mid = f"ERN-{rel_id}"
                 expected_msgs.append(mid)
                 delivered_payloads[mid] = ern_bytes
@@ -1073,8 +1206,8 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 conn=conn,
                 client_id=client,
                 work_ids=work_ids,
-                sender_ipi="00123456789",
-                sender_name="OMA SOVEREIGN PUBLISHING",
+                sender_ipi=sender_ipi,
+                sender_name=sender_name,
                 recipient_society=recipient_society,
             )
             cwr_bytes = cwr_pkg["payload_bytes"]
@@ -1097,7 +1230,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             tracks_rows = _rows(
                 conn.execute(
                     f"""SELECT tl.uscita_id, tl.disco, tl.posizione, r.registrazione_id, r.titolo,
-                               r.isrc_normalized, r.artista_nome, r.durata_sec
+                               r.isrc_normalized, r.artista_nome, r.durata_sec, r.etichetta
                         FROM tracklist tl
                         JOIN recordings r ON tl.registrazione_id = r.registrazione_id AND tl.cliente_id = r.cliente_id
                         WHERE tl.cliente_id=? AND tl.uscita_id IN ({q_rel})
@@ -1105,6 +1238,49 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                     [client] + release_ids,
                 ).fetchall()
             )
+            rec_ids = sorted({t["registrazione_id"] for t in tracks_rows})
+            q_rec = ",".join("?" for _ in rec_ids)
+            rw_rows = _rows(
+                conn.execute(
+                    f"""SELECT registrazione_id, opera_id FROM recording_works
+                        WHERE cliente_id=? AND registrazione_id IN ({q_rec})
+                        ORDER BY registrazione_id, opera_id""",
+                    [client, *rec_ids],
+                ).fetchall()
+            ) if rec_ids else []
+            credits_rows = _rows(
+                conn.execute(
+                    f"""SELECT registrazione_id, contributor_name, role, ipi_code, isni, sequence_no
+                        FROM zav_recording_credits
+                        WHERE cliente_id=? AND registrazione_id IN ({q_rec})
+                        ORDER BY registrazione_id, sequence_no""",
+                    [client, *rec_ids],
+                ).fetchall()
+            ) if (_has_table(conn, "zav_recording_credits") and rec_ids) else []
+            dsp_rows = _rows(
+                conn.execute(
+                    f"""SELECT entity_type, entity_id, dsp_name, url, external_id
+                        FROM zav_dsp_links
+                        WHERE cliente_id=? AND status='active'
+                          AND ((entity_type='release' AND entity_id IN ({q_rel}))
+                               OR (entity_type='recording' AND entity_id IN ({q_rec})))
+                        ORDER BY entity_type, entity_id, dsp_name""",
+                    [client, *release_ids, *rec_ids],
+                ).fetchall()
+            ) if (_has_table(conn, "zav_dsp_links") and rec_ids) else []
+            authorized_covers = []
+            for rel_id in release_ids:
+                cm = resolve_authorized_cover(conn, client, "release", rel_id, territory=territory, require_authorization=False)
+                if cm:
+                    authorized_covers.append({
+                        "entity_type": "release",
+                        "entity_id": rel_id,
+                        "file_id": cm["file_id"],
+                        "sha256": cm["sha256"],
+                        "bytes": cm["bytes"],
+                        "authorized": bool(cm.get("authorization")),
+                    })
+
             public_manifest = {
                 "package_id": package_id,
                 "revision": revision,
@@ -1112,6 +1288,13 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 "profile": f"zav-{pkg_type}",
                 "issuer": "OMA Sovereign Issuer",
                 "issued_at": datetime.now(timezone.utc).isoformat(),
+                "identities": {
+                    "sender_dpid": sender_dpid,
+                    "sender_ipi": sender_ipi,
+                    "sender_name": sender_name,
+                    "recipient_dpid": recipient_dpid,
+                    "recipient_society": recipient_society,
+                },
                 "releases": [
                     {
                         "uscita_id": r["uscita_id"],
@@ -1133,6 +1316,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                         "isrc": t["isrc_normalized"],
                         "artista": t["artista_nome"],
                         "durata_sec": t["durata_sec"],
+                        "etichetta": t.get("etichetta") or "",
                     }
                     for t in tracks_rows
                 ],
@@ -1144,11 +1328,14 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                     }
                     for w in snapshot["works"]
                 ],
+                "recording_works": rw_rows,
+                "credits": credits_rows,
+                "dsp_links": dsp_rows,
+                "authorized_covers": authorized_covers,
             }
 
             # Build encrypted private payload (agreements, territorial grants, validation receipts, CWR/ERN hashes)
             # Enforce commercial 13-track threshold on ZAV package emission
-            rec_ids = sorted({t["registrazione_id"] for t in tracks_rows})
             reps_emit = get_user_representations(conn, user_auth["user_id"], client)
             plan_allowed, plan_info = check_commercial_track_threshold(
                 conn, client, len(rec_ids), user_is_premium=any(r["premium"] for r in reps_emit)
@@ -1256,6 +1443,62 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 handler.send_json({"error": "Tenant isolation block"}, 403)
             else:
                 verify_public_copy(handler, conn, snap["package_sha256"])
+            return True
+
+        # 3b. P1 Block 5 Round-Trip Import into OMA (Zero Duplicates + Distinct XSD, CWR, Partner Outcomes)
+        if path == "/api/zav/packages/import":
+            if not is_catalog_operator(conn, user_auth, client):
+                handler.send_json({"error": "Catalog operator privileges required for round-trip import", "code": "OPERATOR_REQUIRED"}, 403)
+                return True
+            xsd_path = Path(os.environ.get("OMA_ERN_XSD", str(DEFAULT_ERN_XSD)))
+            recipient_name = (payload.get("recipient") or client).strip()
+            temp_archive = None
+            try:
+                if payload.get("archive_b64"):
+                    raw_zip = base64.b64decode(payload["archive_b64"], validate=True)
+                    tf = tempfile.NamedTemporaryFile(suffix=".zav", delete=False)
+                    tf.write(raw_zip)
+                    tf.close()
+                    temp_archive = Path(tf.name)
+                    pkg_path = temp_archive
+                else:
+                    pkg_id = (payload.get("package_id") or "").strip()
+                    rev = int(payload.get("revision") or 1)
+                    art_row = conn.execute(
+                        "SELECT file_path, cliente_id FROM zav_package_artifacts WHERE package_id=? AND revision=?",
+                        (pkg_id, rev),
+                    ).fetchone()
+                    if not art_row or not Path(art_row["file_path"]).exists():
+                        handler.send_json({"error": "Package artifact not found"}, 404)
+                        return True
+                    pkg_path = Path(art_row["file_path"])
+                res = import_zav_package_roundtrip(
+                    conn=conn,
+                    target_client_id=client,
+                    package_path=pkg_path,
+                    key_service=_get_key_service(),
+                    xsd_path=xsd_path if xsd_path.exists() else None,
+                    recipient=recipient_name,
+                    expected_source_client=(payload.get("expected_source_client") or "").strip() or None,
+                )
+                handler.send_json(res, 200)
+                return True
+            finally:
+                if temp_archive:
+                    temp_archive.unlink(missing_ok=True)
+
+        if path == "/api/zav/packages/partner-outcome":
+            if not is_catalog_operator(conn, user_auth, client) and not has_scoped_client_access(conn, user_auth, client):
+                handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
+                return True
+            res = record_partner_acceptance(
+                conn=conn,
+                client_id=client,
+                delivery_id=(payload.get("delivery_id") or "").strip(),
+                decision=(payload.get("decision") or "").strip(),
+                diagnostics=(payload.get("diagnostics") or "").strip(),
+            )
+            handler.send_json(res, 200)
             return True
 
         # 4. Global Admin Package Revocation

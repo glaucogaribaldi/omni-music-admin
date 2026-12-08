@@ -40,7 +40,7 @@ BRIDGES = {
 
 def migrate(conn):
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version not in (0, 1, 2, 3, 4, 5, 6, 7, 8):
+    if version not in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9):
         raise ValueError(f"Versione schema sconosciuta: {version}")
     if version == 0:
         conn.execute("CREATE UNIQUE INDEX oma_catalog_client ON catalogs(cliente_id,catalogo_id)")
@@ -353,6 +353,81 @@ def migrate(conn):
         )""")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_bill_agr ON zav_billing_charges(cliente_id, agreement_id)")
         conn.execute("PRAGMA user_version=8")
+    if version < 9:
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_partner_identities (
+            identity_id TEXT PRIMARY KEY NOT NULL,
+            cliente_id TEXT NOT NULL REFERENCES clients(cliente_id),
+            role TEXT NOT NULL CHECK(role IN ('sender','society','partner','dsp')),
+            code TEXT NOT NULL,
+            legal_name TEXT NOT NULL,
+            dpid TEXT,
+            ipi_name_number TEXT,
+            cisac_society_code TEXT,
+            isni TEXT,
+            active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(cliente_id, role, code)
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_recording_credits (
+            credit_id TEXT PRIMARY KEY NOT NULL,
+            cliente_id TEXT NOT NULL,
+            registrazione_id TEXT NOT NULL,
+            soggetto_id TEXT,
+            contributor_name TEXT NOT NULL,
+            role TEXT NOT NULL,
+            ipi_code TEXT,
+            isni TEXT,
+            sequence_no INTEGER NOT NULL DEFAULT 1,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY(cliente_id, registrazione_id) REFERENCES recordings(cliente_id, registrazione_id)
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_dsp_links (
+            link_id TEXT PRIMARY KEY NOT NULL,
+            cliente_id TEXT NOT NULL REFERENCES clients(cliente_id),
+            entity_type TEXT NOT NULL CHECK(entity_type IN ('release','recording')),
+            entity_id TEXT NOT NULL,
+            dsp_name TEXT NOT NULL,
+            url TEXT NOT NULL,
+            external_id TEXT,
+            status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','inactive')),
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(cliente_id, entity_type, entity_id, dsp_name)
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_artwork_authorizations (
+            auth_id TEXT PRIMARY KEY NOT NULL,
+            cliente_id TEXT NOT NULL REFERENCES clients(cliente_id),
+            entity_type TEXT NOT NULL CHECK(entity_type IN ('release','recording')),
+            entity_id TEXT NOT NULL,
+            file_id TEXT NOT NULL,
+            rights_holder_id TEXT NOT NULL,
+            territories TEXT NOT NULL DEFAULT 'WORLDWIDE',
+            status TEXT NOT NULL DEFAULT 'authorized' CHECK(status IN ('authorized','revoked')),
+            evidence_sha256 TEXT NOT NULL CHECK(length(evidence_sha256)=64),
+            authorized_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(cliente_id, entity_type, entity_id, file_id)
+        )""")
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_package_deliveries (
+            delivery_id TEXT PRIMARY KEY NOT NULL,
+            cliente_id TEXT NOT NULL REFERENCES clients(cliente_id),
+            package_id TEXT NOT NULL,
+            revision INTEGER NOT NULL CHECK(revision >= 1),
+            recipient TEXT NOT NULL,
+            source_package_sha256 TEXT NOT NULL CHECK(length(source_package_sha256)=64),
+            xsd_status TEXT NOT NULL CHECK(xsd_status IN ('PASS','FAIL','SKIPPED')),
+            xsd_diagnostics TEXT NOT NULL DEFAULT '',
+            cwr_status TEXT NOT NULL CHECK(cwr_status IN ('PASS','FAIL','SKIPPED')),
+            cwr_diagnostics TEXT NOT NULL DEFAULT '',
+            partner_status TEXT NOT NULL DEFAULT 'pending' CHECK(partner_status IN ('pending','accepted','rejected')),
+            partner_diagnostics TEXT NOT NULL DEFAULT '',
+            reconstructed_summary_json TEXT NOT NULL DEFAULT '{}',
+            imported_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(cliente_id, package_id, revision, recipient)
+        )""")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_cred_rec ON zav_recording_credits(cliente_id, registrazione_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_dsp_ent ON zav_dsp_links(cliente_id, entity_type, entity_id)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_deliv_pkg ON zav_package_deliveries(cliente_id, package_id, revision)")
+        conn.execute("PRAGMA user_version=9")
     if conn.execute("PRAGMA foreign_key_check").fetchone():
         raise ValueError("Violazione dei collegamenti fra cataloghi, soggetti o repertori")
     if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":

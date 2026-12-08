@@ -50,7 +50,7 @@ class BacktestBT02Tests(unittest.TestCase):
         c2 = sqlite3.connect(second_stage)
         self.addCleanup(c2.close)
         v = c2.execute("PRAGMA user_version").fetchone()[0]
-        self.assertEqual(v, 8)
+        self.assertEqual(v, 9)
         self.assertEqual(c2.execute("PRAGMA integrity_check").fetchone()[0], "ok")
         self.assertIsNone(c2.execute("PRAGMA foreign_key_check").fetchone())
 

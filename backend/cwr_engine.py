@@ -154,8 +154,9 @@ def build_cwr_v22_payload(conn, client_id, work_ids, sender_ipi, sender_name, re
                 drm_str = compute_cwr_share(sh["drm_percento"])
                 name = (sh["nome_fittizio"] or "")[:45]
                 ipi = (sh["ipi_code"] or "")[:11]
+                sid9 = (sh["soggetto_id"] or "")[:9]
                 # SWR (Writer Record) - exactly 112 chars
-                swr = f"SWR{transaction_seq:08d}{record_seq:08d}{sh['soggetto_id']:<9s}{name:<45s} {role}000000000{ipi:<11s}{dem_str}{drm_str}{drm_str}N"
+                swr = f"SWR{transaction_seq:08d}{record_seq:08d}{sid9:<9s}{name:<45s} {role}000000000{ipi:<11s}{dem_str}{drm_str}{drm_str}N"
                 lines.append(f"{swr:<112s}")
                 record_seq += 1
         else:
@@ -165,43 +166,45 @@ def build_cwr_v22_payload(conn, client_id, work_ids, sender_ipi, sender_name, re
 
             # 1. Emit Publishers: SPU (ownership) + SPT (collection)
             for it in pub_interests:
-                role_code = it["role"].ljust(2)
+                role_code = it["role"][:2].ljust(2)
                 pr_str = f"{it['pr'] or 0:05d}"
                 mr_str = f"{it['mr'] or 0:05d}"
                 sr_str = f"{it['sr'] or 0:05d}"
                 name = (it["nome_fittizio"] or "")[:45]
                 ipi = (it["ipi_code"] or "")[:11]
+                sid9 = (it["soggetto_id"] or "")[:9]
 
                 if it["basis"] == "ownership":
                     # SPU - Publisher Record (112 chars)
-                    spu = f"SPU{transaction_seq:08d}{record_seq:08d}{it['soggetto_id']:<9s}{name:<45s} {role_code}000000000{ipi:<11s}{pr_str}{mr_str}{sr_str}N"
+                    spu = f"SPU{transaction_seq:08d}{record_seq:08d}{sid9:<9s}{name:<45s} {role_code}000000000{ipi:<11s}{pr_str}{mr_str}{sr_str}N"
                     lines.append(f"{spu:<112s}")
                     record_seq += 1
                 elif it["basis"] == "collection":
                     # SPT - Publisher Territory of Collection (80 chars)
-                    terr = (it["territory"] or "2136").ljust(5)  # 2136 = TIS Worldwide code
-                    spt = f"SPT{transaction_seq:08d}{record_seq:08d}{it['soggetto_id']:<9s}{pr_str}{mr_str}{sr_str}I{terr}"
+                    terr = (it["territory"] or "2136")[:5].ljust(5)  # 2136 = TIS Worldwide code
+                    spt = f"SPT{transaction_seq:08d}{record_seq:08d}{sid9:<9s}{pr_str}{mr_str}{sr_str}I{terr}"
                     lines.append(f"{spt:<80s}")
                     record_seq += 1
 
             # 2. Emit Writers: SWR (ownership) + SWT (collection)
             for it in wrt_interests:
-                role_code = it["role"].ljust(2)
+                role_code = it["role"][:2].ljust(2)
                 pr_str = f"{it['pr'] or 0:05d}"
                 mr_str = f"{it['mr'] or 0:05d}"
                 sr_str = f"{it['sr'] or 0:05d}"
                 name = (it["nome_fittizio"] or "")[:45]
                 ipi = (it["ipi_code"] or "")[:11]
+                sid9 = (it["soggetto_id"] or "")[:9]
 
                 if it["basis"] == "ownership":
                     # SWR - Writer Record (112 chars)
-                    swr = f"SWR{transaction_seq:08d}{record_seq:08d}{it['soggetto_id']:<9s}{name:<45s} {role_code}000000000{ipi:<11s}{pr_str}{mr_str}{sr_str}N"
+                    swr = f"SWR{transaction_seq:08d}{record_seq:08d}{sid9:<9s}{name:<45s} {role_code}000000000{ipi:<11s}{pr_str}{mr_str}{sr_str}N"
                     lines.append(f"{swr:<112s}")
                     record_seq += 1
                 elif it["basis"] == "collection":
                     # SWT - Writer Territory of Collection (80 chars)
-                    terr = (it["territory"] or "2136").ljust(5)
-                    swt = f"SWT{transaction_seq:08d}{record_seq:08d}{it['soggetto_id']:<9s}{pr_str}{mr_str}{sr_str}I{terr}"
+                    terr = (it["territory"] or "2136")[:5].ljust(5)
+                    swt = f"SWT{transaction_seq:08d}{record_seq:08d}{sid9:<9s}{pr_str}{mr_str}{sr_str}I{terr}"
                     lines.append(f"{swt:<80s}")
                     record_seq += 1
 

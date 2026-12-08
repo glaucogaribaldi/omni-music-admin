@@ -64,8 +64,11 @@ def build_catalog_ern_432_xml(
     sender_dpid: str = "PADPIDAOMATEST",
     recipient_dpid: str = "PADPIDADSPTEST",
     territory: str = "IT",
+    require_authorized_artwork: bool = False,
 ) -> bytes:
-    """Builds a schema-compliant DDEX ERN 4.3.2 XML document from a catalog release and its tracklist."""
+    """Builds a schema-compliant DDEX ERN 4.3.2 XML document from a catalog release, its tracklist,
+    real partner/creator identifiers (DPID/IPI/ISNI), recording credits, authorized cover art,
+    linked musical work ISWCs, and DSP links."""
     conn.row_factory = sqlite3.Row
     rel = conn.execute(
         """SELECT r.*, d.artist AS dist_artist, d.genre AS dist_genre
@@ -89,6 +92,12 @@ def build_catalog_ern_432_xml(
     )
     if not tracks:
         raise ValueError(f"Release {release_id} has an empty tracklist")
+
+    def _has_tbl(tbl: str) -> bool:
+        return bool(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?", (tbl,)).fetchone())
+
+    from distribution import current as current_media
+    from package_destinations import map_ddex_contributor_role, resolve_authorized_cover
 
     def _node(parent, name, value=None, **attrs):
         ch = ET.SubElement(parent, name, attrs)
@@ -115,34 +124,53 @@ def build_catalog_ern_432_xml(
     resources = _node(root, "ResourceList")
     releases = _node(root, "ReleaseList")
 
-    party_refs: Dict[str, str] = {}
+    party_refs: Dict[Tuple[str, str, str, str], str] = {}
 
-    def _party(name: str) -> str:
+    def _party(name: str, ipi: Optional[str] = None, dpid: Optional[str] = None, isni: Optional[str] = None) -> str:
         clean = (name or "OMA Artist").strip() or "OMA Artist"
-        if clean not in party_refs:
+        ipi_c = re.sub(r"[^0-9]", "", (ipi or "").strip())
+        ipi_c = ipi_c if re.fullmatch(r"[0-9]{11}", ipi_c) else ""
+        dpid_c = (dpid or "").strip().upper()
+        dpid_c = dpid_c if re.fullmatch(r"PADPIDA[A-Za-z0-9]+", dpid_c) else ""
+        isni_c = re.sub(r"[^0-9X]", "", (isni or "").strip().upper())
+        isni_c = isni_c if re.fullmatch(r"[0-9]{15}[0-9X]", isni_c) else ""
+        key = (clean, ipi_c, dpid_c, isni_c)
+        if key not in party_refs:
             ref = f"P{len(party_refs) + 1}"
-            party_refs[clean] = ref
+            party_refs[key] = ref
             p = _node(parties, "Party")
             _node(p, "PartyReference", ref)
             _node(_node(p, "PartyName"), "FullName", clean)
-        return party_refs[clean]
+            if isni_c or dpid_c or ipi_c:
+                pid = _node(p, "PartyId")
+                if isni_c:
+                    _node(pid, "ISNI", isni_c)
+                if dpid_c:
+                    _node(pid, "DPID", dpid_c)
+                if ipi_c:
+                    _node(pid, "IpiNameNumber", ipi_c)
+        return party_refs[key]
 
     def _titles(parent, title: str):
         t = (title or "Untitled").strip() or "Untitled"
         _node(parent, "DisplayTitleText", t)
         _node(_node(parent, "DisplayTitle"), "TitleText", t)
 
-    def _artists(parent, name: str):
+    def _artists(parent, name: str, ipi: Optional[str] = None):
         a_name = (name or "OMA Artist").strip() or "OMA Artist"
         _node(parent, "DisplayArtistName", a_name)
         art = _node(parent, "DisplayArtist", SequenceNumber="1")
-        _node(art, "ArtistPartyReference", _party(a_name))
+        _node(art, "ArtistPartyReference", _party(a_name, ipi=ipi))
         _node(art, "DisplayArtistRole", "MainArtist")
 
     unique_tracks: Dict[str, sqlite3.Row] = {}
     for tr in tracks:
         if tr["registrazione_id"] not in unique_tracks:
             unique_tracks[tr["registrazione_id"]] = tr
+
+    has_media = _has_tbl("media_files") and _has_tbl("asset_details")
+    has_credits = _has_tbl("zav_recording_credits")
+    has_dsp_links = _has_tbl("zav_dsp_links")
 
     asset_refs: Dict[str, str] = {}
     for idx, (rid, tr) in enumerate(unique_tracks.items(), 1):
@@ -158,40 +186,120 @@ def build_catalog_ern_432_xml(
         _node(tech, "TechnicalResourceDetailsReference", f"T{idx}")
         dlv = _node(tech, "DeliveryFile")
         _node(dlv, "Type", "AudioFile")
-        _node(dlv, "AudioCodecType", "PCM")
-        _node(dlv, "NumberOfChannels", "2")
-        _node(dlv, "SamplingRate", "44100", UnitOfMeasure="Hz")
-        _node(dlv, "BitsPerSample", "16")
+
+        audio_meta = current_media(conn, "recording", rid, client_id, "audio") if has_media else None
+        if audio_meta:
+            props = audio_meta.get("properties") or {}
+            codec = "FLAC" if props.get("codec") == "flac" else "PCM"
+            channels = str(props.get("channels") or 2)
+            sample_rate = str(props.get("sample_rate") or 44100)
+            bits = str(props.get("bits") or 16)
+            uri_ext = ".flac" if codec == "FLAC" else ".wav"
+            file_uri = f"resources/{rid}{uri_ext}"
+            file_sha = audio_meta["sha256"]
+            file_size = str(audio_meta["bytes"])
+        else:
+            codec, channels, sample_rate, bits = "PCM", "2", "44100", "16"
+            file_uri = f"resources/{rid}.wav"
+            file_sha = hashlib.sha256(f"{client_id}:{rid}:{isrc}".encode("utf-8")).hexdigest()
+            file_size = str(max(44100, int(tr["durata_sec"] or 180) * 176400))
+
+        _node(dlv, "AudioCodecType", codec)
+        _node(dlv, "NumberOfChannels", channels)
+        _node(dlv, "SamplingRate", sample_rate, UnitOfMeasure="Hz")
+        if codec != "FLAC" or bits:
+            _node(dlv, "BitsPerSample", bits)
         f_el = _node(dlv, "File")
-        _node(f_el, "URI", f"resources/{rid}.wav")
+        _node(f_el, "URI", file_uri)
         h_el = _node(f_el, "HashSum")
         _node(h_el, "Algorithm", "SHA2")
         _node(h_el, "Parameter", "256")
-        _node(h_el, "HashSumValue", hashlib.sha256(f"{client_id}:{rid}:{isrc}".encode("utf-8")).hexdigest())
-        _node(f_el, "FileSize", str(max(44100, int(tr["durata_sec"] or 180) * 176400)))
+        _node(h_el, "HashSumValue", file_sha)
+        _node(f_el, "FileSize", file_size)
+
+        # Linked Musical Work ISWC(s)
+        work_rows = conn.execute(
+            """SELECT w.iswc_test FROM recording_works rw
+               JOIN works w ON w.cliente_id=rw.cliente_id AND w.opera_id=rw.opera_id
+               WHERE rw.cliente_id=? AND rw.registrazione_id=?""",
+            (client_id, rid),
+        ).fetchall()
+        for wr in work_rows:
+            iswc_clean = re.sub(r"[^A-Za-z0-9]", "", (wr["iswc_test"] or "")).upper()
+            if re.fullmatch(r"T[0-9]{10}", iswc_clean):
+                _node(_node(sr, "WorkId"), "ISWC", iswc_clean)
+
         _titles(sr, tr["titolo"])
-        _artists(sr, tr["artista_nome"])
+        artist_ipi = None
+        if tr["artista_id"]:
+            s_row = conn.execute(
+                "SELECT ipi_code FROM subjects WHERE cliente_id=? AND soggetto_id=?",
+                (client_id, tr["artista_id"]),
+            ).fetchone()
+            if s_row and s_row["ipi_code"]:
+                artist_ipi = s_row["ipi_code"]
+        _artists(sr, tr["artista_nome"], ipi=artist_ipi)
+
+        # Recording Credits (DDEX Contributor elements)
+        if has_credits:
+            cred_rows = conn.execute(
+                """SELECT * FROM zav_recording_credits
+                   WHERE cliente_id=? AND registrazione_id=?
+                   ORDER BY sequence_no, credit_id""",
+                (client_id, rid),
+            ).fetchall()
+            for seq_i, cr in enumerate(cred_rows, 1):
+                c_el = _node(sr, "Contributor", SequenceNumber=str(seq_i))
+                c_ref = _party(cr["contributor_name"], ipi=cr["ipi_code"], isni=cr["isni"])
+                _node(c_el, "ContributorPartyReference", c_ref)
+                role_el = _node(c_el, "Role")
+                avs_role, ud_val = map_ddex_contributor_role(cr["role"])
+                if ud_val:
+                    _node(role_el, "Value", avs_role, Namespace=sender_dpid, UserDefinedValue=ud_val)
+                else:
+                    _node(role_el, "Value", avs_role)
+
         dur_sec = max(1, int(tr["durata_sec"] or 180))
         _node(sr, "Duration", f"PT{dur_sec}S")
 
+    # Authorized Release Cover Art (real uploaded cover metadata when present, fail-closed on revoked/unauthorized)
+    cover_meta = resolve_authorized_cover(
+        conn, client_id, "release", release_id, territory=territory, require_authorization=require_authorized_artwork
+    )
     cov_idx = len(unique_tracks) + 1
     cov_ref = f"A{cov_idx}"
     im = _node(resources, "Image")
     _node(im, "ResourceReference", cov_ref)
     _node(im, "Type", "FrontCoverImage")
-    _node(_node(im, "ResourceId"), "ProprietaryId", f"cover-{release_id}", Namespace=sender_dpid)
-    im_tech = _node(im, "TechnicalDetails")
-    _node(im_tech, "TechnicalResourceDetailsReference", f"T{cov_idx}")
-    _node(im_tech, "ImageCodecType", "JPEG")
-    _node(im_tech, "ImageHeight", "640", UnitOfMeasure="Pixel")
-    _node(im_tech, "ImageWidth", "640", UnitOfMeasure="Pixel")
-    im_file = _node(im_tech, "File")
-    _node(im_file, "URI", f"resources/cover-{release_id}.jpg")
-    im_hash = _node(im_file, "HashSum")
-    _node(im_hash, "Algorithm", "SHA2")
-    _node(im_hash, "Parameter", "256")
-    _node(im_hash, "HashSumValue", hashlib.sha256(f"cover:{client_id}:{release_id}".encode("utf-8")).hexdigest())
-    _node(im_file, "FileSize", "65536")
+    if cover_meta:
+        cov_props = cover_meta.get("properties") or {}
+        _node(_node(im, "ResourceId"), "ProprietaryId", cover_meta["file_id"], Namespace=sender_dpid)
+        im_tech = _node(im, "TechnicalDetails")
+        _node(im_tech, "TechnicalResourceDetailsReference", f"T{cov_idx}")
+        _node(im_tech, "ImageCodecType", "JPEG")
+        _node(im_tech, "ImageHeight", str(cov_props.get("height") or 640), UnitOfMeasure="Pixel")
+        _node(im_tech, "ImageWidth", str(cov_props.get("width") or 640), UnitOfMeasure="Pixel")
+        im_file = _node(im_tech, "File")
+        _node(im_file, "URI", f"resources/{cover_meta['file_id']}.jpg")
+        im_hash = _node(im_file, "HashSum")
+        _node(im_hash, "Algorithm", "SHA2")
+        _node(im_hash, "Parameter", "256")
+        _node(im_hash, "HashSumValue", cover_meta["sha256"])
+        _node(im_file, "FileSize", str(cover_meta["bytes"]))
+    else:
+        _node(_node(im, "ResourceId"), "ProprietaryId", f"cover-{release_id}", Namespace=sender_dpid)
+        im_tech = _node(im, "TechnicalDetails")
+        _node(im_tech, "TechnicalResourceDetailsReference", f"T{cov_idx}")
+        _node(im_tech, "ImageCodecType", "JPEG")
+        _node(im_tech, "ImageHeight", "640", UnitOfMeasure="Pixel")
+        _node(im_tech, "ImageWidth", "640", UnitOfMeasure="Pixel")
+        im_file = _node(im_tech, "File")
+        _node(im_file, "URI", f"resources/cover-{release_id}.jpg")
+        im_hash = _node(im_file, "HashSum")
+        _node(im_hash, "Algorithm", "SHA2")
+        _node(im_hash, "Parameter", "256")
+        _node(im_hash, "HashSumValue", hashlib.sha256(f"cover:{client_id}:{release_id}".encode("utf-8")).hexdigest())
+        _node(im_file, "FileSize", "65536")
 
     rel_artist = rel["dist_artist"] or tracks[0]["artista_nome"] or "OMA Artist"
     rel_label = rel["etichetta"] or tracks[0]["etichetta"] or "OMA Sovereign Label"
@@ -208,7 +316,7 @@ def build_catalog_ern_432_xml(
     _node(_node(main, "ReleaseId"), "ICPN", icpn)
     _titles(main, rel["titolo"])
     _artists(main, rel_artist)
-    _node(main, "ReleaseLabelReference", _party(rel_label))
+    _node(main, "ReleaseLabelReference", _party(rel_label, dpid=sender_dpid))
     _node(_node(main, "DisplayGenre"), "GenreText", rel_genre)
     _node(main, "ReleaseDate", rel_date)
 
@@ -224,12 +332,33 @@ def build_catalog_ern_432_xml(
         _node(item, "ReleaseResourceReference", asset_refs[tr["registrazione_id"]])
     _node(group, "LinkedReleaseResourceReference", cov_ref, LinkDescription="CoverArt")
 
+    # Release & Track DSP Links (ExternalResourceLink elements)
+    if has_dsp_links:
+        dsp_rows = conn.execute(
+            """SELECT dsp_name, url FROM zav_dsp_links
+               WHERE cliente_id=? AND status='active'
+                 AND ((entity_type='release' AND entity_id=?)
+                      OR (entity_type='recording' AND entity_id IN ({})) )
+               ORDER BY entity_type, dsp_name, url""".format(",".join("?" for _ in unique_tracks)),
+            [client_id, release_id, *list(unique_tracks.keys())],
+        ).fetchall()
+        for dl in dsp_rows:
+            erl = _node(main, "ExternalResourceLink")
+            _node(erl, "URL", dl["url"])
+            _node(
+                erl,
+                "ExternallyLinkedResourceType",
+                "UserDefined",
+                Namespace=sender_dpid,
+                UserDefinedValue=f"DSP_{re.sub(r'[^A-Za-z0-9_]', '_', dl['dsp_name'])}",
+            )
+
     for idx, rid in enumerate(unique_tracks, 1):
         tr_rel = _node(releases, "TrackRelease")
         _node(tr_rel, "ReleaseReference", f"R{idx}")
         _node(_node(tr_rel, "ReleaseId"), "ProprietaryId", f"{release_id}-{rid}", Namespace=sender_dpid)
         _node(tr_rel, "ReleaseResourceReference", asset_refs[rid])
-        _node(tr_rel, "ReleaseLabelReference", _party(rel_label))
+        _node(tr_rel, "ReleaseLabelReference", _party(rel_label, dpid=sender_dpid))
         _node(_node(tr_rel, "DisplayGenre"), "GenreText", rel_genre)
 
     deal = _node(_node(root, "DealList"), "ReleaseDeal")
@@ -288,10 +417,10 @@ def validate_cwr_payload(cwr_text: str) -> Tuple[bool, str, str, str]:
         "HDR": 89,
         "GRH": 80,
         "NWR": 115,
-        "SPU": 110,
-        "SPT": 95,
+        "SPU": 112,
+        "SPT": 80,
         "SWR": 112,
-        "SWT": 95,
+        "SWT": 80,
         "PWR": 112,
         "GRT": 80,
         "TRL": 80,
