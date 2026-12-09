@@ -498,6 +498,7 @@ def _reconstruct_or_reuse_catalog(
     work_id_map: Dict[str, str] = {}
     rec_id_map: Dict[str, str] = {}
     rel_id_map: Dict[str, str] = {}
+    local_id_collisions: Dict[str, Dict[str, str]] = {"works": {}, "recordings": {}, "releases": {}}
     distinct_upcs: Set[str] = set()
     distinct_isrcs: Set[str] = set()
 
@@ -515,43 +516,62 @@ def _reconstruct_or_reuse_catalog(
     else:
         default_cat_id = cat_row["catalogo_id"]
 
-    # 1. Works (deduplicate by ISWC first, then opera_id)
+    # 1. Works (deduplicate by canonical ISWC first; NEVER merge distinct works that only collide on local opera_id!)
     for w in public_manifest.get("works", []):
         src_wid = (w.get("opera_id") or "").strip()
         iswc = (w.get("iswc") or "").strip() or None
+        w_title = (w.get("titolo") or "Untitled Work").strip()
         existing = None
         if iswc:
             existing = conn.execute(
-                "SELECT opera_id FROM works WHERE cliente_id=? AND iswc_test=?",
+                "SELECT opera_id, iswc_test, titolo FROM works WHERE cliente_id=? AND iswc_test=?",
                 (target_client_id, iswc),
             ).fetchone()
         if not existing and src_wid:
-            existing = conn.execute(
-                "SELECT opera_id FROM works WHERE cliente_id=? AND opera_id=?",
+            cand = conn.execute(
+                "SELECT opera_id, iswc_test, titolo FROM works WHERE cliente_id=? AND opera_id=?",
                 (target_client_id, src_wid),
             ).fetchone()
+            if cand:
+                cand_iswc = (cand["iswc_test"] or "").strip() or None
+                # Reuse only when canonical ISWC agrees (or both lack ISWC and titles match)
+                if (iswc and cand_iswc == iswc) or (not iswc and not cand_iswc and (cand["titolo"] or "").strip().lower() == w_title.lower()):
+                    existing = cand
+        # Also check deterministic remapped ID for idempotent replays after local-ID collision
+        det_wid = f"W-IMP-{hashlib.sha256(f'{target_client_id}:{iswc or src_wid}:{w_title.lower()}'.encode('utf-8')).hexdigest()[:10].upper()}"
+        if not existing:
+            existing = conn.execute(
+                "SELECT opera_id FROM works WHERE cliente_id=? AND opera_id=?",
+                (target_client_id, det_wid),
+            ).fetchone()
+
         if existing:
             work_id_map[src_wid] = existing["opera_id"]
+            if src_wid and existing["opera_id"] != src_wid:
+                local_id_collisions["works"][src_wid] = existing["opera_id"]
             counts["works_reused"] += 1
         else:
-            # Avoid global PK collision if another tenant already owns src_wid
+            # Avoid PK collision if target or any other tenant already owns src_wid
             pk_taken = conn.execute("SELECT 1 FROM works WHERE opera_id=?", (src_wid,)).fetchone()
-            target_wid = src_wid if (src_wid and not pk_taken) else f"W-IMP-{uuid.uuid4().hex[:8].upper()}"
+            target_wid = src_wid if (src_wid and not pk_taken) else det_wid
+            if pk_taken and src_wid:
+                local_id_collisions["works"][src_wid] = target_wid
             conn.execute(
                 """INSERT INTO works (
                     opera_id, cliente_id, titolo, iswc_test, codice_collecting_test,
                     ente_test, lingua, stato_deposito, version
                 ) VALUES (?, ?, ?, ?, ?, 'SIAE', 'IT', 'Importata', 1)""",
-                (target_wid, target_client_id, w.get("titolo") or "Untitled Work", iswc or "", f"IMP-{target_wid}"),
+                (target_wid, target_client_id, w_title, iswc or "", f"IMP-{target_wid}"),
             )
             work_id_map[src_wid] = target_wid
             counts["works_created"] += 1
 
-    # 2. Recordings (deduplicate strictly by ISRC -> 1 master recording even across Single + Album!)
+    # 2. Recordings (deduplicate strictly by canonical ISRC; NEVER merge distinct recordings colliding on local registrazione_id!)
     seen_rec_isrcs: Dict[str, str] = {}
     for rec in public_manifest.get("recordings", []):
         src_rid = (rec.get("registrazione_id") or "").strip()
         isrc = (rec.get("isrc") or "").strip().upper()
+        r_title = (rec.get("titolo") or "Untitled Recording").strip()
         if isrc:
             distinct_isrcs.add(isrc)
         if src_rid in rec_id_map:
@@ -563,25 +583,39 @@ def _reconstruct_or_reuse_catalog(
         existing = None
         if isrc:
             existing = conn.execute(
-                "SELECT registrazione_id FROM recordings WHERE cliente_id=? AND isrc_normalized=?",
+                "SELECT registrazione_id, isrc_normalized, titolo FROM recordings WHERE cliente_id=? AND isrc_normalized=?",
                 (target_client_id, isrc),
             ).fetchone()
         if not existing and src_rid:
-            existing = conn.execute(
-                "SELECT registrazione_id FROM recordings WHERE cliente_id=? AND registrazione_id=?",
+            cand = conn.execute(
+                "SELECT registrazione_id, isrc_normalized, titolo FROM recordings WHERE cliente_id=? AND registrazione_id=?",
                 (target_client_id, src_rid),
             ).fetchone()
+            if cand:
+                cand_isrc = (cand["isrc_normalized"] or "").strip().upper()
+                if (isrc and cand_isrc == isrc) or (not isrc and not cand_isrc and (cand["titolo"] or "").strip().lower() == r_title.lower()):
+                    existing = cand
+        det_rid = f"R-IMP-{hashlib.sha256(f'{target_client_id}:{isrc or src_rid}:{r_title.lower()}'.encode('utf-8')).hexdigest()[:10].upper()}"
+        if not existing:
+            existing = conn.execute(
+                "SELECT registrazione_id FROM recordings WHERE cliente_id=? AND registrazione_id=?",
+                (target_client_id, det_rid),
+            ).fetchone()
+
         if existing:
             target_rid = existing["registrazione_id"]
             rec_id_map[src_rid] = target_rid
+            if src_rid and target_rid != src_rid:
+                local_id_collisions["recordings"][src_rid] = target_rid
             if isrc:
                 seen_rec_isrcs[isrc] = target_rid
             counts["recordings_reused"] += 1
         else:
             pk_taken = conn.execute("SELECT 1 FROM recordings WHERE registrazione_id=?", (src_rid,)).fetchone()
-            target_rid = src_rid if (src_rid and not pk_taken) else f"R-IMP-{uuid.uuid4().hex[:8].upper()}"
+            target_rid = src_rid if (src_rid and not pk_taken) else det_rid
+            if pk_taken and src_rid:
+                local_id_collisions["recordings"][src_rid] = target_rid
             art_name = rec.get("artista") or "OMA Artist"
-            # Ensure a subject exists for artista_id FK
             subj = conn.execute(
                 "SELECT soggetto_id FROM subjects WHERE cliente_id=? AND nome_fittizio=? LIMIT 1",
                 (target_client_id, art_name),
@@ -602,7 +636,7 @@ def _reconstruct_or_reuse_catalog(
                 ) VALUES (?, ?, ?, ?, ?, ?, 'Original', ?, ?, ?, 'Audio', 'IT', ?, 2026, ?, 'Pronto', 1, 0, 1)""",
                 (
                     target_rid, default_cat_id, target_client_id, isrc, isrc,
-                    rec.get("titolo") or "Untitled Recording", art_sid, art_name,
+                    r_title, art_sid, art_name,
                     int(rec.get("durata_sec") or 180),
                     rec.get("etichetta") or "OMA Label",
                     f"2026 {rec.get('etichetta') or 'OMA Label'}",
@@ -613,36 +647,52 @@ def _reconstruct_or_reuse_catalog(
                 seen_rec_isrcs[isrc] = target_rid
             counts["recordings_created"] += 1
 
-    # 3. Releases (deduplicate by UPC/EAN first, then uscita_id -> Single UPC & Album UPC stay 2 distinct releases!)
+    # 3. Releases (deduplicate by canonical UPC/EAN; NEVER merge distinct releases colliding on local uscita_id!)
     for rel in public_manifest.get("releases", []):
         src_uid = (rel.get("uscita_id") or "").strip()
         upc = (rel.get("upc_ean") or "").strip()
+        rel_title = (rel.get("titolo") or "Untitled Release").strip()
         if upc:
             distinct_upcs.add(upc)
         existing = None
         if upc:
             existing = conn.execute(
-                "SELECT uscita_id FROM releases WHERE cliente_id=? AND upc_ean=?",
+                "SELECT uscita_id, upc_ean, titolo FROM releases WHERE cliente_id=? AND upc_ean=?",
                 (target_client_id, upc),
             ).fetchone()
         if not existing and src_uid:
-            existing = conn.execute(
-                "SELECT uscita_id FROM releases WHERE cliente_id=? AND uscita_id=?",
+            cand = conn.execute(
+                "SELECT uscita_id, upc_ean, titolo FROM releases WHERE cliente_id=? AND uscita_id=?",
                 (target_client_id, src_uid),
             ).fetchone()
+            if cand:
+                cand_upc = (cand["upc_ean"] or "").strip()
+                if (upc and cand_upc == upc) or (not upc and not cand_upc and (cand["titolo"] or "").strip().lower() == rel_title.lower()):
+                    existing = cand
+        det_uid = f"U-IMP-{hashlib.sha256(f'{target_client_id}:{upc or src_uid}:{rel_title.lower()}'.encode('utf-8')).hexdigest()[:10].upper()}"
+        if not existing:
+            existing = conn.execute(
+                "SELECT uscita_id FROM releases WHERE cliente_id=? AND uscita_id=?",
+                (target_client_id, det_uid),
+            ).fetchone()
+
         if existing:
             rel_id_map[src_uid] = existing["uscita_id"]
+            if src_uid and existing["uscita_id"] != src_uid:
+                local_id_collisions["releases"][src_uid] = existing["uscita_id"]
             counts["releases_reused"] += 1
         else:
             pk_taken = conn.execute("SELECT 1 FROM releases WHERE uscita_id=?", (src_uid,)).fetchone()
-            target_uid = src_uid if (src_uid and not pk_taken) else f"U-IMP-{uuid.uuid4().hex[:8].upper()}"
+            target_uid = src_uid if (src_uid and not pk_taken) else det_uid
+            if pk_taken and src_uid:
+                local_id_collisions["releases"][src_uid] = target_uid
             conn.execute(
                 """INSERT INTO releases (
                     uscita_id, cliente_id, titolo, formato, upc_ean,
                     data_uscita, etichetta, stato_ddex, version
                 ) VALUES (?, ?, ?, ?, ?, ?, ?, 'Importato', 1)""",
                 (
-                    target_uid, target_client_id, rel.get("titolo") or "Untitled Release",
+                    target_uid, target_client_id, rel_title,
                     rel.get("formato") or "Album", upc or None,
                     rel.get("data_uscita") or "2026-12-08", rel.get("etichetta") or "OMA Label",
                 ),
@@ -850,6 +900,7 @@ def _reconstruct_or_reuse_catalog(
         "work_id_map": work_id_map,
         "recording_id_map": rec_id_map,
         "release_id_map": rel_id_map,
+        "local_id_collisions_remapped": local_id_collisions,
         "distinct_upcs": sorted(distinct_upcs),
         "distinct_isrcs": sorted(distinct_isrcs),
     }

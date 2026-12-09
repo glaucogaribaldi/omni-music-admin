@@ -1424,8 +1424,32 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
 
             recipient = (payload.get("recipient") or "PARTNER-DEFAULT").strip()
             territory = (payload.get("territory") or "IT").strip().upper()[:2]
-            require_real_ids = bool(payload.get("require_real_identifiers", False))
-            require_auth_art = bool(payload.get("require_authorized_artwork", False))
+            requested_profile = (payload.get("delivery_profile") or "").strip().lower()
+            has_registered_partner = bool(
+                _has_table(conn, "zav_partner_identities")
+                and conn.execute(
+                    "SELECT 1 FROM zav_partner_identities WHERE cliente_id=? AND role IN ('partner','dsp') AND code=? AND active=1 LIMIT 1",
+                    (client, recipient.upper()),
+                ).fetchone()
+            )
+            env_force_external = os.environ.get("OMA_REQUIRE_VERIFIED_EXTERNAL_PROFILE") == "1"
+            is_external_verified = (
+                requested_profile == "external_verified"
+                or has_registered_partner
+                or env_force_external
+            )
+            if is_external_verified and not has_registered_partner:
+                handler.send_json({
+                    "error": f"External verified delivery requires registered active partner identity for '{recipient}' in zav_partner_identities",
+                    "code": "PARTNER_IDENTITY_REQUIRED",
+                }, 422)
+                return True
+
+            # SERVER-SIDE ENFORCEMENT: for external_verified deliveries, real DPID/IPI and authorized
+            # artwork checks are unconditionally mandatory and CANNOT be disabled by the client payload!
+            require_real_ids = True if is_external_verified else bool(payload.get("require_real_identifiers", False))
+            require_auth_art = True if is_external_verified else bool(payload.get("require_authorized_artwork", False))
+            effective_delivery_profile = "external_verified" if is_external_verified else "staging_internal"
             include_all_master_releases = bool(payload.get("include_all_master_releases", False))
 
             dest_ids = resolve_destination_identities(
@@ -1750,6 +1774,8 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
 
             out_path = None
             emitted["recipient"] = recipient
+            emitted["delivery_profile"] = effective_delivery_profile
+            emitted["server_enforced_verified_profile"] = is_external_verified
             emitted["release_ids"] = release_ids
             emitted["work_ids"] = work_ids
             emitted["receipts"] = [asdict(r) for r in receipts]
