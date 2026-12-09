@@ -89,6 +89,38 @@ def _is_path_read_only(file_path: Path) -> bool:
     return False
 
 
+PUBLIC_MANIFEST_KEYS = (
+    "package_id",
+    "revision",
+    "previous_revision",
+    "profile",
+    "issuer",
+    "issued_at",
+    "identities",
+    "releases",
+    "recordings",
+    "works",
+    "recording_works",
+    "credits",
+    "dsp_links",
+    "authorized_covers",
+    "artwork",
+    "cover_art",
+)
+
+
+def _extract_public_manifest(manifest: Dict[str, Any]) -> Dict[str, Any]:
+    return {k: manifest[k] for k in PUBLIC_MANIFEST_KEYS if k in manifest}
+
+
+def _merge_delta_manifest(base_manifest: Dict[str, Any], delta_manifest: Dict[str, Any]) -> Dict[str, Any]:
+    merged = dict(base_manifest)
+    for k in PUBLIC_MANIFEST_KEYS:
+        if k in delta_manifest:
+            merged[k] = delta_manifest[k]
+    return merged
+
+
 @dataclass
 class DecoderState:
     package_id: str
@@ -103,6 +135,7 @@ class DecoderState:
     private_keys_cache: Dict[str, bytes] = field(default_factory=dict)
     diagnostics: str = ""
     display_status: str = ""
+    public_manifest: Dict[str, Any] = field(default_factory=dict)
 
 
 class ZavRevisionResolver:
@@ -223,6 +256,7 @@ class ZavDecoderClient:
             self.base_full_path = self.current_file_path
 
         # Restore previously applied verified delta overlay across cold restarts without losing Full masters!
+        active_manifest: Dict[str, Any] = dict(manifest)
         saved_state = self.get_package_state(package_id)
         if (
             saved_state
@@ -241,6 +275,8 @@ class ZavDecoderClient:
                 ):
                     local_revision = int(saved_state["active_revision"])
                     self.active_delta_path = delta_p
+                    active_manifest = _merge_delta_manifest(manifest, d_ver["manifest"])
+        self.active_public_manifest = _extract_public_manifest(active_manifest)
         
         # Check forward compatibility of decoder
         if profile.startswith("zav-future-unsupported"):
@@ -264,7 +300,8 @@ class ZavDecoderClient:
                 is_online=False, is_authenticated=bool(auth_user_id),
                 auth_user_id=auth_user_id, is_signature_valid=True,
                 is_revoked=False, active_view="public",
-                display_status=f"Offline · revision {local_revision}"
+                display_status=f"Offline · revision {local_revision}",
+                public_manifest=self.active_public_manifest,
             )
             return self.state
         
@@ -278,7 +315,8 @@ class ZavDecoderClient:
                 is_online=False, is_authenticated=bool(auth_user_id),
                 auth_user_id=auth_user_id, is_signature_valid=True,
                 is_revoked=False, active_view="public",
-                display_status=f"Offline · revision {local_revision} (Service Unavailable)"
+                display_status=f"Offline · revision {local_revision} (Service Unavailable)",
+                public_manifest=self.active_public_manifest,
             )
             return self.state
         
@@ -302,8 +340,12 @@ class ZavDecoderClient:
         effective_ro = bool(is_read_only) or _is_path_read_only(file_path)
         if status_info["has_update"]:
             target_rev = status_info["latest_revision"]
-            self.perform_differential_update(package_id, local_revision, target_rev, effective_ro)
+            updated_path = self.perform_differential_update(package_id, local_revision, target_rev, effective_ro)
             local_revision = target_rev
+            with ZipFile(updated_path, "r") as uz:
+                u_manifest = json.loads(uz.read("manifest.json"))
+            active_manifest = _merge_delta_manifest(manifest, u_manifest) if self.active_delta_path else dict(u_manifest)
+            self.active_public_manifest = _extract_public_manifest(active_manifest)
 
         # Authenticated online user can access private view
         if hasattr(self.resolver, "check_entitlement"):
@@ -316,7 +358,8 @@ class ZavDecoderClient:
             is_online=True, is_authenticated=bool(auth_user_id),
             auth_user_id=auth_user_id, is_signature_valid=True,
             is_revoked=False, active_view=active_view,
-            display_status=f"Verified · revision {local_revision}"
+            display_status=f"Verified · revision {local_revision}",
+            public_manifest=self.active_public_manifest,
         )
         return self.state
 
@@ -514,8 +557,16 @@ class ZavDecoderClient:
         self.current_file_path = base_full
         self.base_full_path = base_full
         self.active_delta_path = Path(state["active_delta_path"]) if state["active_delta_path"] else None
+        with ZipFile(base_full, "r") as bzf:
+            base_manifest = json.loads(bzf.read("manifest.json"))
+        restored_manifest = base_manifest
+        if self.active_delta_path and self.active_delta_path.is_file():
+            with ZipFile(self.active_delta_path, "r") as dzf:
+                restored_manifest = _merge_delta_manifest(base_manifest, json.loads(dzf.read("manifest.json")))
+        self.active_public_manifest = _extract_public_manifest(restored_manifest)
         if self.state and self.state.package_id == package_id:
             self.state.local_revision = int(prev["revision"])
+            self.state.public_manifest = self.active_public_manifest
         return {
             "package_id": package_id,
             "rolled_back_from": int(removed["revision"]),
@@ -523,6 +574,7 @@ class ZavDecoderClient:
             "base_full_path": str(base_full),
             "base_full_sha256": state["base_full_sha256"],
             "base_master_entries": state.get("base_master_entries", []),
+            "public_manifest": self.active_public_manifest,
         }
 
     def poll_playback_guard(

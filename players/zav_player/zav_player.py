@@ -237,13 +237,47 @@ def _atomic_write_json(path: Path, data: Dict[str, Any]):
         tmp_path.unlink(missing_ok=True)
 
 
+PUBLIC_MANIFEST_KEYS = (
+    "package_id",
+    "revision",
+    "previous_revision",
+    "profile",
+    "issuer",
+    "issued_at",
+    "identities",
+    "releases",
+    "recordings",
+    "works",
+    "recording_works",
+    "credits",
+    "dsp_links",
+    "authorized_covers",
+    "artwork",
+    "cover_art",
+)
+
+
+def _extract_public_manifest(manifest: Dict[str, Any]) -> Dict[str, Any]:
+    return {k: manifest[k] for k in PUBLIC_MANIFEST_KEYS if k in manifest}
+
+
+def _merge_delta_manifest(base_manifest: Dict[str, Any], delta_manifest: Dict[str, Any]) -> Dict[str, Any]:
+    """Applies verified Delta public metadata (revision, title/releases, recordings, works,
+    credits, authorized_covers/artwork, dsp_links, identities) over the base Full manifest."""
+    merged = dict(base_manifest)
+    for k in PUBLIC_MANIFEST_KEYS:
+        if k in delta_manifest:
+            merged[k] = delta_manifest[k]
+    return merged
+
+
 def rollback_package(archive_path: Path, storage_dir: Path) -> Dict[str, Any]:
     """Rolls back the latest applied delta revision for a preserved Full archive while
     verifying the base Full archive and its encrypted master entries remain intact byte-for-byte."""
     archive_path = Path(archive_path)
     with ZipFile(archive_path, "r") as zf:
-        manifest = json.loads(zf.read("manifest.json"))
-    pkg_id = manifest["package_id"]
+        base_manifest = json.loads(zf.read("manifest.json"))
+    pkg_id = base_manifest["package_id"]
     safe_id = hashlib.sha256(pkg_id.encode("utf-8")).hexdigest()
     state_file = Path(storage_dir) / "package_state" / safe_id / "state.json"
     if not state_file.is_file():
@@ -262,6 +296,12 @@ def rollback_package(archive_path: Path, storage_dir: Path) -> Dict[str, Any]:
     state["active_delta_path"] = None if prev["kind"] == "base_full" else prev["archive_path"]
     state["active_delta_sha256"] = None if prev["kind"] == "base_full" else prev["sha256"]
     _atomic_write_json(state_file, state)
+
+    restored_manifest = base_manifest
+    if state["active_delta_path"]:
+        with ZipFile(Path(state["active_delta_path"]), "r") as dzf:
+            restored_manifest = _merge_delta_manifest(base_manifest, json.loads(dzf.read("manifest.json")))
+
     return {
         "package_id": pkg_id,
         "rolled_back_from": int(removed["revision"]),
@@ -270,6 +310,7 @@ def rollback_package(archive_path: Path, storage_dir: Path) -> Dict[str, Any]:
         "base_full_sha256": state["base_full_sha256"],
         "base_master_entries": _archive_master_entries(base_full),
         "active_delta_path": state["active_delta_path"],
+        "public_manifest": _extract_public_manifest(restored_manifest),
     }
 
 
@@ -324,6 +365,7 @@ def open_or_update_package(
     state_file = pkg_dir / "state.json"
 
     # Reload any verified delta overlay previously persisted for this Full archive (restart-safe!)
+    active_manifest: Dict[str, Any] = dict(manifest)
     active_delta_path: Optional[Path] = None
     saved_state: Optional[Dict[str, Any]] = None
     if base_has_masters and state_file.is_file():
@@ -344,6 +386,7 @@ def open_or_update_package(
                     ):
                         local_rev = int(saved_state["active_revision"])
                         active_delta_path = dp
+                        active_manifest = _merge_delta_manifest(manifest, dver["manifest"])
         except Exception:
             saved_state = None
 
@@ -363,11 +406,7 @@ def open_or_update_package(
             "delta_path": str(active_delta_path) if active_delta_path else None,
             "display_status": f"Offline · revision {local_rev}",
             "diagnostics": ver["diagnostics"],
-            "public_manifest": {
-                k: manifest[k]
-                for k in ("package_id", "revision", "profile", "issuer", "releases", "recordings", "works")
-                if k in manifest
-            },
+            "public_manifest": _extract_public_manifest(active_manifest),
         }
 
     # Online check against OMA server
@@ -396,6 +435,7 @@ def open_or_update_package(
             "base_master_entries": base_masters,
             "delta_path": str(active_delta_path) if active_delta_path else None,
             "display_status": f"Offline · revision {local_rev} (Service Unavailable)",
+            "public_manifest": _extract_public_manifest(active_manifest),
         }
 
     if status_info.get("is_revoked") or status_info.get("status") == "revoked":
@@ -545,6 +585,7 @@ def open_or_update_package(
                 "history": history,
             })
             active_delta_path = delta_dest
+            active_manifest = _merge_delta_manifest(manifest, ver_new["manifest"])
             active_path = archive_path  # Base Full stays untouched at its original path!
             local_rev = target_rev
             updated = True
@@ -553,6 +594,7 @@ def open_or_update_package(
             _atomic_copy_file(part_path, target_dest)
             part_path.unlink(missing_ok=True)
             active_path = target_dest
+            active_manifest = dict(ver_new["manifest"])
             if incoming_masters:
                 base_masters = incoming_masters
                 base_has_masters = True
@@ -576,6 +618,7 @@ def open_or_update_package(
         "active_view": "public",
         "file_path": str(active_path),
         "display_status": f"Verified · revision {local_rev}",
+        "public_manifest": _extract_public_manifest(active_manifest),
     }
 
 
