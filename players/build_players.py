@@ -45,7 +45,7 @@ MACOS_INFO_PLIST = """<?xml version="1.0" encoding="UTF-8"?>
 MACOS_LAUNCHER = """#!/usr/bin/env bash
 set -euo pipefail
 APP_RES="$(cd "$(dirname "$0")/../Resources" && pwd)"
-exec python3 "$APP_RES/zav_player.py" --keys "$APP_RES/trusted_keys.json" "$@"
+exec python3 "$APP_RES/zav_player.py" --keys "$APP_RES/trusted_keys.json" --config "$APP_RES/player_config.json" "$@"
 """
 
 MACOS_INSTALLER = """#!/usr/bin/env bash
@@ -57,18 +57,24 @@ rm -rf "$TARGET"
 cp -R "$SRC_DIR/ZAV Player.app" "$TARGET"
 mkdir -p "$HOME/Library/Application Support/OMA-ZAV-Player"
 cp "$SRC_DIR/ZAV Player.app/Contents/Resources/trusted_keys.json" "$HOME/Library/Application Support/OMA-ZAV-Player/trusted_keys.json"
-echo "Installed OMA ZAV Player to $TARGET with trusted public keys."
+cp "$SRC_DIR/ZAV Player.app/Contents/Resources/player_config.json" "$HOME/Library/Application Support/OMA-ZAV-Player/player_config.json"
+echo "Installed OMA ZAV Player to $TARGET with trusted public keys and player_config.json."
 """
 
 WINDOWS_BAT = """@echo off
 setlocal
-set SCRIPT_DIR=%~dp0
-python "%SCRIPT_DIR%zav_player.py" --keys "%SCRIPT_DIR%trusted_keys.json" %*
+set "SCRIPT_DIR=%~dp0"
+where python >nul 2>nul
+if %errorlevel%==0 (
+  python "%SCRIPT_DIR%zav_player.py" --keys "%SCRIPT_DIR%trusted_keys.json" --config "%SCRIPT_DIR%player_config.json" %*
+) else (
+  py -3 "%SCRIPT_DIR%zav_player.py" --keys "%SCRIPT_DIR%trusted_keys.json" --config "%SCRIPT_DIR%player_config.json" %*
+)
 """
 
 WINDOWS_PS1 = """param([Parameter(ValueFromRemainingArguments=$true)][string[]]$Rest)
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
-& python "$ScriptDir\\zav_player.py" --keys "$ScriptDir\\trusted_keys.json" @Rest
+& python "$ScriptDir\\zav_player.py" --keys "$ScriptDir\\trusted_keys.json" --config "$ScriptDir\\player_config.json" @Rest
 """
 
 WINDOWS_INSTALLER = """$ErrorActionPreference = "Stop"
@@ -79,19 +85,28 @@ Copy-Item -Force "$Src\\zav_player.py" "$InstallDir\\zav_player.py"
 Copy-Item -Force "$Src\\zav-player.bat" "$InstallDir\\zav-player.bat"
 Copy-Item -Force "$Src\\zav-player.ps1" "$InstallDir\\zav-player.ps1"
 Copy-Item -Force "$Src\\trusted_keys.json" "$InstallDir\\trusted_keys.json"
+Copy-Item -Force "$Src\\player_config.json" "$InstallDir\\player_config.json"
+New-Item -Path "HKCU:\\Software\\Classes\\OMA.ZAV.Archive" -Force | Out-Null
+Set-ItemProperty -Path "HKCU:\\Software\\Classes\\OMA.ZAV.Archive" -Name "(Default)" -Value "OMA ZAV Archive"
 foreach ($ext in @(".zav", ".zavlight", ".zavdelta")) {
     New-Item -Path "HKCU:\\Software\\Classes\\$ext" -Force | Out-Null
     Set-ItemProperty -Path "HKCU:\\Software\\Classes\\$ext" -Name "(Default)" -Value "OMA.ZAV.Archive"
 }
 New-Item -Path "HKCU:\\Software\\Classes\\OMA.ZAV.Archive\\shell\\open\\command" -Force | Out-Null
 Set-ItemProperty -Path "HKCU:\\Software\\Classes\\OMA.ZAV.Archive\\shell\\open\\command" -Name "(Default)" -Value "`"$InstallDir\\zav-player.bat`" open `"%1`""
-Write-Host "Installed OMA ZAV Player to $InstallDir and registered .zav/.zavlight/.zavdelta associations."
+Write-Host "Installed OMA ZAV Player to $InstallDir (with trusted_keys.json & player_config.json) and registered .zav/.zavlight/.zavdelta associations."
 """
 
 LINUX_SH = """#!/usr/bin/env bash
 set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
-exec python3 "$SCRIPT_DIR/zav_player.py" --keys "$SCRIPT_DIR/trusted_keys.json" "$@"
+SHARE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/oma-zav-player"
+if [ -f "$SCRIPT_DIR/zav_player.py" ]; then
+  PLAYER_DIR="$SCRIPT_DIR"
+else
+  PLAYER_DIR="$SHARE_DIR"
+fi
+exec python3 "$PLAYER_DIR/zav_player.py" --keys "$PLAYER_DIR/trusted_keys.json" --config "$PLAYER_DIR/player_config.json" "$@"
 """
 
 LINUX_DESKTOP = """[Desktop Entry]
@@ -112,10 +127,11 @@ BIN_DIR="$HOME/.local/bin"
 mkdir -p "$SHARE_DIR" "$BIN_DIR" "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 cp "$SRC_DIR/zav_player.py" "$SHARE_DIR/zav_player.py"
 cp "$SRC_DIR/trusted_keys.json" "$SHARE_DIR/trusted_keys.json"
+cp "$SRC_DIR/player_config.json" "$SHARE_DIR/player_config.json"
 cp "$SRC_DIR/zav-player.sh" "$BIN_DIR/zav-player"
 chmod 755 "$BIN_DIR/zav-player" "$SHARE_DIR/zav_player.py"
 cp "$SRC_DIR/zav-player.desktop" "${XDG_DATA_HOME:-$HOME/.local/share}/applications/zav-player.desktop"
-echo "Installed OMA ZAV Player to $BIN_DIR/zav-player with trusted public keys in $SHARE_DIR."
+echo "Installed OMA ZAV Player to $BIN_DIR/zav-player with trusted public keys and player_config.json in $SHARE_DIR."
 """
 
 

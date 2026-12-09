@@ -87,6 +87,38 @@ def load_trusted_keys(keys_path: Path) -> Dict[str, bytes]:
     return out
 
 
+def load_player_config(
+    config_path: Optional[Path] = None,
+    storage_dir: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Loads installed player_config.json independently of the current working directory.
+    Resolution priority:
+      1) Explicit --config path (if provided and exists),
+      2) Installed player_config.json next to zav_player.py (__file__.parent),
+      3) User storage_dir/player_config.json.
+    Never reads secrets or private keys; only extracts public server endpoint defaults."""
+    candidates = []
+    if config_path is not None:
+        candidates.append(Path(config_path))
+    candidates.append(Path(__file__).resolve().parent / "player_config.json")
+    if storage_dir is not None:
+        candidates.append(Path(storage_dir) / "player_config.json")
+
+    for cand in candidates:
+        try:
+            if cand.is_file():
+                raw = json.loads(cand.read_text(encoding="utf-8"))
+                if isinstance(raw, dict):
+                    srv = (raw.get("default_server_url") or "").strip() or None
+                    return {
+                        "config_path": str(cand),
+                        "default_server_url": srv,
+                    }
+        except Exception:
+            continue
+    return {"config_path": None, "default_server_url": None}
+
+
 def install_trusted_keys_from_server(server_url: str, keys_path: Path, timeout: float = 15.0) -> Dict[str, Any]:
     url = server_url.rstrip("/") + "/api/zav/public/keys"
     req = urllib.request.Request(url, method="GET")
@@ -748,10 +780,11 @@ def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="zav-player", description="OMA ZAV Free Desktop Player & Verifier")
     parser.add_argument("--storage-dir", type=Path, default=default_storage_dir())
     parser.add_argument("--keys", type=Path, default=None, help="Path to trusted_keys.json")
+    parser.add_argument("--config", type=Path, default=None, help="Path to player_config.json")
     sub = parser.add_subparsers(dest="cmd", required=True)
 
     p_k = sub.add_parser("install-keys", help="Download and install OMA trusted public keys")
-    p_k.add_argument("--server", required=True)
+    p_k.add_argument("--server", default=None)
 
     p_o = sub.add_parser("open", help="Open a .zav/.zavlight/.zavdelta archive")
     p_o.add_argument("file", type=Path)
@@ -770,7 +803,7 @@ def main(argv=None) -> int:
     p_rb.add_argument("file", type=Path)
 
     p_pr = sub.add_parser("private-read", help="Read authorized private resource via OMA unified online gateway")
-    p_pr.add_argument("--server", required=True)
+    p_pr.add_argument("--server", default=None)
     p_pr.add_argument("--token", required=True)
     p_pr.add_argument("--client", required=True)
     p_pr.add_argument("--resource-type", required=True, choices=["agreement_document", "package_private", "statement_extract", "master_original"])
@@ -790,14 +823,29 @@ def main(argv=None) -> int:
         if bundled.is_file():
             keys_path = bundled
 
+    player_cfg = load_player_config(args.config, args.storage_dir)
+
     if args.cmd == "install-keys":
-        res = install_trusted_keys_from_server(args.server, keys_path)
+        srv = (args.server or player_cfg.get("default_server_url") or "").strip()
+        if not srv:
+            parser.error("install-keys requires --server or a configured default_server_url in player_config.json")
+        res = install_trusted_keys_from_server(srv, keys_path)
     elif args.cmd == "open":
+        if args.offline:
+            effective_server = None
+        else:
+            effective_server = (args.server or player_cfg.get("default_server_url") or "").strip() or None
         res = open_or_update_package(
             args.file, keys_path, args.storage_dir,
-            server_url=args.server, offline=args.offline,
+            server_url=effective_server, offline=args.offline,
             auth_token=args.token, client_id=args.client,
         )
+        # Persist last sanitized public open result so native OS double-click / ShellExecute can be inspected cleanly
+        try:
+            args.storage_dir.mkdir(parents=True, exist_ok=True)
+            _atomic_write_json(args.storage_dir / "last_open_result.json", res)
+        except OSError:
+            pass
     elif args.cmd == "verify":
         res = verify_zav_archive_chunked(args.file, load_trusted_keys(keys_path))
     elif args.cmd == "benchmark":
@@ -805,8 +853,11 @@ def main(argv=None) -> int:
     elif args.cmd == "rollback":
         res = rollback_package(args.file, args.storage_dir)
     elif args.cmd == "private-read":
+        srv = (args.server or player_cfg.get("default_server_url") or "").strip()
+        if not srv:
+            parser.error("private-read requires --server or a configured default_server_url in player_config.json")
         res = read_private_resource_online(
-            server_url=args.server,
+            server_url=srv,
             auth_token=args.token,
             client_id=args.client,
             resource_type=args.resource_type,
