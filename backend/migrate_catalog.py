@@ -40,7 +40,7 @@ BRIDGES = {
 
 def migrate(conn):
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version not in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13):
+    if version not in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14):
         raise ValueError(f"Versione schema sconosciuta: {version}")
     if version == 0:
         conn.execute("CREATE UNIQUE INDEX oma_catalog_client ON catalogs(cliente_id,catalogo_id)")
@@ -568,6 +568,49 @@ def migrate(conn):
         # Align commercial free-tier ceiling to 12 tracks (paid plan required starting at track 13, "dalle 13 in su")
         conn.execute("UPDATE zav_client_plans SET max_tracks=12 WHERE plan_tier='free' AND max_tracks=13")
         conn.execute("PRAGMA user_version=13")
+    if version < 14:
+        # Server-side attested relationship between receiving tenant (cliente_id) and official partner DPID
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_tenant_identities (
+            binding_id TEXT PRIMARY KEY NOT NULL,
+            cliente_id TEXT NOT NULL REFERENCES clients(cliente_id),
+            organization_code TEXT NOT NULL,
+            legal_name TEXT NOT NULL,
+            dpid TEXT NOT NULL CHECK(length(trim(dpid)) > 0),
+            ipi_name_number TEXT,
+            active INTEGER NOT NULL DEFAULT 1 CHECK(active IN (0,1)),
+            attested_by_user_id TEXT NOT NULL REFERENCES users(user_id),
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            UNIQUE(cliente_id, dpid)
+        )""")
+        conn.execute(
+            "CREATE UNIQUE INDEX IF NOT EXISTS idx_zav_tenant_id_active_dpid ON zav_tenant_identities(dpid) WHERE active=1"
+        )
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_zav_tenant_id_cli ON zav_tenant_identities(cliente_id, active)"
+        )
+        # Explicit, time-bounded, revocable delegation authorizing delegate_cliente_id to import packages addressed to principal_dpid
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_import_delegations (
+            delegation_id TEXT PRIMARY KEY NOT NULL,
+            principal_cliente_id TEXT NOT NULL REFERENCES clients(cliente_id),
+            principal_dpid TEXT NOT NULL CHECK(length(trim(principal_dpid)) > 0),
+            delegate_cliente_id TEXT NOT NULL REFERENCES clients(cliente_id),
+            scope_package_id TEXT,
+            scope_source_cliente_id TEXT REFERENCES clients(cliente_id),
+            granted_by_user_id TEXT NOT NULL REFERENCES users(user_id),
+            reason TEXT NOT NULL,
+            valid_from TEXT NOT NULL,
+            expires_at TEXT NOT NULL CHECK(expires_at >= valid_from),
+            status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','revoked')),
+            revoked_at TEXT,
+            revoked_by_user_id TEXT REFERENCES users(user_id),
+            delegation_proof_sha256 TEXT NOT NULL CHECK(length(delegation_proof_sha256)=64),
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            CHECK(principal_cliente_id <> delegate_cliente_id)
+        )""")
+        conn.execute(
+            "CREATE INDEX IF NOT EXISTS idx_zav_imp_del_lookup ON zav_import_delegations(delegate_cliente_id, principal_dpid, status)"
+        )
+        conn.execute("PRAGMA user_version=14")
     if conn.execute("PRAGMA foreign_key_check").fetchone():
         raise ValueError("Violazione dei collegamenti fra cataloghi, soggetti o repertori")
     if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":

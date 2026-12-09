@@ -100,6 +100,11 @@ class AuditStep4VerifiedExternalDeliveryTests(unittest.TestCase):
             )
             conn.execute("INSERT OR REPLACE INTO zav_client_plans (cliente_id, plan_tier, max_tracks) VALUES ('C-00007', 'pro', 13)")
             conn.execute(
+                """INSERT OR REPLACE INTO zav_tenant_identities (
+                    binding_id, cliente_id, organization_code, legal_name, dpid, ipi_name_number, active, attested_by_user_id
+                ) VALUES ('TBND-S4-DS', 'C-00007', 'DISCHI-SOTTERRANEI', 'Dischi Sotterranei Srl', 'PADPIDA2026040202B', '00987654321', 1, 'sender.s4@oma.internal')"""
+            )
+            conn.execute(
                 "INSERT OR IGNORE INTO catalogs (catalogo_id, cliente_id, cliente_fittizio, rapporto_amministrazione, valido_dal, version) VALUES ('CAT-C7-LOCAL', 'C-00007', 'Catalogo Dischi Sotterranei', 'Diretto', '2025-01-01', 1)"
             )
             conn.execute("INSERT OR REPLACE INTO client_access (cliente_id, user_id, role) VALUES ('C-00001', 'sender@oma.internal', 'catalog_manager')")

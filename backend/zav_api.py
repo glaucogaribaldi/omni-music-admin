@@ -56,8 +56,10 @@ from mandate_dispute_governance import (
 )
 from package_destinations import (
     authorize_artwork,
+    bind_tenant_partner_identity,
     configure_partner_identity,
     expand_releases_for_masters,
+    grant_partner_import_delegation,
     import_zav_package_roundtrip,
     record_partner_acceptance,
     register_dsp_link,
@@ -65,6 +67,7 @@ from package_destinations import (
     resolve_authorized_cover,
     resolve_destination_identities,
     revoke_artwork_authorization,
+    revoke_partner_import_delegation,
 )
 from zipfile import BadZipFile
 from distribution import current
@@ -741,8 +744,17 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                 d["reconstructed_summary"] = json.loads(d.pop("reconstructed_summary_json", "{}"))
             except Exception:
                 d["reconstructed_summary"] = {}
+        tenant_identities = _rows(cur.execute(f"SELECT * FROM zav_tenant_identities {where_cli} ORDER BY created_at DESC", params).fetchall()) if _has_table(conn, "zav_tenant_identities") else []
+        import_delegations = _rows(
+            cur.execute(
+                "SELECT * FROM zav_import_delegations WHERE principal_cliente_id=? OR delegate_cliente_id=? ORDER BY created_at DESC",
+                (client_filter, client_filter),
+            ).fetchall()
+        ) if _has_table(conn, "zav_import_delegations") else []
         handler.send_json({
             "identities": identities,
+            "tenant_identities": tenant_identities,
+            "import_delegations": import_delegations,
             "credits": credits,
             "dsp_links": dsp_links,
             "artwork_authorizations": art_auths,
@@ -1350,10 +1362,45 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
 
         # 1b. P1 Block 5 Destinations: Real DPID/IPI Identities, Credits, DSP Links & Artwork Authorizations
         if path == "/api/zav/destinations":
+            action = (payload.get("action") or "").strip()
+            if action == "bind_tenant_identity":
+                res = bind_tenant_partner_identity(
+                    conn=conn,
+                    actor_user_auth=user_auth,
+                    target_cliente_id=(payload.get("target_cliente_id") or payload.get("cliente_id") or client).strip(),
+                    organization_code=(payload.get("organization_code") or payload.get("code") or "").strip(),
+                    legal_name=(payload.get("legal_name") or "").strip(),
+                    dpid=(payload.get("dpid") or "").strip(),
+                    ipi_name_number=(payload.get("ipi_name_number") or "").strip() or None,
+                )
+                handler.send_json(res, 201)
+                return True
+            if action == "grant_import_delegation":
+                res = grant_partner_import_delegation(
+                    conn=conn,
+                    actor_user_auth=user_auth,
+                    principal_cliente_id=(payload.get("principal_cliente_id") or client).strip(),
+                    delegate_cliente_id=(payload.get("delegate_cliente_id") or "").strip(),
+                    expires_at=(payload.get("expires_at") or "").strip(),
+                    reason=(payload.get("reason") or "").strip(),
+                    valid_from=(payload.get("valid_from") or "").strip() or None,
+                    scope_package_id=(payload.get("scope_package_id") or "").strip() or None,
+                    scope_source_cliente_id=(payload.get("scope_source_cliente_id") or "").strip() or None,
+                )
+                handler.send_json(res, 201)
+                return True
+            if action == "revoke_import_delegation":
+                res = revoke_partner_import_delegation(
+                    conn=conn,
+                    actor_user_auth=user_auth,
+                    principal_cliente_id=(payload.get("principal_cliente_id") or client).strip(),
+                    delegation_id=(payload.get("delegation_id") or "").strip(),
+                )
+                handler.send_json(res, 200)
+                return True
             if not is_catalog_operator(conn, user_auth, client):
                 handler.send_json({"error": "Catalog operator authority required for destination metadata", "code": "OPERATOR_REQUIRED"}, 403)
                 return True
-            action = (payload.get("action") or "").strip()
             if action == "configure_identity":
                 res = configure_partner_identity(
                     conn=conn,
@@ -1650,6 +1697,8 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                     "sender_dpid": sender_dpid,
                     "sender_ipi": sender_ipi,
                     "sender_name": sender_name,
+                    "recipient_code": dest_ids["recipient_code"],
+                    "recipient_name": dest_ids["recipient_name"],
                     "recipient_dpid": recipient_dpid,
                     "recipient_society": recipient_society,
                 },

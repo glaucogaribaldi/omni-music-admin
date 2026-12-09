@@ -72,7 +72,7 @@ class AuditR2Step3DestinationIdentityAndPlan13Tests(unittest.TestCase):
         conn = sqlite3.connect(cls.db_path)
         conn.row_factory = sqlite3.Row
         with conn:
-            assert conn.execute("PRAGMA user_version").fetchone()[0] == 13
+            assert conn.execute("PRAGMA user_version").fetchone()[0] >= 13
             for uid in cls.passwords:
                 conn.execute(
                     "INSERT OR REPLACE INTO users (user_id, auth_issuer, auth_subject, is_global_admin) VALUES (?, 'test:r2s3', ?, 0)",
@@ -82,6 +82,11 @@ class AuditR2Step3DestinationIdentityAndPlan13Tests(unittest.TestCase):
             conn.execute("INSERT OR REPLACE INTO zav_client_plans (cliente_id, plan_tier, max_tracks) VALUES ('C-00007', 'pro', 12)")
             conn.execute("INSERT OR REPLACE INTO client_access (cliente_id, user_id, role) VALUES ('C-00001', 'sender.r2s3@oma.internal', 'catalog_manager')")
             conn.execute("INSERT OR REPLACE INTO client_access (cliente_id, user_id, role) VALUES ('C-00007', 'partner.r2s3@oma.internal', 'catalog_manager')")
+            conn.execute(
+                """INSERT OR REPLACE INTO zav_tenant_identities (
+                    binding_id, cliente_id, organization_code, legal_name, dpid, ipi_name_number, active, attested_by_user_id
+                ) VALUES ('TBND-R2S3-DS', 'C-00007', 'DISCHI-SOTTERRANEI', 'Dischi Sotterranei Srl', 'PADPIDA2026050202B', '00987654321', 1, 'sender.r2s3@oma.internal')"""
+            )
 
             conn.execute("INSERT OR REPLACE INTO subjects (soggetto_id, cliente_id, nome_fittizio, ipi_code, ruoli_abilitati, version) VALUES ('S-R2S3-SND', 'C-00001', 'PianoDivino Srl', '00456789012', 'Editore,Produttore', 1)")
             conn.execute(

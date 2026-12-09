@@ -13,6 +13,8 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import uuid
 from zipfile import ZipFile
 
+from access_control import is_catalog_operator
+from contracts_accounting import get_server_utc_now
 from distribution import current
 from zav.adapters import (
     compute_sha256,
@@ -946,6 +948,262 @@ def _reconstruct_or_reuse_catalog(
     }
 
 
+def _parse_iso_utc(ts_str: str) -> datetime:
+    s = (ts_str or "").strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+        return datetime.fromisoformat(s + "T00:00:00+00:00")
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    dt = datetime.fromisoformat(s)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _parse_expiry_utc(ts_str: str) -> datetime:
+    s = (ts_str or "").strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+        return datetime.fromisoformat(s + "T23:59:59+00:00")
+    return _parse_iso_utc(s)
+
+
+def bind_tenant_partner_identity(
+    conn: sqlite3.Connection,
+    actor_user_auth: dict,
+    target_cliente_id: str,
+    organization_code: str,
+    legal_name: str,
+    dpid: str,
+    ipi_name_number: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Server-side Owner/Global-Admin attestation binding a receiving tenant (target_cliente_id)
+    to an official real partner DPID in zav_tenant_identities.
+    INVARIANT:
+      - Only Global Admin (Owner) can attest tenant <-> DPID bindings.
+      - No two active tenants can hold the same DPID (prevents partner hijacking)."""
+    if not actor_user_auth or not actor_user_auth.get("is_global_admin"):
+        raise PermissionError("Global Admin (Owner) authority required to bind tenant partner identity")
+    tcli = (target_cliente_id or "").strip()
+    org_code = (organization_code or "").strip().upper()
+    lname = (legal_name or "").strip()
+    dpid_clean = (dpid or "").strip().upper()
+    ipi_clean = re.sub(r"[^0-9]", "", (ipi_name_number or "").strip()) or None
+
+    if not tcli or not conn.execute("SELECT 1 FROM clients WHERE cliente_id=?", (tcli,)).fetchone():
+        raise ValueError(f"Unknown target tenant cliente_id '{tcli}'")
+    if not org_code or not lname:
+        raise ValueError("organization_code and legal_name are required")
+    if not is_real_dpid(dpid_clean):
+        raise ValueError(f"Real DDEX DPID required for tenant binding (got '{dpid_clean}')")
+    if ipi_clean and not is_real_ipi(ipi_clean):
+        raise ValueError(f"Real 11-digit IPI required when provided (got '{ipi_clean}')")
+
+    conflict = conn.execute(
+        "SELECT cliente_id FROM zav_tenant_identities WHERE dpid=? AND active=1 AND cliente_id<>?",
+        (dpid_clean, tcli),
+    ).fetchone()
+    if conflict:
+        raise ValueError(
+            f"DPID_ALREADY_BOUND_TO_ANOTHER_TENANT: DPID '{dpid_clean}' is already actively bound to tenant '{conflict['cliente_id']}'"
+        )
+
+    existing = conn.execute(
+        "SELECT binding_id FROM zav_tenant_identities WHERE cliente_id=? AND dpid=?",
+        (tcli, dpid_clean),
+    ).fetchone()
+    bid = existing["binding_id"] if existing else f"TBND-{uuid.uuid4().hex[:10].upper()}"
+    with conn:
+        if existing:
+            conn.execute(
+                """UPDATE zav_tenant_identities
+                   SET organization_code=?, legal_name=?, ipi_name_number=?, active=1, attested_by_user_id=?
+                   WHERE binding_id=?""",
+                (org_code, lname, ipi_clean, actor_user_auth["user_id"], bid),
+            )
+        else:
+            conn.execute(
+                """INSERT INTO zav_tenant_identities (
+                    binding_id, cliente_id, organization_code, legal_name, dpid, ipi_name_number, active, attested_by_user_id
+                ) VALUES (?, ?, ?, ?, ?, ?, 1, ?)""",
+                (bid, tcli, org_code, lname, dpid_clean, ipi_clean, actor_user_auth["user_id"]),
+            )
+    return dict(conn.execute("SELECT * FROM zav_tenant_identities WHERE binding_id=?", (bid,)).fetchone())
+
+
+def grant_partner_import_delegation(
+    conn: sqlite3.Connection,
+    actor_user_auth: dict,
+    principal_cliente_id: str,
+    delegate_cliente_id: str,
+    expires_at: str,
+    reason: str,
+    valid_from: Optional[str] = None,
+    scope_package_id: Optional[str] = None,
+    scope_source_cliente_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Explicitly delegates receiving/import authority for packages addressed to principal_cliente_id's
+    attested DPID to delegate_cliente_id within a bounded UTC time window.
+    ONLY Global Admin or an authorized catalog operator of principal_cliente_id may grant."""
+    pcli = (principal_cliente_id or "").strip()
+    dcli = (delegate_cliente_id or "").strip()
+    if not actor_user_auth or (
+        not actor_user_auth.get("is_global_admin") and not is_catalog_operator(conn, actor_user_auth, pcli)
+    ):
+        raise PermissionError(f"Principal tenant '{pcli}' operator or Global Admin required to grant import delegation")
+    if not dcli or dcli == pcli:
+        raise ValueError("delegate_cliente_id must be a distinct valid tenant")
+    if not conn.execute("SELECT 1 FROM clients WHERE cliente_id=?", (dcli,)).fetchone():
+        raise ValueError(f"Unknown delegate tenant '{dcli}'")
+
+    binding = conn.execute(
+        "SELECT dpid FROM zav_tenant_identities WHERE cliente_id=? AND active=1 ORDER BY created_at DESC LIMIT 1",
+        (pcli,),
+    ).fetchone()
+    if not binding:
+        raise ValueError(f"Principal tenant '{pcli}' has no active attested DPID binding in zav_tenant_identities")
+    principal_dpid = binding["dpid"]
+
+    reason_clean = (reason or "").strip()
+    if len(reason_clean) < 3:
+        raise ValueError("Explicit reason is required for partner import delegation")
+    if not (expires_at or "").strip():
+        raise ValueError("Mandatory expires_at is required for partner import delegation")
+
+    now_utc = get_server_utc_now()
+    vf_str = (valid_from or now_utc.isoformat()).strip()
+    exp_str = expires_at.strip()
+    if _parse_expiry_utc(exp_str) < _parse_iso_utc(vf_str):
+        raise ValueError("expires_at cannot precede valid_from")
+
+    spkg = (scope_package_id or "").strip() or None
+    ssrc = (scope_source_cliente_id or "").strip() or None
+    if ssrc and not conn.execute("SELECT 1 FROM clients WHERE cliente_id=?", (ssrc,)).fetchone():
+        raise ValueError(f"Unknown scope_source_cliente_id '{ssrc}'")
+
+    del_id = f"IDEL-{uuid.uuid4().hex[:10].upper()}"
+    proof = hashlib.sha256(
+        f"OMA-IMP-DEL-V1:{del_id}:{pcli}:{principal_dpid}:{dcli}:{spkg or '*'}:{ssrc or '*'}:{vf_str}:{exp_str}:{actor_user_auth['user_id']}".encode("utf-8")
+    ).hexdigest()
+    with conn:
+        conn.execute(
+            """INSERT INTO zav_import_delegations (
+                delegation_id, principal_cliente_id, principal_dpid, delegate_cliente_id,
+                scope_package_id, scope_source_cliente_id, granted_by_user_id, reason,
+                valid_from, expires_at, status, delegation_proof_sha256
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)""",
+            (
+                del_id, pcli, principal_dpid, dcli,
+                spkg, ssrc, actor_user_auth["user_id"], reason_clean,
+                vf_str, exp_str, proof,
+            ),
+        )
+    return dict(conn.execute("SELECT * FROM zav_import_delegations WHERE delegation_id=?", (del_id,)).fetchone())
+
+
+def revoke_partner_import_delegation(
+    conn: sqlite3.Connection,
+    actor_user_auth: dict,
+    principal_cliente_id: str,
+    delegation_id: str,
+) -> Dict[str, Any]:
+    row = conn.execute(
+        "SELECT * FROM zav_import_delegations WHERE delegation_id=?",
+        ((delegation_id or "").strip(),),
+    ).fetchone()
+    if not row:
+        raise ValueError(f"Import delegation '{delegation_id}' not found")
+    pcli = row["principal_cliente_id"]
+    if not actor_user_auth or (
+        not actor_user_auth.get("is_global_admin")
+        and not (pcli == (principal_cliente_id or "").strip() and is_catalog_operator(conn, actor_user_auth, pcli))
+    ):
+        raise PermissionError("Only principal tenant operator or Global Admin may revoke this import delegation")
+    now_iso = get_server_utc_now().isoformat()
+    with conn:
+        conn.execute(
+            """UPDATE zav_import_delegations
+               SET status='revoked', revoked_at=?, revoked_by_user_id=?
+               WHERE delegation_id=?""",
+            (now_iso, actor_user_auth["user_id"], row["delegation_id"]),
+        )
+    return {"delegation_id": row["delegation_id"], "status": "revoked", "revoked_at": now_iso}
+
+
+def verify_recipient_tenant_authorization(
+    conn: sqlite3.Connection,
+    target_client_id: str,
+    attested_recipient_dpid: str,
+    package_id: str,
+    source_client_id: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Mandatory pre-reconstruction counterparty check:
+    Verifies target_client_id is EITHER:
+      1) the tenant actively bound server-side to attested_recipient_dpid in zav_tenant_identities, OR
+      2) the explicit delegate_cliente_id of an active, non-expired (server UTC clock), non-revoked
+         import delegation from the active principal owning attested_recipient_dpid.
+    Fails closed with PermissionError(RECIPIENT_TENANT_MISMATCH) before any write occurs."""
+    dpid = (attested_recipient_dpid or "").strip().upper()
+    if not is_real_dpid(dpid):
+        raise PermissionError(
+            f"RECIPIENT_IDENTITY_UNATTESTED: signed package manifest lacks a real attested recipient_dpid (got '{dpid}')"
+        )
+    if not _has_table(conn, "zav_tenant_identities"):
+        raise PermissionError("RECIPIENT_TENANT_MISMATCH: server-side tenant partner binding registry is unavailable")
+
+    direct = conn.execute(
+        """SELECT binding_id, cliente_id, organization_code, legal_name, dpid
+           FROM zav_tenant_identities
+           WHERE cliente_id=? AND dpid=? AND active=1
+           LIMIT 1""",
+        (target_client_id, dpid),
+    ).fetchone()
+    if direct:
+        return {
+            "authorized": True,
+            "binding_mode": "direct_tenant_binding",
+            "binding_id": direct["binding_id"],
+            "attested_recipient_dpid": dpid,
+            "organization_code": direct["organization_code"],
+            "delegation_id": None,
+        }
+
+    if _has_table(conn, "zav_import_delegations"):
+        now_utc = get_server_utc_now()
+        dels = conn.execute(
+            """SELECT d.*
+               FROM zav_import_delegations d
+               JOIN zav_tenant_identities t
+                 ON t.cliente_id=d.principal_cliente_id AND t.dpid=d.principal_dpid AND t.active=1
+               WHERE d.delegate_cliente_id=? AND d.principal_dpid=?
+                 AND d.status='active' AND d.revoked_at IS NULL""",
+            (target_client_id, dpid),
+        ).fetchall()
+        for d in dels:
+            try:
+                vf = _parse_iso_utc(d["valid_from"])
+                exp = _parse_expiry_utc(d["expires_at"])
+            except ValueError:
+                continue
+            if not (vf <= now_utc <= exp):
+                continue
+            if d["scope_package_id"] and d["scope_package_id"] != package_id:
+                continue
+            if d["scope_source_cliente_id"] and d["scope_source_cliente_id"] != source_client_id:
+                continue
+            return {
+                "authorized": True,
+                "binding_mode": "explicit_delegation",
+                "binding_id": None,
+                "attested_recipient_dpid": dpid,
+                "principal_cliente_id": d["principal_cliente_id"],
+                "delegation_id": d["delegation_id"],
+            }
+
+    raise PermissionError(
+        f"RECIPIENT_TENANT_MISMATCH: tenant '{target_client_id}' is neither bound to attested recipient DPID '{dpid}' nor holds an active explicit import delegation"
+    )
+
+
 def import_zav_package_roundtrip(
     conn: sqlite3.Connection,
     target_client_id: str,
@@ -956,10 +1214,11 @@ def import_zav_package_roundtrip(
     expected_source_client: Optional[str] = None,
     require_verified_profile: bool = False,
 ) -> Dict[str, Any]:
-    """Verifies a ZAV archive, enforces delivery_profile='external_verified' at external delivery
-    boundaries, independently validates ERN (XSD) & CWR (v2.2), reconstructs all catalog entities
-    and rights idempotently with zero duplicates, and records DISTINCT outcomes for XSD, CWR,
-    and partner acceptance."""
+    """Verifies a ZAV archive, enforces delivery_profile='external_verified' AND server-side
+    attested recipient-to-tenant authorization (or explicit delegation) BEFORE any validation
+    or catalog reconstruction, independently validates ERN (XSD) & CWR (v2.2), reconstructs all
+    catalog entities and rights idempotently with zero duplicates, and records DISTINCT outcomes
+    for XSD, CWR, and partner acceptance."""
     pkg_bytes = Path(package_path).read_bytes()
     pkg_sha = compute_sha256(pkg_bytes)
 
@@ -984,11 +1243,21 @@ def import_zav_package_roundtrip(
         if expected_source_client and source_client != expected_source_client:
             raise PermissionError("Cross-tenant package source mismatch")
 
-        # Require external_verified at external partner delivery boundaries!
+        # Require external_verified + attested recipient-tenant binding at external partner delivery boundaries!
         is_cross_tenant = bool(source_client and source_client != target_client_id)
-        if (require_verified_profile or is_cross_tenant) and delivery_profile != "external_verified":
-            raise PermissionError(
-                f"EXTERNAL_VERIFIED_PROFILE_REQUIRED: external partner delivery requires delivery_profile='external_verified' (got '{delivery_profile}')"
+        recipient_auth: Optional[Dict[str, Any]] = None
+        if require_verified_profile or is_cross_tenant or delivery_profile == "external_verified":
+            if delivery_profile != "external_verified":
+                raise PermissionError(
+                    f"EXTERNAL_VERIFIED_PROFILE_REQUIRED: external partner delivery requires delivery_profile='external_verified' (got '{delivery_profile}')"
+                )
+            attested_recipient_dpid = ((manifest.get("identities") or {}).get("recipient_dpid") or "").strip().upper()
+            recipient_auth = verify_recipient_tenant_authorization(
+                conn=conn,
+                target_client_id=target_client_id,
+                attested_recipient_dpid=attested_recipient_dpid,
+                package_id=package_id,
+                source_client_id=source_client,
             )
 
         # Count unique master assets actually packaged inside the archive
@@ -1049,6 +1318,11 @@ def import_zav_package_roundtrip(
 
         unique_master_count = len(master_entries) if master_entries else len(master_refs)
         reconstructed["delivery_profile"] = delivery_profile
+        if recipient_auth:
+            reconstructed["attested_recipient_dpid"] = recipient_auth["attested_recipient_dpid"]
+            reconstructed["recipient_binding_mode"] = recipient_auth["binding_mode"]
+            if recipient_auth.get("delegation_id"):
+                reconstructed["delegation_id"] = recipient_auth["delegation_id"]
         reconstructed["unique_master_count"] = unique_master_count
         reconstructed["master_entries"] = master_entries or sorted(master_refs.keys())
         reconstructed["ern_messages_validated"] = len(ern_results)
@@ -1096,6 +1370,9 @@ def import_zav_package_roundtrip(
         "revision": revision,
         "package_type": meta["package_type"],
         "delivery_profile": delivery_profile,
+        "attested_recipient_dpid": recipient_auth["attested_recipient_dpid"] if recipient_auth else None,
+        "recipient_binding_mode": recipient_auth["binding_mode"] if recipient_auth else "internal_same_tenant",
+        "delegation_id": recipient_auth.get("delegation_id") if recipient_auth else None,
         "source_package_sha256": pkg_sha,
         "outcomes": {
             "xsd": {"status": xsd_status, "diagnostics": xsd_diag, "details": ern_results},

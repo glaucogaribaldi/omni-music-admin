@@ -92,6 +92,11 @@ class P1PackageDestinationsTests(unittest.TestCase):
                 "INSERT OR REPLACE INTO client_access (cliente_id, user_id, role) VALUES ('C-00007', 'partner.ds@oma.internal', 'catalog_manager')"
             )
             conn.execute(
+                """INSERT OR REPLACE INTO zav_tenant_identities (
+                    binding_id, cliente_id, organization_code, legal_name, dpid, ipi_name_number, active, attested_by_user_id
+                ) VALUES ('TBND-B5-DS', 'C-00007', 'DISCHI-SOTTERRANEI', 'Dischi Sotterranei Srl', 'PADPIDA2026040202B', '00987654321', 1, 'sender.op@oma.internal')"""
+            )
+            conn.execute(
                 "INSERT OR REPLACE INTO subjects (soggetto_id, cliente_id, nome_fittizio, ipi_code, ruoli_abilitati, version) VALUES ('S-B5-SENDER', 'C-00001', 'Giacomo Zavattoni Publishing', '00456789012', 'Editore,Autore,Produttore', 1)"
             )
             conn.execute(
@@ -470,7 +475,15 @@ class P1PackageDestinationsTests(unittest.TestCase):
             previous_revision=None,
             client_id="C-00001",
             package_type="light",
-            public_manifest={"package_id": "ZAV-B5-BAD-XSD", "revision": 1, "delivery_profile": "external_verified", "releases": [], "recordings": [], "works": []},
+            public_manifest={
+                "package_id": "ZAV-B5-BAD-XSD",
+                "revision": 1,
+                "delivery_profile": "external_verified",
+                "identities": {"recipient_dpid": "PADPIDA2026040202B"},
+                "releases": [],
+                "recordings": [],
+                "works": [],
+            },
             private_payload={
                 "cliente_id": "C-00001",
                 "partner_messages_b64": {
