@@ -1181,7 +1181,7 @@ class P2ExternalDeliveryPilotTests(unittest.TestCase):
             previous_revision=None,
             client_id="C-00001",
             package_type="light",
-            public_manifest={"package_id": "ZAV-PILOT-DS-BAD-XSD", "revision": 1, "releases": [], "recordings": [], "works": []},
+            public_manifest={"package_id": "ZAV-PILOT-DS-BAD-XSD", "revision": 1, "delivery_profile": "external_verified", "releases": [], "recordings": [], "works": []},
             private_payload={
                 "cliente_id": "C-00001",
                 "partner_messages_b64": {

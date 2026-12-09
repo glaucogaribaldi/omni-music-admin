@@ -71,7 +71,7 @@ class AuditR2Step1PrivateScopeTests(unittest.TestCase):
         conn = sqlite3.connect(cls.db_path)
         conn.row_factory = sqlite3.Row
         with conn:
-            assert conn.execute("PRAGMA user_version").fetchone()[0] == 12
+            assert conn.execute("PRAGMA user_version").fetchone()[0] >= 12
             conn.execute(
                 "INSERT OR REPLACE INTO users (user_id, auth_issuer, auth_subject, is_global_admin) VALUES ('giacomo@oma.internal', 'test:r2s1', 'sub|giacomo', 1)"
             )

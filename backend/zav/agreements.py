@@ -20,7 +20,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 import uuid
 
 VALID_FORMS = {"ROY", "DST", "LIC", "OWN", "PUB", "SUB", "NR"}
-FREE_PLAN_TRACK_LIMIT = 13
+FREE_PLAN_TRACK_LIMIT = 12  # Free up to 12 tracks; commercial plan required from track 13 ("dalle 13 in su")
 
 @dataclass
 class VerifiedSubject:

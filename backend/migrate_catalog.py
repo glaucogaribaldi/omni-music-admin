@@ -40,7 +40,7 @@ BRIDGES = {
 
 def migrate(conn):
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version not in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12):
+    if version not in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13):
         raise ValueError(f"Versione schema sconosciuta: {version}")
     if version == 0:
         conn.execute("CREATE UNIQUE INDEX oma_catalog_client ON catalogs(cliente_id,catalogo_id)")
@@ -195,7 +195,7 @@ def migrate(conn):
         conn.execute("""CREATE TABLE IF NOT EXISTS zav_client_plans (
             cliente_id TEXT PRIMARY KEY NOT NULL REFERENCES clients(cliente_id),
             plan_tier TEXT NOT NULL DEFAULT 'free' CHECK(plan_tier IN ('free','pro','enterprise')),
-            max_tracks INTEGER NOT NULL DEFAULT 13 CHECK(max_tracks >= 1),
+            max_tracks INTEGER NOT NULL DEFAULT 12 CHECK(max_tracks >= 1),
             updated_at TEXT NOT NULL DEFAULT (datetime('now'))
         )""")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_rep_user ON zav_account_representations(user_id, cliente_id, status)")
@@ -535,14 +535,14 @@ def migrate(conn):
         conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_id_app_cli_st ON zav_identity_applications(cliente_id, status)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_id_app_usr ON zav_identity_applications(applicant_user_id, status)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_id_app_subj ON zav_identity_applications(cliente_id, soggetto_id)")
-        # Baseline plan seeding for pre-existing large seed catalogs (>13 tracks) that have no plan row yet.
-        # Any tenant with <= 13 managed tracks (or created later) starts on 'free' (max 13 managed catalog tracks).
+        # Baseline plan seeding for pre-existing large seed catalogs (>=13 tracks, i.e. >12) that have no plan row yet.
+        # Any tenant with <= 12 managed tracks (or created later) starts on 'free' (paid plan required from track 13 upward).
         conn.execute("""
             INSERT OR IGNORE INTO zav_client_plans (cliente_id, plan_tier, max_tracks)
-            SELECT cliente_id, 'pro', 13
+            SELECT cliente_id, 'pro', 12
             FROM recordings
             GROUP BY cliente_id
-            HAVING COUNT(DISTINCT COALESCE(NULLIF(TRIM(isrc_normalized),''), registrazione_id)) > 13
+            HAVING COUNT(DISTINCT COALESCE(NULLIF(TRIM(isrc_normalized),''), registrazione_id)) > 12
         """)
         conn.execute("PRAGMA user_version=11")
     if version < 12:
@@ -564,6 +564,10 @@ def migrate(conn):
         )""")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_priv_exc_lookup ON zav_private_read_exceptions(cliente_id, beneficiary_user_id, resource_type, resource_key, status)")
         conn.execute("PRAGMA user_version=12")
+    if version < 13:
+        # Align commercial free-tier ceiling to 12 tracks (paid plan required starting at track 13, "dalle 13 in su")
+        conn.execute("UPDATE zav_client_plans SET max_tracks=12 WHERE plan_tier='free' AND max_tracks=13")
+        conn.execute("PRAGMA user_version=13")
     if conn.execute("PRAGMA foreign_key_check").fetchone():
         raise ValueError("Violazione dei collegamenti fra cataloghi, soggetti o repertori")
     if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":

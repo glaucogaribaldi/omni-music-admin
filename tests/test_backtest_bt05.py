@@ -292,9 +292,9 @@ class BacktestBT05Tests(unittest.TestCase):
         self.assertFalse(ok_wav_denied)
         self.assertIn("WAV high-resolution download not permitted", diag_wav)
         
-        # Soglia del piano gratuito a 13 tracce
-        ok_10, _ = self.engine.check_plan_limits(self.client_id, track_count=10, is_paid_subscriber=False)
-        self.assertTrue(ok_10)
-        ok_14_fail, diag_14 = self.engine.check_plan_limits(self.client_id, track_count=14, is_paid_subscriber=False)
-        self.assertFalse(ok_14_fail)
-        self.assertIn("Free tier limit exceeded", diag_14)
+        # Soglia commerciale: gratis fino a 12 tracce, a pagamento dalle 13 in su
+        ok_12, _ = self.engine.check_plan_limits(self.client_id, track_count=12, is_paid_subscriber=False)
+        self.assertTrue(ok_12)
+        ok_13_fail, diag_13 = self.engine.check_plan_limits(self.client_id, track_count=13, is_paid_subscriber=False)
+        self.assertFalse(ok_13_fail)
+        self.assertIn("Free tier limit exceeded", diag_13)

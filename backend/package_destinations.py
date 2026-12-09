@@ -162,6 +162,7 @@ def resolve_destination_identities(
     sender_ipi_override: Optional[str] = None,
     sender_name_override: Optional[str] = None,
     require_real: bool = False,
+    strict_configured: bool = False,
 ) -> Dict[str, Any]:
     sender_row = None
     partner_row = None
@@ -182,19 +183,58 @@ def resolve_destination_identities(
                 (client_id, society_code.strip().upper(), society_code.strip().zfill(3)),
             ).fetchone()
 
-    sender_dpid = (sender_dpid_override or (sender_row["dpid"] if sender_row else None) or "PADPIDAOMATEST").strip().upper()
-    sender_ipi = (sender_ipi_override or (sender_row["ipi_name_number"] if sender_row else None) or "00123456789").strip()
-    sender_name = (sender_name_override or (sender_row["legal_name"] if sender_row else None) or "OMA SOVEREIGN PUBLISHING").strip()
-    recipient_dpid = (recipient_dpid_override or (partner_row["dpid"] if partner_row else None) or "PADPIDADSPTEST").strip().upper()
-    recipient_ipi = (partner_row["ipi_name_number"] if partner_row else None) or None
-    recipient_name = (partner_row["legal_name"] if partner_row else None) or (recipient_code or "PARTNER-DEFAULT")
+    if strict_configured:
+        # EXTERNAL_VERIFIED BINDING: Messages MUST use configured active identities in zav_partner_identities.
+        # Request-level DPID/IPI/name overrides CANNOT supersede configured values!
+        if not sender_row:
+            raise ValueError("Configured active sender identity required in zav_partner_identities for external_verified")
+        if not partner_row:
+            raise ValueError(
+                f"Configured active partner/DSP identity required in zav_partner_identities for '{recipient_code or ''}'"
+            )
+        cfg_sender_dpid = (sender_row["dpid"] or "").strip().upper()
+        cfg_sender_ipi = (sender_row["ipi_name_number"] or "").strip()
+        cfg_sender_name = (sender_row["legal_name"] or "").strip()
+        cfg_partner_dpid = (partner_row["dpid"] or "").strip().upper()
+
+        if sender_dpid_override and sender_dpid_override.strip().upper() != cfg_sender_dpid:
+            raise ValueError(
+                f"IDENTITY_OVERRIDE_FORBIDDEN: sender_dpid override '{sender_dpid_override}' does not match configured sender DPID '{cfg_sender_dpid}'"
+            )
+        if recipient_dpid_override and recipient_dpid_override.strip().upper() != cfg_partner_dpid:
+            raise ValueError(
+                f"IDENTITY_OVERRIDE_FORBIDDEN: recipient_dpid override '{recipient_dpid_override}' does not match configured partner DPID '{cfg_partner_dpid}'"
+            )
+        if sender_ipi_override and sender_ipi_override.strip() != cfg_sender_ipi:
+            raise ValueError(
+                f"IDENTITY_OVERRIDE_FORBIDDEN: sender_ipi override '{sender_ipi_override}' does not match configured sender IPI '{cfg_sender_ipi}'"
+            )
+        if sender_name_override and sender_name_override.strip() != cfg_sender_name:
+            raise ValueError(
+                f"IDENTITY_OVERRIDE_FORBIDDEN: sender_name override '{sender_name_override}' does not match configured sender legal_name '{cfg_sender_name}'"
+            )
+
+        sender_dpid = cfg_sender_dpid
+        sender_ipi = cfg_sender_ipi
+        sender_name = cfg_sender_name
+        recipient_dpid = cfg_partner_dpid
+        recipient_ipi = (partner_row["ipi_name_number"] or "").strip() or None
+        recipient_name = (partner_row["legal_name"] or "").strip() or (recipient_code or "PARTNER-DEFAULT")
+    else:
+        sender_dpid = (sender_dpid_override or (sender_row["dpid"] if sender_row else None) or "PADPIDAOMATEST").strip().upper()
+        sender_ipi = (sender_ipi_override or (sender_row["ipi_name_number"] if sender_row else None) or "00123456789").strip()
+        sender_name = (sender_name_override or (sender_row["legal_name"] if sender_row else None) or "OMA SOVEREIGN PUBLISHING").strip()
+        recipient_dpid = (recipient_dpid_override or (partner_row["dpid"] if partner_row else None) or "PADPIDADSPTEST").strip().upper()
+        recipient_ipi = (partner_row["ipi_name_number"] if partner_row else None) or None
+        recipient_name = (partner_row["legal_name"] if partner_row else None) or (recipient_code or "PARTNER-DEFAULT")
+
     soc_code = (
         (society_row["cisac_society_code"] if society_row else None)
         or (society_code or "SIAE")
     ).strip().upper()
     soc_name = (society_row["legal_name"] if society_row else None) or (society_code or "SIAE")
 
-    if require_real:
+    if require_real or strict_configured:
         if not is_real_dpid(sender_dpid):
             raise ValueError(f"Real sender DPID required (got '{sender_dpid}')")
         if not is_real_dpid(recipient_dpid):
@@ -914,10 +954,12 @@ def import_zav_package_roundtrip(
     xsd_path: Optional[Path],
     recipient: str,
     expected_source_client: Optional[str] = None,
+    require_verified_profile: bool = False,
 ) -> Dict[str, Any]:
-    """Verifies a ZAV archive, independently validates ERN (XSD) & CWR (v2.2), reconstructs all
-    catalog entities and rights idempotently with zero duplicates, and records DISTINCT outcomes
-    for XSD, CWR, and partner acceptance."""
+    """Verifies a ZAV archive, enforces delivery_profile='external_verified' at external delivery
+    boundaries, independently validates ERN (XSD) & CWR (v2.2), reconstructs all catalog entities
+    and rights idempotently with zero duplicates, and records DISTINCT outcomes for XSD, CWR,
+    and partner acceptance."""
     pkg_bytes = Path(package_path).read_bytes()
     pkg_sha = compute_sha256(pkg_bytes)
 
@@ -929,6 +971,7 @@ def import_zav_package_roundtrip(
         meta = ver["meta"]
         package_id = manifest["package_id"]
         revision = int(manifest["revision"])
+        delivery_profile = (manifest.get("delivery_profile") or "staging_internal").strip().lower()
 
         wrapped = zf.read("private/wrapped-key.bin")
         data_key = key_service.decrypt_private_payload(key_service._wrapping_key, wrapped[:12], wrapped[12:])
@@ -937,8 +980,16 @@ def import_zav_package_roundtrip(
         )
         private_payload = json.loads(priv_raw.decode("utf-8"))
 
-        if expected_source_client and private_payload.get("cliente_id") != expected_source_client:
+        source_client = private_payload.get("cliente_id")
+        if expected_source_client and source_client != expected_source_client:
             raise PermissionError("Cross-tenant package source mismatch")
+
+        # Require external_verified at external partner delivery boundaries!
+        is_cross_tenant = bool(source_client and source_client != target_client_id)
+        if (require_verified_profile or is_cross_tenant) and delivery_profile != "external_verified":
+            raise PermissionError(
+                f"EXTERNAL_VERIFIED_PROFILE_REQUIRED: external partner delivery requires delivery_profile='external_verified' (got '{delivery_profile}')"
+            )
 
         # Count unique master assets actually packaged inside the archive
         master_entries = [n for n in zf.namelist() if n.startswith("masters/") and n.endswith(".enc")]
@@ -997,6 +1048,7 @@ def import_zav_package_roundtrip(
             }
 
         unique_master_count = len(master_entries) if master_entries else len(master_refs)
+        reconstructed["delivery_profile"] = delivery_profile
         reconstructed["unique_master_count"] = unique_master_count
         reconstructed["master_entries"] = master_entries or sorted(master_refs.keys())
         reconstructed["ern_messages_validated"] = len(ern_results)
@@ -1043,6 +1095,7 @@ def import_zav_package_roundtrip(
         "package_id": package_id,
         "revision": revision,
         "package_type": meta["package_type"],
+        "delivery_profile": delivery_profile,
         "source_package_sha256": pkg_sha,
         "outcomes": {
             "xsd": {"status": xsd_status, "diagnostics": xsd_diag, "details": ern_results},

@@ -262,10 +262,10 @@ class BacktestBT09Tests(unittest.TestCase):
         self.assertIsNotNone(res_settle["adjustment_instruction"])
     
     def test_bt09_step_13_pilot_dischi_sotterranei_and_free_plan_limits(self):
-        # Passo 13: Simulazione pilota Dischi Sotterranei (C-00007) sul campione del questionario
-        ok_free_under, _ = self.agr_engine.check_plan_limits("C-00007", track_count=10, is_paid_subscriber=False)
+        # Passo 13: Simulazione pilota Dischi Sotterranei (C-00007) — gratis fino a 12 tracce, Pro dalle 13 in su
+        ok_free_under, _ = self.agr_engine.check_plan_limits("C-00007", track_count=12, is_paid_subscriber=False)
         self.assertTrue(ok_free_under)
-        ok_free_over, msg_over = self.agr_engine.check_plan_limits("C-00007", track_count=14, is_paid_subscriber=False)
+        ok_free_over, msg_over = self.agr_engine.check_plan_limits("C-00007", track_count=13, is_paid_subscriber=False)
         self.assertFalse(ok_free_over)
         self.assertIn("Free tier limit exceeded", msg_over)
         

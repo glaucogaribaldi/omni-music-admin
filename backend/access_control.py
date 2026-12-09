@@ -12,7 +12,7 @@ import struct
 from typing import Any, Dict, List, Optional, Set, Tuple
 import uuid
 
-FREE_PLAN_MAX_TRACKS = 13
+FREE_PLAN_MAX_TRACKS = 12  # Free plan up to 12 tracks; commercial Pro plan required starting at track 13 ("dalle 13 in su")
 CAPABILITY_RANK = {"preview_listen": 1, "deliver": 2, "download_original": 3}
 
 VALID_IDENTITY_DOC_TYPES = ("national_id", "passport", "driving_license", "tax_id_certificate")
@@ -1309,10 +1309,10 @@ def check_commercial_track_threshold(
     user_is_premium: bool = False,
     adding_new_tracks: int = 0,
 ) -> Tuple[bool, Dict[str, Any]]:
-    """Formalized commercial 13-track threshold evaluated on the CLIENT'S MANAGED CATALOG.
-    - Plan tier lives in zav_client_plans (defaults to 'free' with max_tracks=13).
-    - Representation 'premium' NEVER bypasses a 'free' client's 13-track managed catalog limit.
-    - Partial packages (e.g. 1-track emit) are STILL blocked if managed_catalog_tracks > 13 on 'free'.
+    """Formalized commercial threshold ("dalle 13 in su") evaluated on the CLIENT'S MANAGED CATALOG.
+    - Plan tier lives in zav_client_plans (defaults to 'free' with max_tracks=12; paid plan required from track 13+).
+    - Representation 'premium' NEVER bypasses a 'free' client's managed catalog limit.
+    - Partial packages (e.g. 1-track emit) are STILL blocked if managed_catalog_tracks >= 13 (> 12) on 'free'.
     - Paid plans ('pro', 'enterprise') have no track limit."""
     plan_tier = "free"
     max_tracks = FREE_PLAN_MAX_TRACKS
@@ -1340,6 +1340,7 @@ def check_commercial_track_threshold(
         "package_track_count": req_tracks,
         "track_count": effective_tracks,
         "max_tracks": None if plan_tier in ("pro", "enterprise") else max_tracks,
+        "paid_from_tracks": None if plan_tier in ("pro", "enterprise") else (max_tracks + 1),
         "allowed": allowed,
     }
 

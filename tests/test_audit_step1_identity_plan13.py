@@ -91,15 +91,15 @@ class AuditStep1IdentityAndPlan13Tests(unittest.TestCase):
                 ],
             )
 
-            # Dedicated clean tenant C-FREE-13 for exact 12 / 13 / 14 managed catalog tests
+            # Dedicated clean tenant C-FREE-13 for exact 11 / 12 / 13 ("dalle 13 in su") managed catalog tests
             conn.execute(
-                "INSERT INTO clients (cliente_id, nome, gsheet_id, stato, version) VALUES ('C-FREE-13', 'Catalogo Free 13', 'GS-FREE-13', 'Attivo', 1)"
+                "INSERT INTO clients (cliente_id, nome, gsheet_id, stato, version) VALUES ('C-FREE-13', 'Catalogo Free 12', 'GS-FREE-13', 'Attivo', 1)"
             )
             conn.execute(
-                "INSERT INTO zav_client_plans (cliente_id, plan_tier, max_tracks) VALUES ('C-FREE-13', 'free', 13)"
+                "INSERT INTO zav_client_plans (cliente_id, plan_tier, max_tracks) VALUES ('C-FREE-13', 'free', 12)"
             )
             conn.execute(
-                "INSERT INTO catalogs (catalogo_id, cliente_id, cliente_fittizio, rapporto_amministrazione, valido_dal, version) VALUES ('CAT-FREE-13', 'C-FREE-13', 'Catalogo Free 13', 'Diretto', '2026-01-01', 1)"
+                "INSERT INTO catalogs (catalogo_id, cliente_id, cliente_fittizio, rapporto_amministrazione, valido_dal, version) VALUES ('CAT-FREE-13', 'C-FREE-13', 'Catalogo Free 12', 'Diretto', '2026-01-01', 1)"
             )
             conn.execute(
                 "INSERT INTO client_access (cliente_id, user_id, role) VALUES ('C-FREE-13', 'free.owner@oma.internal', 'catalog_manager')"
@@ -107,16 +107,16 @@ class AuditStep1IdentityAndPlan13Tests(unittest.TestCase):
             conn.execute(
                 "INSERT INTO subjects (soggetto_id, cliente_id, nome_fittizio, ipi_code, ruoli_abilitati, version) VALUES ('S-FREE-OWN', 'C-FREE-13', 'Free Label Owner', '00881122334', 'Produttore,Editore', 1)"
             )
-            # Notice: user representation has premium=1 to PROVE representation premium NEVER bypasses 'free' client's 13-track managed catalog limit!
+            # Notice: user representation has premium=1 to PROVE representation premium NEVER bypasses 'free' client's managed catalog limit!
             conn.execute(
                 """INSERT INTO zav_account_representations (
                     rep_id, cliente_id, user_id, soggetto_id, access_scope, premium, status, evidence_sha256, valid_from, valid_to
                 ) VALUES ('REP-FREE-OWN', 'C-FREE-13', 'free.owner@oma.internal', 'S-FREE-OWN', 'operator', 1, 'active', ?, '2025-01-01', NULL)""",
                 ("a" * 64,),
             )
-            # 1 work + 12 initial unique recordings + 1 partial 1-track release + 1 release ready to hold 13 tracks
+            # 1 work + 11 initial unique recordings + 1 partial 1-track release + 1 release ready to hold 12 tracks
             conn.execute(
-                "INSERT INTO works (opera_id, cliente_id, titolo, iswc_test, codice_collecting_test, ente_test, lingua, stato_deposito, version) VALUES ('W-F13-01', 'C-FREE-13', 'Opera Free 13', 'T2000000001', 'REP-F13-01', 'SIAE', 'IT', 'Pronta', 1)"
+                "INSERT INTO works (opera_id, cliente_id, titolo, iswc_test, codice_collecting_test, ente_test, lingua, stato_deposito, version) VALUES ('W-F13-01', 'C-FREE-13', 'Opera Free 12', 'T2000000001', 'REP-F13-01', 'SIAE', 'IT', 'Pronta', 1)"
             )
             conn.execute(
                 "INSERT INTO cwr_interests (cliente_id, opera_id, soggetto_id, role, basis, territory, pr, mr, sr) VALUES ('C-FREE-13', 'W-F13-01', 'S-FREE-OWN', 'E', 'ownership', '', 5000, 5000, 5000)"
@@ -128,9 +128,9 @@ class AuditStep1IdentityAndPlan13Tests(unittest.TestCase):
                 "INSERT INTO releases (uscita_id, cliente_id, formato, titolo, upc_ean, etichetta, data_uscita, stato_ddex, version) VALUES ('U-F13-PARTIAL', 'C-FREE-13', 'Singolo', 'Partial Single 1-Track', '8011111000011', 'Free Label', '2026-05-01', 'Pronto', 1)"
             )
             conn.execute(
-                "INSERT INTO releases (uscita_id, cliente_id, formato, titolo, upc_ean, etichetta, data_uscita, stato_ddex, version) VALUES ('U-F13-ALBUM', 'C-FREE-13', 'Album', 'Full 13-Track Album', '8011111000028', 'Free Label', '2026-06-01', 'Pronto', 1)"
+                "INSERT INTO releases (uscita_id, cliente_id, formato, titolo, upc_ean, etichetta, data_uscita, stato_ddex, version) VALUES ('U-F13-ALBUM', 'C-FREE-13', 'Album', 'Full 12-Track Album', '8011111000028', 'Free Label', '2026-06-01', 'Pronto', 1)"
             )
-            for idx in range(1, 13):
+            for idx in range(1, 12):
                 rid = f"R-F13-{idx:02d}"
                 isrc = f"ITF1326{idx:05d}"
                 conn.execute(
@@ -418,107 +418,108 @@ class AuditStep1IdentityAndPlan13Tests(unittest.TestCase):
     def test_step1_3_managed_catalog_12_13_14_threshold_including_partial_packages(self):
         hdr_free = self._hdr("free.owner@oma.internal", client="C-FREE-13")
 
-        # ---- 12 MANAGED TRACKS (free plan) ----
+        # ---- 11 MANAGED TRACKS (free plan) ----
+        st_p11, p11 = self._req("POST", "/api/zav/catalog/plan-check", {"track_count": 1}, headers=hdr_free)
+        self.assertEqual(st_p11, 200, p11)
+        self.assertEqual(p11["managed_catalog_tracks"], 11)
+        self.assertEqual(p11["max_tracks"], 12)
+        self.assertEqual(p11["paid_from_tracks"], 13)
+        self.assertTrue(p11["allowed"])
+
+        # Partial 1-track package at 11 managed tracks -> ALLOWED (201)
+        st_em11, em11 = self._req("POST", "/api/zav/packages/emit", {
+            "package_id": "ZAV-F13-PARTIAL", "package_type": "light",
+            "release_ids": ["U-F13-PARTIAL"], "work_ids": ["W-F13-01"], "territory": "IT",
+        }, headers=hdr_free)
+        self.assertEqual(st_em11, 201, em11)
+
+        # Add 12th managed track via POST /api/recordings -> ALLOWED (201) (max free = 12)
+        rec12_id = str(uuid.uuid4())
+        st_r12, r12 = self._req("POST", "/api/recordings", {
+            "recording_id": rec12_id, "catalog_id": "CAT-FREE-13", "artist_id": "S-FREE-OWN",
+            "title": "Track 12 Free Ceiling", "isrc": "ITF132600012", "duration": 185, "work_ids": ["W-F13-01"],
+        }, headers=hdr_free)
+        self.assertEqual(st_r12, 201, r12)
+
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute(
+                "INSERT INTO tracklist (cliente_id, uscita_id, disco, posizione, registrazione_id) VALUES ('C-FREE-13', 'U-F13-ALBUM', 1, 12, ?)",
+                (rec12_id,),
+            )
+            conn.commit()
+
+        # ---- 12 MANAGED TRACKS (exact free ceiling; paid starts at 13) ----
         st_p12, p12 = self._req("POST", "/api/zav/catalog/plan-check", {"track_count": 1}, headers=hdr_free)
         self.assertEqual(st_p12, 200, p12)
         self.assertEqual(p12["managed_catalog_tracks"], 12)
         self.assertTrue(p12["allowed"])
 
-        # Partial 1-track package at 12 managed tracks -> ALLOWED (201)
-        st_em12, em12 = self._req("POST", "/api/zav/packages/emit", {
-            "package_id": "ZAV-F13-PARTIAL", "package_type": "light",
-            "release_ids": ["U-F13-PARTIAL"], "work_ids": ["W-F13-01"], "territory": "IT",
-        }, headers=hdr_free)
-        self.assertEqual(st_em12, 201, em12)
-
-        # Add 13th managed track via POST /api/recordings -> ALLOWED (201)
-        rec13_id = str(uuid.uuid4())
-        st_r13, r13 = self._req("POST", "/api/recordings", {
-            "recording_id": rec13_id, "catalog_id": "CAT-FREE-13", "artist_id": "S-FREE-OWN",
-            "title": "Track 13 Boundary", "isrc": "ITF132600013", "duration": 185, "work_ids": ["W-F13-01"],
-        }, headers=hdr_free)
-        self.assertEqual(st_r13, 201, r13)
-
-        # Link track 13 into U-F13-ALBUM as well
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute(
-                "INSERT INTO tracklist (cliente_id, uscita_id, disco, posizione, registrazione_id) VALUES ('C-FREE-13', 'U-F13-ALBUM', 1, 13, ?)",
-                (rec13_id,),
-            )
-            conn.commit()
-
-        # ---- 13 MANAGED TRACKS (exact free ceiling) ----
-        st_p13, p13 = self._req("POST", "/api/zav/catalog/plan-check", {"track_count": 1}, headers=hdr_free)
-        self.assertEqual(st_p13, 200, p13)
-        self.assertEqual(p13["managed_catalog_tracks"], 13)
-        self.assertTrue(p13["allowed"])
-
-        # Partial 1-track package (rev 2) AND full 13-track album emit -> BOTH ALLOWED (201)
+        # Partial 1-track package (rev 2) AND full 12-track album emit -> BOTH ALLOWED (201)
         self.assertEqual(self._req("POST", "/api/zav/packages/emit", {
             "package_id": "ZAV-F13-PARTIAL", "package_type": "delta",
             "release_ids": ["U-F13-PARTIAL"], "work_ids": ["W-F13-01"], "territory": "IT",
         }, headers=hdr_free)[0], 201)
         self.assertEqual(self._req("POST", "/api/zav/packages/emit", {
-            "package_id": "ZAV-F13-FULL13", "package_type": "light",
+            "package_id": "ZAV-F13-FULL12", "package_type": "light",
             "release_ids": ["U-F13-ALBUM"], "work_ids": ["W-F13-01"], "territory": "IT",
         }, headers=hdr_free)[0], 201)
 
-        # ---- 14th TRACK BLOCKED AT INGESTION ON FREE PLAN ----
-        rec14_id = str(uuid.uuid4())
-        st_r14, err_r14 = self._req("POST", "/api/recordings", {
-            "recording_id": rec14_id, "catalog_id": "CAT-FREE-13", "artist_id": "S-FREE-OWN",
-            "title": "Track 14 Over Free Limit", "isrc": "ITF132600014", "duration": 190, "work_ids": ["W-F13-01"],
+        # ---- 13th TRACK ("dalle 13 in su") BLOCKED AT INGESTION ON FREE PLAN ----
+        rec13_id = str(uuid.uuid4())
+        st_r13, err_r13 = self._req("POST", "/api/recordings", {
+            "recording_id": rec13_id, "catalog_id": "CAT-FREE-13", "artist_id": "S-FREE-OWN",
+            "title": "Track 13 Requires Pro Plan", "isrc": "ITF132600013", "duration": 190, "work_ids": ["W-F13-01"],
         }, headers=hdr_free)
-        self.assertEqual(st_r14, 403, err_r14)
-        self.assertEqual(err_r14["code"], "PLAN_TRACK_LIMIT_EXCEEDED")
-        self.assertEqual(err_r14["managed_catalog_tracks"], 13)
-        self.assertEqual(err_r14["projected_catalog_tracks"], 14)
+        self.assertEqual(st_r13, 403, err_r13)
+        self.assertEqual(err_r13["code"], "PLAN_TRACK_LIMIT_EXCEEDED")
+        self.assertEqual(err_r13["managed_catalog_tracks"], 12)
+        self.assertEqual(err_r13["projected_catalog_tracks"], 13)
 
-        # ---- 14 MANAGED TRACKS IN CATALOG: EVEN A 1-TRACK PARTIAL PACKAGE MUST BE BLOCKED ON FREE! ----
+        # ---- 13 MANAGED TRACKS IN CATALOG: EVEN A 1-TRACK PARTIAL PACKAGE MUST BE BLOCKED ON FREE! ----
         with sqlite3.connect(self.db_path) as conn:
             conn.execute(
                 """INSERT INTO recordings (
                     registrazione_id, catalogo_id, cliente_id, isrc_original, isrc_normalized,
                     titolo, versione, artista_id, artista_nome, durata_sec, tipo_media, lingua,
                     etichetta, anno, p_line, stato_file, has_work_linked, has_conflict, version
-                ) VALUES ('R-F13-14', 'CAT-FREE-13', 'C-FREE-13', 'ITF132600014', 'ITF132600014',
-                          'Track 14 Imported', 'Original', 'S-FREE-OWN', 'Free Artist', 190, 'Audio', 'IT',
+                ) VALUES ('R-F13-13', 'CAT-FREE-13', 'C-FREE-13', 'ITF132600013', 'ITF132600013',
+                          'Track 13 Imported', 'Original', 'S-FREE-OWN', 'Free Artist', 190, 'Audio', 'IT',
                           'Free Label', 2026, '2026 Free Label', 'Pronto', 1, 0, 1)"""
             )
             conn.commit()
 
-        # plan-check with track_count=1 STILL fails (403) because managed_catalog_tracks == 14!
-        st_p14, p14 = self._req("POST", "/api/zav/catalog/plan-check", {"track_count": 1}, headers=hdr_free)
-        self.assertEqual(st_p14, 403, p14)
-        self.assertEqual(p14["code"], "PLAN_TRACK_LIMIT_EXCEEDED")
-        self.assertEqual(p14["managed_catalog_tracks"], 14)
+        # plan-check with track_count=1 STILL fails (403) because managed_catalog_tracks == 13!
+        st_p13, p13 = self._req("POST", "/api/zav/catalog/plan-check", {"track_count": 1}, headers=hdr_free)
+        self.assertEqual(st_p13, 403, p13)
+        self.assertEqual(p13["code"], "PLAN_TRACK_LIMIT_EXCEEDED")
+        self.assertEqual(p13["managed_catalog_tracks"], 13)
 
         # Partial 1-track package emit (U-F13-PARTIAL has ONLY 1 track!) MUST FAIL 403 on free!
-        st_em14_part, em14_part = self._req("POST", "/api/zav/packages/emit", {
+        st_em13_part, em13_part = self._req("POST", "/api/zav/packages/emit", {
             "package_id": "ZAV-F13-PARTIAL", "package_type": "delta",
             "release_ids": ["U-F13-PARTIAL"], "work_ids": ["W-F13-01"], "territory": "IT",
         }, headers=hdr_free)
-        self.assertEqual(st_em14_part, 403, em14_part)
-        self.assertEqual(em14_part["code"], "PLAN_TRACK_LIMIT_EXCEEDED")
-        self.assertEqual(em14_part["managed_catalog_tracks"], 14)
-        self.assertEqual(em14_part["package_track_count"], 1)
+        self.assertEqual(st_em13_part, 403, em13_part)
+        self.assertEqual(em13_part["code"], "PLAN_TRACK_LIMIT_EXCEEDED")
+        self.assertEqual(em13_part["managed_catalog_tracks"], 13)
+        self.assertEqual(em13_part["package_track_count"], 1)
 
         # ---- UPGRADE TO PRO: PARTIAL EMIT + NEW TRACK INGESTION BOTH SUCCEED ----
         with sqlite3.connect(self.db_path) as conn:
             conn.execute("UPDATE zav_client_plans SET plan_tier='pro' WHERE cliente_id='C-FREE-13'")
             conn.commit()
 
-        st_em14_pro, em14_pro = self._req("POST", "/api/zav/packages/emit", {
+        st_em13_pro, em13_pro = self._req("POST", "/api/zav/packages/emit", {
             "package_id": "ZAV-F13-PARTIAL", "package_type": "delta",
             "release_ids": ["U-F13-PARTIAL"], "work_ids": ["W-F13-01"], "territory": "IT",
         }, headers=hdr_free)
-        self.assertEqual(st_em14_pro, 201, em14_pro)
+        self.assertEqual(st_em13_pro, 201, em13_pro)
 
-        st_r15_pro, _ = self._req("POST", "/api/recordings", {
+        st_r14_pro, _ = self._req("POST", "/api/recordings", {
             "recording_id": str(uuid.uuid4()), "catalog_id": "CAT-FREE-13", "artist_id": "S-FREE-OWN",
-            "title": "Track 15 Pro Plan", "isrc": "ITF132600015", "duration": 200, "work_ids": ["W-F13-01"],
+            "title": "Track 14 Pro Plan", "isrc": "ITF132600014", "duration": 200, "work_ids": ["W-F13-01"],
         }, headers=hdr_free)
-        self.assertEqual(st_r15_pro, 201)
+        self.assertEqual(st_r14_pro, 201)
 
 
 if __name__ == "__main__":

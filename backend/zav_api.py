@@ -1477,6 +1477,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 sender_ipi_override=(payload.get("sender_ipi") or "").strip() or None,
                 sender_name_override=(payload.get("sender_name") or "").strip() or None,
                 require_real=require_real_ids,
+                strict_configured=is_external_verified,
             )
             sender_dpid = dest_ids["sender_dpid"]
             recipient_dpid = dest_ids["recipient_dpid"]
@@ -1645,6 +1646,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 "revision": revision,
                 "previous_revision": prev_rev,
                 "profile": f"zav-{pkg_type}",
+                "delivery_profile": effective_delivery_profile,
                 "issuer": "OMA Sovereign Issuer",
                 "issued_at": datetime.now(timezone.utc).isoformat(),
                 "identities": {
@@ -1851,6 +1853,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                     xsd_path=xsd_path if xsd_path.exists() else None,
                     recipient=recipient_name,
                     expected_source_client=(payload.get("expected_source_client") or "").strip() or None,
+                    require_verified_profile=bool(payload.get("require_verified_profile", False)),
                 )
                 handler.send_json(res, 200)
                 return True
