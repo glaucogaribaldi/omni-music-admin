@@ -1344,24 +1344,125 @@ def check_commercial_track_threshold(
     }
 
 
-def build_distinct_audio_preview(original_bytes: bytes, recording_id: str, territory: str) -> bytes:
-    """Produces a low-bitrate 8 kHz 8-bit mono preview WAV derivative capped at <= 1 second / 8000 samples.
-    Guaranteed never to return the lossless original bytes or match the original master SHA-256."""
-    orig_hash = hashlib.sha256(original_bytes).digest()
+def _pure_python_wav_excerpt_8khz_u8(original_bytes: bytes, max_seconds: float = 5.0) -> Optional[bytes]:
+    """Pure-Python fallback: decodes real PCM/Float WAV frames and downsamples to an 8 kHz
+    8-bit unsigned mono excerpt (<= max_seconds), preserving the actual audio signal."""
+    if not (original_bytes.startswith(b"RIFF") and len(original_bytes) > 44 and original_bytes[8:12] == b"WAVE"):
+        return None
+    idx = 12
+    fmt_tag = channels = sample_rate = bits = None
+    data_bytes = None
+    while idx + 8 <= len(original_bytes):
+        cid = original_bytes[idx:idx + 4]
+        csz = struct.unpack("<I", original_bytes[idx + 4:idx + 8])[0]
+        cstart = idx + 8
+        cend = min(len(original_bytes), cstart + csz)
+        if cid == b"fmt " and csz >= 16:
+            fmt_tag, channels, sample_rate, _, _, bits = struct.unpack("<HHIIHH", original_bytes[cstart:cstart + 16])
+        elif cid == b"data":
+            data_bytes = original_bytes[cstart:cend]
+        idx = cstart + csz + (csz % 2)
+    if not data_bytes or not sample_rate or not channels or not bits:
+        return None
+    bytes_per_sample = bits // 8
+    frame_size = channels * bytes_per_sample
+    if frame_size <= 0:
+        return None
+    total_frames = len(data_bytes) // frame_size
+    if total_frames <= 0:
+        return None
+
+    target_sr = 8000
+    max_in_frames = min(total_frames, int(sample_rate * max_seconds))
+    out_count = max(1, int(round(max_in_frames * target_sr / sample_rate)))
+    step = max_in_frames / float(out_count)
+    out = bytearray(out_count)
+    for oi in range(out_count):
+        fi = min(max_in_frames - 1, int(oi * step))
+        base = fi * frame_size
+        # Mix channels to mono in [-1.0, 1.0]
+        acc = 0.0
+        for ch in range(channels):
+            off = base + ch * bytes_per_sample
+            if fmt_tag == 1 and bits == 16:
+                val = struct.unpack("<h", data_bytes[off:off + 2])[0] / 32768.0
+            elif fmt_tag == 1 and bits == 24:
+                b0, b1, b2 = data_bytes[off], data_bytes[off + 1], data_bytes[off + 2]
+                raw = b0 | (b1 << 8) | (b2 << 16)
+                if raw & 0x800000:
+                    raw -= 0x1000000
+                val = raw / 8388608.0
+            elif fmt_tag == 1 and bits == 32:
+                val = struct.unpack("<i", data_bytes[off:off + 4])[0] / 2147483648.0
+            elif fmt_tag == 3 and bits == 32:
+                val = max(-1.0, min(1.0, struct.unpack("<f", data_bytes[off:off + 4])[0]))
+            elif fmt_tag == 1 and bits == 8:
+                val = (data_bytes[off] - 128) / 128.0
+            else:
+                return None
+            acc += val
+        mono = max(-1.0, min(1.0, acc / channels))
+        out[oi] = max(0, min(255, int(round((mono + 1.0) * 127.5))))
+    return bytes(out)
+
+
+def build_distinct_audio_preview(
+    original_bytes: bytes,
+    recording_id: str,
+    territory: str,
+    max_seconds: float = 5.0,
+) -> bytes:
+    """Produces a genuine low-fidelity 8 kHz 8-bit unsigned mono WAV excerpt transcoded directly
+    from the authorized master track (capped at max_seconds). Never returns lossless original bytes,
+    never matches the original master SHA-256, and contains real audio from the track (not hash noise)."""
+    import subprocess
+    import tempfile
+    from pathlib import Path
+
+    pcm_u8 = None
+    # 1. Primary path: genuine FFmpeg transcoding supporting WAV (PCM/Float) and FLAC masters
+    try:
+        with tempfile.NamedTemporaryFile(prefix="oma-prev-in-", delete=True) as src_tmp:
+            src_tmp.write(original_bytes)
+            src_tmp.flush()
+            proc = subprocess.run(
+                [
+                    "ffmpeg",
+                    "-v", "error",
+                    "-nostdin",
+                    "-i", src_tmp.name,
+                    "-t", str(max_seconds),
+                    "-ac", "1",
+                    "-ar", "8000",
+                    "-f", "u8",
+                    "-c:a", "pcm_u8",
+                    "pipe:1",
+                ],
+                capture_output=True,
+                timeout=15,
+                check=True,
+            )
+            if proc.stdout:
+                pcm_u8 = proc.stdout
+    except (OSError, subprocess.SubprocessError):
+        pcm_u8 = None
+
+    # 2. Pure-Python real WAV PCM/Float decimation fallback when ffmpeg is absent
+    if not pcm_u8:
+        pcm_u8 = _pure_python_wav_excerpt_8khz_u8(original_bytes, max_seconds=max_seconds)
+
+    if not pcm_u8:
+        raise ValueError(f"Unable to transcode genuine audio preview excerpt for {recording_id}")
+
     sample_rate = 8000
     num_channels = 1
     bits_per_sample = 8
-    num_samples = 4000  # 0.5 s low-fi preview derivative
-    # Deterministic low-fi waveform seeded from original hash (never exposes lossless PCM frames)
-    samples = bytearray(num_samples)
-    for i in range(num_samples):
-        samples[i] = 128 + ((orig_hash[i % len(orig_hash)] ^ (i & 0xFF)) % 25) - 12
-    pcm = bytes(samples)
     byte_rate = sample_rate * num_channels * (bits_per_sample // 8)
     block_align = num_channels * (bits_per_sample // 8)
     fmt_chunk = struct.pack("<4sIHHIIHH", b"fmt ", 16, 1, num_channels, sample_rate, byte_rate, block_align, bits_per_sample)
-    data_chunk = struct.pack("<4sI", b"data", len(pcm)) + pcm
-    info_tag = f"OMA-PREVIEW:{recording_id}:{territory}".encode("ascii", errors="ignore")
+    pad = b"\x00" if (len(pcm_u8) % 2 == 1) else b""
+    data_chunk = struct.pack("<4sI", b"data", len(pcm_u8)) + pcm_u8 + pad
+    info_tag = f"OMA-PREVIEW-EXCERPT:{recording_id}:{territory}".encode("ascii", errors="ignore")
     if len(info_tag) % 2 == 1:
         info_tag += b"\x00"
     note_chunk = struct.pack("<4sI", b"INFO", len(info_tag)) + info_tag

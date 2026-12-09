@@ -13,7 +13,7 @@ from datetime import datetime, timezone, date
 import hashlib
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
-from .packager import verify_archive
+from .packager import STREAM_CHUNK_SIZE, hash_file_chunked, verify_archive
 import io
 import json
 import os
@@ -25,6 +25,48 @@ import tempfile
 from typing import Any, Dict, List, Optional, Tuple
 import uuid
 from zipfile import ZipFile, ZipInfo, ZIP_STORED
+
+
+def _archive_master_entries(archive_or_path) -> List[str]:
+    if isinstance(archive_or_path, ZipFile):
+        return sorted(n for n in archive_or_path.namelist() if n.startswith("masters/") and n.endswith(".enc"))
+    with ZipFile(archive_or_path, "r") as zf:
+        return sorted(n for n in zf.namelist() if n.startswith("masters/") and n.endswith(".enc"))
+
+
+def _atomic_write_json(path: Path, data: Dict[str, Any]):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False, mode="w", encoding="utf-8") as tmp:
+        tmp_path = Path(tmp.name)
+        try:
+            json.dump(data, tmp, indent=2, sort_keys=True)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        except BaseException:
+            tmp_path.unlink(missing_ok=True)
+            raise
+    try:
+        os.replace(tmp_path, path)
+    finally:
+        tmp_path.unlink(missing_ok=True)
+
+
+def _atomic_copy_file(src: Path, dst: Path):
+    dst.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.NamedTemporaryFile(dir=dst.parent, delete=False) as staged:
+        temp_path = Path(staged.name)
+        try:
+            with src.open("rb") as src_fh:
+                shutil.copyfileobj(src_fh, staged, length=STREAM_CHUNK_SIZE)
+            staged.flush()
+            os.fsync(staged.fileno())
+        except BaseException:
+            temp_path.unlink(missing_ok=True)
+            raise
+    try:
+        os.replace(temp_path, dst)
+    finally:
+        temp_path.unlink(missing_ok=True)
 
 
 def _is_path_read_only(file_path: Path) -> bool:
@@ -131,9 +173,28 @@ class ZavDecoderClient:
         self.storage_dir.mkdir(parents=True, exist_ok=True)
         self.managed_copies_dir = self.storage_dir / "managed_copies"
         self.managed_copies_dir.mkdir(exist_ok=True)
+        self.package_state_dir = self.storage_dir / "package_state"
+        self.package_state_dir.mkdir(exist_ok=True)
         self.state: Optional[DecoderState] = None
         self.current_file_path: Optional[Path] = None
+        self.base_full_path: Optional[Path] = None
+        self.active_delta_path: Optional[Path] = None
         self.cover_cache: Dict[str, bytes] = {} # ISRC -> artwork bytes
+
+    def _pkg_state_dir(self, package_id: str) -> Path:
+        safe_id = hashlib.sha256(package_id.encode("utf-8")).hexdigest()
+        d = self.package_state_dir / safe_id
+        d.mkdir(parents=True, exist_ok=True)
+        return d
+
+    def get_package_state(self, package_id: str) -> Optional[Dict[str, Any]]:
+        sf = self._pkg_state_dir(package_id) / "state.json"
+        if not sf.is_file():
+            return None
+        try:
+            return json.loads(sf.read_text(encoding="utf-8"))
+        except Exception:
+            return None
     
     def _verify_signature(self, data, kid, signature):
         if kid not in self.trusted_keys:
@@ -149,14 +210,37 @@ class ZavDecoderClient:
         auth_user_id: Optional[str] = None, is_read_only: bool = False
     ) -> DecoderState:
         """Opens a ZAV package. Enforces offline security and online live verification."""
-        self.current_file_path = file_path
-        with ZipFile(file_path, "r") as z:
+        self.current_file_path = Path(file_path)
+        with ZipFile(self.current_file_path, "r") as z:
             verification = verify_archive(z, self._verify_signature)
             manifest = verification["manifest"]
+            base_masters = _archive_master_entries(z)
 
         package_id = manifest["package_id"]
-        local_revision = manifest["revision"]
+        local_revision = int(manifest["revision"])
         profile = manifest.get("profile", "")
+        if base_masters:
+            self.base_full_path = self.current_file_path
+
+        # Restore previously applied verified delta overlay across cold restarts without losing Full masters!
+        saved_state = self.get_package_state(package_id)
+        if (
+            saved_state
+            and base_masters
+            and saved_state.get("active_delta_path")
+            and int(saved_state.get("active_revision") or 0) > local_revision
+        ):
+            delta_p = Path(saved_state["active_delta_path"])
+            if delta_p.is_file():
+                with ZipFile(delta_p, "r") as dz:
+                    d_ver = verify_archive(dz, self._verify_signature)
+                if (
+                    d_ver["is_valid"]
+                    and d_ver["manifest"].get("package_id") == package_id
+                    and int(d_ver["manifest"].get("revision") or 0) == int(saved_state["active_revision"])
+                ):
+                    local_revision = int(saved_state["active_revision"])
+                    self.active_delta_path = delta_p
         
         # Check forward compatibility of decoder
         if profile.startswith("zav-future-unsupported"):
@@ -198,11 +282,12 @@ class ZavDecoderClient:
             )
             return self.state
         
-        if status_info["status"] == "unknown_package":
+        if status_info.get("status") not in ("current", "update_available", "revoked"):
             self.state = DecoderState(package_id, local_revision, True, bool(auth_user_id), auth_user_id,
-                                      False, False, "public", display_status="Unknown package")
+                                      False, False, "public", display_status="Unknown package",
+                                      diagnostics=f"Unrecognized issuer status: {status_info.get('status')}")
             return self.state
-        if status_info["is_revoked"]:
+        if status_info.get("is_revoked") or status_info.get("status") == "revoked":
             self.state = DecoderState(
                 package_id=package_id, local_revision=local_revision,
                 is_online=True, is_authenticated=bool(auth_user_id),
@@ -243,67 +328,155 @@ class ZavDecoderClient:
         is_read_only: bool,
         interrupt_after_bytes: Optional[int] = None,
     ) -> Path:
-        """Performs atomic differential or chunked Range-resumable update, or creates a managed
-        copy in local writable storage when the source file or directory is read-only."""
+        """Performs atomic differential or chunked Range-resumable update.
+        CRITICAL MASTER PRESERVATION INVARIANT:
+          - If the currently open archive is a Full package (contains masters/*.enc) and the incoming
+            update is a Delta (0 masters), NEVER overwrite the Full archive! Store the verified Delta
+            separately under package_state/<hash>/deltas/rev<N>.zavdelta and persist rollback-safe
+            state.json pointing to BOTH the untouched base Full and the active Delta revision.
+          - Always verify package_id, revision, cryptographic signature, v2 integrity, and expected
+            SHA-256 digest before activating any update."""
         effective_ro = bool(is_read_only) or _is_path_read_only(self.current_file_path)
         safe_id = hashlib.sha256(package_id.encode()).hexdigest()
-        target_dest = (
-            self.managed_copies_dir / f"{safe_id}_rev{to_rev}.zav"
-            if effective_ro
-            else self.current_file_path
-        )
+        pkg_dir = self._pkg_state_dir(package_id)
+        deltas_dir = pkg_dir / "deltas"
+        backups_dir = pkg_dir / "backups"
+        deltas_dir.mkdir(exist_ok=True)
+        backups_dir.mkdir(exist_ok=True)
+
+        base_masters = _archive_master_entries(self.current_file_path) if self.current_file_path and self.current_file_path.is_file() else []
+        base_has_masters = len(base_masters) > 0
         part_path = self.managed_copies_dir / f"{safe_id}_rev{to_rev}.part"
 
+        status_before = self.resolver.check_status(package_id, from_rev)
+        expected_sha = status_before.get("latest_package_sha256") if int(status_before.get("latest_revision") or 0) == int(to_rev) else None
+
         if hasattr(self.resolver, "download_update_resumable"):
-            # Chunked streaming download with HTTP Range resume on .part file (O(chunk_size) RAM!)
-            self.resolver.download_update_resumable(
+            dl_info = self.resolver.download_update_resumable(
                 package_id,
                 from_rev,
                 to_rev,
                 part_path,
                 interrupt_after_bytes=interrupt_after_bytes,
             )
+            actual_sha = dl_info["sha256"]
+            if expected_sha and actual_sha != expected_sha:
+                part_path.unlink(missing_ok=True)
+                raise ValueError(f"Update SHA-256 digest mismatch: {actual_sha} != {expected_sha}")
             with ZipFile(part_path, "r") as archive:
                 checked = verify_archive(archive, self._verify_signature)
+                incoming_masters = _archive_master_entries(archive)
             target_manifest = checked["manifest"]
             status = self.resolver.check_status(package_id, to_rev)
             if (
                 not checked["is_valid"]
-                or target_manifest["package_id"] != package_id
-                or int(target_manifest["revision"]) != int(to_rev)
-                or status["status"] != "current"
+                or target_manifest.get("package_id") != package_id
+                or int(target_manifest.get("revision", -1)) != int(to_rev)
+                or status.get("status") != "current"
+                or status.get("is_revoked")
             ):
                 part_path.unlink(missing_ok=True)
-                raise ValueError("Update identity, revision or signature mismatch")
-            # Atomic swap into target_dest (copy across filesystems safely via staged temp file)
-            with tempfile.NamedTemporaryFile(dir=target_dest.parent, delete=False) as staged:
-                temp_path = Path(staged.name)
-                try:
-                    with part_path.open("rb") as src_fh:
-                        shutil.copyfileobj(src_fh, staged, length=256 * 1024)
-                    staged.flush()
-                    os.fsync(staged.fileno())
-                except BaseException:
-                    temp_path.unlink(missing_ok=True)
-                    raise
-            try:
-                os.replace(temp_path, target_dest)
+                raise ValueError("Update identity, revision, digest or signature mismatch")
+
+            incoming_is_delta = (len(incoming_masters) == 0)
+            if base_has_masters and incoming_is_delta:
+                # PRESERVE FULL ARCHIVE INTACT! Store delta separately and record rollback-safe state.
+                delta_dest = deltas_dir / f"rev{to_rev}.zavdelta"
+                _atomic_copy_file(part_path, delta_dest)
                 part_path.unlink(missing_ok=True)
-            finally:
-                temp_path.unlink(missing_ok=True)
+
+                base_full = self.base_full_path or self.current_file_path
+                base_sha = hash_file_chunked(base_full)
+                prev_state = self.get_package_state(package_id) or {}
+                history = list(prev_state.get("history") or [])
+                if not history:
+                    history.append({
+                        "revision": int(from_rev),
+                        "archive_path": str(base_full),
+                        "sha256": base_sha,
+                        "kind": "base_full",
+                    })
+                history.append({
+                    "revision": int(to_rev),
+                    "archive_path": str(delta_dest),
+                    "sha256": actual_sha,
+                    "kind": "delta",
+                })
+                _atomic_write_json(pkg_dir / "state.json", {
+                    "package_id": package_id,
+                    "base_full_path": str(base_full),
+                    "base_full_revision": int(history[0]["revision"]),
+                    "base_full_sha256": base_sha,
+                    "base_master_entries": base_masters,
+                    "active_revision": int(to_rev),
+                    "active_delta_path": str(delta_dest),
+                    "active_delta_sha256": actual_sha,
+                    "history": history,
+                })
+                self.base_full_path = base_full
+                self.active_delta_path = delta_dest
+                # Keep current_file_path pointing to the preserved Full archive!
+                self.current_file_path = base_full
+                return delta_dest
+
+            target_dest = (
+                self.managed_copies_dir / f"{safe_id}_rev{to_rev}.zav"
+                if effective_ro
+                else self.current_file_path
+            )
+            if not effective_ro and self.current_file_path and self.current_file_path.is_file():
+                _atomic_copy_file(self.current_file_path, backups_dir / f"rev{from_rev}.backup")
+            _atomic_copy_file(part_path, target_dest)
+            part_path.unlink(missing_ok=True)
             self.current_file_path = target_dest
+            if incoming_masters:
+                self.base_full_path = target_dest
+                self.active_delta_path = None
             return target_dest
 
         # Fallback path for in-memory mock resolvers (BT08/BT09)
         delta_bytes = self.resolver.get_update_payload(package_id, from_rev, to_rev)
+        actual_sha = hashlib.sha256(delta_bytes).hexdigest()
+        if expected_sha and actual_sha != expected_sha:
+            raise ValueError(f"Update SHA-256 digest mismatch: {actual_sha} != {expected_sha}")
 
         with ZipFile(io.BytesIO(delta_bytes)) as archive:
             checked = verify_archive(archive, self._verify_signature)
+            incoming_masters = _archive_master_entries(archive)
         target_manifest = checked["manifest"]
         status = self.resolver.check_status(package_id, to_rev)
-        if (not checked["is_valid"] or target_manifest["package_id"] != package_id
-                or target_manifest["revision"] != to_rev or status["status"] != "current"):
+        if (not checked["is_valid"] or target_manifest.get("package_id") != package_id
+                or int(target_manifest.get("revision", -1)) != int(to_rev) or status.get("status") != "current"):
             raise ValueError("Update identity, revision or signature mismatch")
+
+        if base_has_masters and len(incoming_masters) == 0:
+            delta_dest = deltas_dir / f"rev{to_rev}.zavdelta"
+            delta_dest.write_bytes(delta_bytes)
+            base_full = self.base_full_path or self.current_file_path
+            base_sha = hash_file_chunked(base_full)
+            _atomic_write_json(pkg_dir / "state.json", {
+                "package_id": package_id,
+                "base_full_path": str(base_full),
+                "base_full_revision": int(from_rev),
+                "base_full_sha256": base_sha,
+                "base_master_entries": base_masters,
+                "active_revision": int(to_rev),
+                "active_delta_path": str(delta_dest),
+                "active_delta_sha256": actual_sha,
+                "history": [
+                    {"revision": int(from_rev), "archive_path": str(base_full), "sha256": base_sha, "kind": "base_full"},
+                    {"revision": int(to_rev), "archive_path": str(delta_dest), "sha256": actual_sha, "kind": "delta"},
+                ],
+            })
+            self.base_full_path = base_full
+            self.active_delta_path = delta_dest
+            return delta_dest
+
+        target_dest = (
+            self.managed_copies_dir / f"{safe_id}_rev{to_rev}.zav"
+            if effective_ro
+            else self.current_file_path
+        )
         with tempfile.NamedTemporaryFile(dir=target_dest.parent, delete=False) as staged:
             temp_path = Path(staged.name)
             try:
@@ -319,6 +492,38 @@ class ZavDecoderClient:
             temp_path.unlink(missing_ok=True)
         self.current_file_path = target_dest
         return target_dest
+
+    def rollback_update(self, package_id: str) -> Dict[str, Any]:
+        """Rolls back the latest delta revision while verifying the preserved Full base archive
+        and its encrypted master entries remain 100% intact."""
+        pkg_dir = self._pkg_state_dir(package_id)
+        state = self.get_package_state(package_id)
+        if not state or len(state.get("history") or []) < 2:
+            raise ValueError(f"No prior revision available to roll back for {package_id}")
+        history = list(state["history"])
+        removed = history.pop()
+        prev = history[-1]
+        base_full = Path(state["base_full_path"])
+        if not base_full.is_file() or hash_file_chunked(base_full) != state["base_full_sha256"]:
+            raise ValueError("Base Full archive digest mismatch during rollback")
+        state["history"] = history
+        state["active_revision"] = int(prev["revision"])
+        state["active_delta_path"] = None if prev["kind"] == "base_full" else prev["archive_path"]
+        state["active_delta_sha256"] = None if prev["kind"] == "base_full" else prev["sha256"]
+        _atomic_write_json(pkg_dir / "state.json", state)
+        self.current_file_path = base_full
+        self.base_full_path = base_full
+        self.active_delta_path = Path(state["active_delta_path"]) if state["active_delta_path"] else None
+        if self.state and self.state.package_id == package_id:
+            self.state.local_revision = int(prev["revision"])
+        return {
+            "package_id": package_id,
+            "rolled_back_from": int(removed["revision"]),
+            "active_revision": int(prev["revision"]),
+            "base_full_path": str(base_full),
+            "base_full_sha256": state["base_full_sha256"],
+            "base_master_entries": state.get("base_master_entries", []),
+        }
 
     def poll_playback_guard(
         self,

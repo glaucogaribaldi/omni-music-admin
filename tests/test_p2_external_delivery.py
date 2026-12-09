@@ -878,6 +878,16 @@ class P2ExternalDeliveryPilotTests(unittest.TestCase):
         self.assertTrue(out_upd["is_signature_valid"])
         self.assertTrue(out_upd["updated"])
         self.assertEqual(out_upd["revision"], 2)
+        self.assertTrue(out_upd["base_full_preserved"])
+        self.assertEqual(out_upd["base_master_entries"], ["masters/R-DS-MASTER.wav.enc"])
+        self.assertIsNotNone(out_upd["delta_path"])
+        # CRITICAL P0 ASSERTION: Full .zav on disk STILL has the encrypted master intact byte-for-byte!
+        self.assertEqual(hash_file_chunked(local_priv), hash_file_chunked(self.priv_r1_path))
+        with ZipFile(local_priv, "r") as zchk:
+            self.assertIn("masters/R-DS-MASTER.wav.enc", zchk.namelist())
+        with ZipFile(Path(out_upd["delta_path"]), "r") as zd:
+            self.assertEqual(json.loads(zd.read("manifest.json"))["revision"], 2)
+            self.assertEqual([n for n in zd.namelist() if n.startswith("masters/") and n.endswith(".enc")], [])
 
         # 5. Rectification / Dispute Loop:
         #    Open dispute room (10% contested share on W-DS-001 IT June 2026) -> post accounting line
