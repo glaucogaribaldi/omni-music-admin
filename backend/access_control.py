@@ -363,9 +363,12 @@ def resolve_acting_subject(
 
 
 def get_active_subject_ids(
-    conn: sqlite3.Connection, user_auth: dict, client_id: Optional[str] = None
+    conn: sqlite3.Connection,
+    user_auth: dict,
+    client_id: Optional[str] = None,
+    on_date: Optional[str] = None,
 ) -> Set[str]:
-    reps = get_user_representations(conn, user_auth["user_id"], client_id)
+    reps = get_user_representations(conn, user_auth["user_id"], client_id, on_date=on_date)
     return {r["soggetto_id"] for r in reps}
 
 

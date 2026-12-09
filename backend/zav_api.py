@@ -659,7 +659,6 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
         domain = (qs.get("domain", [""])[0] or "").strip() or None
         currency = (qs.get("currency", ["EUR"])[0] or "EUR").strip().upper()
         claimed_subj = (handler.headers.get("X-OMA-Subject") or qs.get("subject_id", [""])[0] or "").strip() or None
-        on_date = (qs.get("on_date", [""])[0] or "").strip() or None
         try:
             kind, content, meta = authorize_and_read_private_resource(
                 conn=conn,
@@ -675,7 +674,6 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                 domain=domain,
                 currency=currency,
                 claimed_subject=claimed_subj,
-                on_date=on_date,
             )
         except PermissionError as exc:
             handler.send_json({"error": str(exc), "code": "PRIVATE_READ_DENIED"}, 403)
@@ -1234,7 +1232,6 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                     valid_to=(payload.get("valid_to") or "").strip() or None,
                     evidence_sha256=(payload.get("evidence_sha256") or "").strip(),
                     can_subdelegate=bool(payload.get("can_subdelegate", False)),
-                    on_date=(payload.get("on_date") or "").strip() or None,
                 )
                 handler.send_json(res, 201)
                 return True

@@ -1,6 +1,7 @@
 import os
 import unittest
 import json
+from contextlib import closing
 import sqlite3
 import tempfile
 import threading
@@ -210,12 +211,13 @@ class HttpIntegrationLiveTests(unittest.TestCase):
 
         from test_backtest_bt04 import make_wav_pcm
         raw = make_wav_pcm()
-        with sqlite3.connect(self.db_path) as db:
+        with closing(sqlite3.connect(self.db_path)) as db:
             tracks = db.execute("SELECT registrazione_id FROM tracklist WHERE uscita_id='U-00001'").fetchall()
             for (recording,) in tracks:
                 for capability, territory in (("deliver","FR"),("download_original","WORLDWIDE")):
                     db.execute("INSERT INTO zav_master_permissions VALUES ('C-00001','S-00001',?,?,?,?,NULL,?)",
                                (recording, territory, capability, "2020-01-01", "a"*64))
+            db.commit()
         st_empty, _ = self._http_request("POST", "/api/zav/packages/emit", {
             "package_type": "full", "territory":"FR", "release_ids": ["U-00001"]}, headers=hdr_a)
         self.assertEqual(st_empty, 422)

@@ -18,6 +18,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+from contextlib import closing
 import sqlite3
 import sys
 import tempfile
@@ -573,7 +574,7 @@ class P0RightsholdersAndPrivacyTests(unittest.TestCase):
 
     def test_p0_b2_3_commercial_13_track_threshold_enforcement(self):
         # Test on a clean free tenant with 0 -> 13 -> 14 managed catalog tracks (proving managed catalog enforcement!)
-        with sqlite3.connect(self.db_path) as conn:
+        with closing(sqlite3.connect(self.db_path)) as conn:
             conn.execute("INSERT OR REPLACE INTO zav_client_plans (cliente_id, plan_tier, max_tracks) VALUES ('C-00001', 'free', 13)")
             conn.commit()
         hdr_op = self._hdr("operator@oma.internal")
@@ -590,7 +591,7 @@ class P0RightsholdersAndPrivacyTests(unittest.TestCase):
         self.assertEqual(em14["code"], "PLAN_TRACK_LIMIT_EXCEEDED")
 
         # Upgrade C-00001 to 'pro' paid plan -> 14 tracks now PASSES (201)!
-        with sqlite3.connect(self.db_path) as conn:
+        with closing(sqlite3.connect(self.db_path)) as conn:
             conn.execute("UPDATE zav_client_plans SET plan_tier='pro' WHERE cliente_id='C-00001'")
             conn.commit()
         st_emit14_pro, em14_pro, _ = self._req("POST", "/api/zav/packages/emit", {

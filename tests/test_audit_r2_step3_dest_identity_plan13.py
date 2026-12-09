@@ -19,6 +19,7 @@ import io
 import json
 import os
 from pathlib import Path
+from contextlib import closing
 import sqlite3
 import sys
 import tempfile
@@ -245,7 +246,7 @@ class AuditR2Step3DestinationIdentityAndPlan13Tests(unittest.TestCase):
         self.assertEqual(st_ext, 201, ext)
         self.assertEqual(ext["delivery_profile"], "external_verified")
 
-        with sqlite3.connect(self.db_path) as conn:
+        with closing(sqlite3.connect(self.db_path)) as conn:
             art_path = Path(conn.execute(
                 "SELECT file_path FROM zav_package_artifacts WHERE package_id='ZAV-R2S3-VERIFIED' AND revision=1"
             ).fetchone()[0])
@@ -302,7 +303,7 @@ class AuditR2Step3DestinationIdentityAndPlan13Tests(unittest.TestCase):
         self.assertEqual(err13["paid_from_tracks"], 13)
 
         # With 13 tracks present in catalog -> even 1-track partial package emit BLOCKED 403!
-        with sqlite3.connect(self.db_path) as conn:
+        with closing(sqlite3.connect(self.db_path)) as conn:
             conn.execute(
                 """INSERT INTO recordings (
                     registrazione_id, catalogo_id, cliente_id, isrc_original, isrc_normalized,
@@ -320,7 +321,7 @@ class AuditR2Step3DestinationIdentityAndPlan13Tests(unittest.TestCase):
         self.assertEqual(em13["code"], "PLAN_TRACK_LIMIT_EXCEEDED")
 
         # Upgrade to Pro -> 13-track catalog emit & 14th track ingestion both SUCCEED (201)!
-        with sqlite3.connect(self.db_path) as conn:
+        with closing(sqlite3.connect(self.db_path)) as conn:
             conn.execute("INSERT OR REPLACE INTO zav_client_plans (cliente_id, plan_tier, max_tracks) VALUES ('C-FREE-DEF', 'pro', 12)")
             conn.commit()
         self.assertEqual(self._req("POST", "/api/zav/packages/emit", {

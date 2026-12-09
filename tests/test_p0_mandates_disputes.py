@@ -18,6 +18,7 @@ Verifies over live loopback HTTP + full cold server restart:
 import json
 import os
 from pathlib import Path
+from contextlib import closing
 import sqlite3
 import sys
 import tempfile
@@ -345,7 +346,7 @@ class P0MandatesAndDisputesTests(unittest.TestCase):
             201,
         )
         # Now give S-COCLAIM premium temporarily to attempt forbidden further sub-delegation of GRT-B4-BE-NOSUB -> MUST FAIL 403!
-        with sqlite3.connect(self.db_path) as c:
+        with closing(sqlite3.connect(self.db_path)) as c:
             c.execute("UPDATE zav_account_representations SET premium=1 WHERE user_id='coclaim@oma.internal'")
             c.commit()
         self.assertEqual(

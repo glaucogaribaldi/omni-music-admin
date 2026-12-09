@@ -15,6 +15,7 @@ Astra Audit Remediation — Step 1 Acceptance & Rejection Suite:
 import json
 import os
 from pathlib import Path
+from contextlib import closing
 import sqlite3
 import sys
 import tempfile
@@ -441,7 +442,7 @@ class AuditStep1IdentityAndPlan13Tests(unittest.TestCase):
         }, headers=hdr_free)
         self.assertEqual(st_r12, 201, r12)
 
-        with sqlite3.connect(self.db_path) as conn:
+        with closing(sqlite3.connect(self.db_path)) as conn:
             conn.execute(
                 "INSERT INTO tracklist (cliente_id, uscita_id, disco, posizione, registrazione_id) VALUES ('C-FREE-13', 'U-F13-ALBUM', 1, 12, ?)",
                 (rec12_id,),
@@ -476,7 +477,7 @@ class AuditStep1IdentityAndPlan13Tests(unittest.TestCase):
         self.assertEqual(err_r13["projected_catalog_tracks"], 13)
 
         # ---- 13 MANAGED TRACKS IN CATALOG: EVEN A 1-TRACK PARTIAL PACKAGE MUST BE BLOCKED ON FREE! ----
-        with sqlite3.connect(self.db_path) as conn:
+        with closing(sqlite3.connect(self.db_path)) as conn:
             conn.execute(
                 """INSERT INTO recordings (
                     registrazione_id, catalogo_id, cliente_id, isrc_original, isrc_normalized,
@@ -505,7 +506,7 @@ class AuditStep1IdentityAndPlan13Tests(unittest.TestCase):
         self.assertEqual(em13_part["package_track_count"], 1)
 
         # ---- UPGRADE TO PRO: PARTIAL EMIT + NEW TRACK INGESTION BOTH SUCCEED ----
-        with sqlite3.connect(self.db_path) as conn:
+        with closing(sqlite3.connect(self.db_path)) as conn:
             conn.execute("UPDATE zav_client_plans SET plan_tier='pro' WHERE cliente_id='C-FREE-13'")
             conn.commit()
 

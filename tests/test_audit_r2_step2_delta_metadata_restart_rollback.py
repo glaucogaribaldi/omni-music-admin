@@ -21,6 +21,7 @@ import json
 import math
 import os
 from pathlib import Path
+from contextlib import closing
 import sqlite3
 import struct
 import subprocess
@@ -243,7 +244,7 @@ class AuditR2Step2DeltaMetadataRestartRollbackTests(unittest.TestCase):
 
         # Mutate ALL FOUR public metadata items before emitting Delta R2:
         # 1) Title (release + recording)
-        with sqlite3.connect(self.db_path) as conn:
+        with closing(sqlite3.connect(self.db_path)) as conn:
             conn.execute("UPDATE releases SET titolo='Updated R2 Remastered Single' WHERE uscita_id='U-R2M-01'")
             conn.execute("UPDATE recordings SET titolo='Updated R2 Remastered Track' WHERE registrazione_id='R-R2M-01'")
             conn.commit()

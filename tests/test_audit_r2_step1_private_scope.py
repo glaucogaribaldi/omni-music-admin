@@ -22,6 +22,7 @@ Verifies over live loopback HTTP on Schema v12:
      - After explicit revocation -> op1 inside window -> 403 DENIED.
      - Wildcard 'ALL' resource_key -> 422; non-admin grant attempt -> 403.
 """
+from datetime import datetime, timezone
 import base64
 import hashlib
 import json
@@ -41,6 +42,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "backend"))
 
 from auth import hash_password
+import contracts_accounting
 from migrate_catalog import migrate_copy
 import server
 from server import OMARequestHandler
@@ -140,6 +142,7 @@ class AuditR2Step1PrivateScopeTests(unittest.TestCase):
 
     @classmethod
     def tearDownClass(cls):
+        contracts_accounting.set_server_utc_clock(None)
         cls.srv.shutdown()
         cls.srv.server_close()
         os.environ.pop("OMA_CONFIG_DIR", None)
@@ -241,163 +244,175 @@ class AuditR2Step1PrivateScopeTests(unittest.TestCase):
                 "action": "accept", "agreement_id": aid, "version": 1, "on_date": "2026-01-10",
             }, headers=hdr_b)[0], 200)
 
-        # ---- CHECK A: S-MANDATARY BOUNDARY MATRIX ON CONTRACTS (on_date=2026-06-15) ----
-        # 1) Exact match (W-R2-01, publishing_admin, FR, 2026) -> 200 ALLOWED!
-        st_ok, raw_ok = self._req(
-            "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2026&version=1&territory=FR&on_date=2026-06-15&client=C-00001",
-            headers=hdr_m,
-        )
-        self.assertEqual(st_ok, 200, raw_ok)
-        self.assertEqual(raw_ok, b"%PDF-1.7 WORK1 FR 2026 PUB")
+        def _set_server_utc(iso_ts: str):
+            dt = datetime.fromisoformat(iso_ts.replace("Z", "+00:00")).astimezone(timezone.utc)
+            contracts_accounting.set_server_utc_clock(lambda _dt=dt: _dt)
 
-        # 2) Same parties, DIFFERENT WORK (W-R2-02) -> 403 DENIED!
-        st_w2, err_w2 = self._req(
-            "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W2-FR-2026&version=1&territory=FR&on_date=2026-06-15&client=C-00001",
-            headers=hdr_m,
-        )
-        self.assertEqual(st_w2, 403, err_w2)
+        try:
+            # ---- CHECK A: S-MANDATARY BOUNDARY MATRIX ON CONTRACTS (SERVER UTC = 2026-06-15) ----
+            _set_server_utc("2026-06-15T12:00:00Z")
+            # 1) Exact match (W-R2-01, publishing_admin, FR, 2026) -> 200 ALLOWED!
+            st_ok, raw_ok = self._req(
+                "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2026&version=1&territory=FR&client=C-00001",
+                headers=hdr_m,
+            )
+            self.assertEqual(st_ok, 200, raw_ok)
+            self.assertEqual(raw_ok, b"%PDF-1.7 WORK1 FR 2026 PUB")
 
-        # 3) Same work, DIFFERENT TERRITORY (IT) -> 403 DENIED!
-        st_it, err_it = self._req(
-            "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-IT-2026&version=1&territory=IT&on_date=2026-06-15&client=C-00001",
-            headers=hdr_m,
-        )
-        self.assertEqual(st_it, 403, err_it)
+            # 2) Same parties, DIFFERENT WORK (W-R2-02) -> 403 DENIED!
+            st_w2, err_w2 = self._req(
+                "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W2-FR-2026&version=1&territory=FR&client=C-00001",
+                headers=hdr_m,
+            )
+            self.assertEqual(st_w2, 403, err_w2)
 
-        # 4) Same work & FR, DIFFERENT RIGHT (synchronization) -> 403 DENIED!
-        st_sy, err_sy = self._req(
-            "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-SYNC-26&version=1&territory=FR&on_date=2026-06-15&client=C-00001",
-            headers=hdr_m,
-        )
-        self.assertEqual(st_sy, 403, err_sy)
+            # 3) Same work, DIFFERENT TERRITORY (IT) -> 403 DENIED!
+            st_it, err_it = self._req(
+                "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-IT-2026&version=1&territory=IT&client=C-00001",
+                headers=hdr_m,
+            )
+            self.assertEqual(st_it, 403, err_it)
 
-        # 5) Same work & FR & right, OUTSIDE MANDATE PERIOD (2027) -> 403 DENIED!
-        st_p27, err_p27 = self._req(
-            "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2027&version=1&territory=FR&on_date=2026-06-15&client=C-00001",
-            headers=hdr_m,
-        )
-        self.assertEqual(st_p27, 403, err_p27)
+            # 4) Same work & FR, DIFFERENT RIGHT (synchronization) -> 403 DENIED!
+            st_sy, err_sy = self._req(
+                "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-SYNC-26&version=1&territory=FR&client=C-00001",
+                headers=hdr_m,
+            )
+            self.assertEqual(st_sy, 403, err_sy)
 
-        # 6) Valid contract queried AFTER mandate expiry (on_date=2027-01-02) -> 403 DENIED!
-        st_exp, err_exp = self._req(
-            "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2026&version=1&territory=FR&on_date=2027-01-02&client=C-00001",
-            headers=hdr_m,
-        )
-        self.assertEqual(st_exp, 403, err_exp)
+            # 5) Same work & FR & right, OUTSIDE MANDATE PERIOD (2027) -> 403 DENIED!
+            st_p27, err_p27 = self._req(
+                "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2027&version=1&territory=FR&client=C-00001",
+                headers=hdr_m,
+            )
+            self.assertEqual(st_p27, 403, err_p27)
 
-        # Direct party S-BETA STILL reads ALL 5 contracts (including AGR-W2-FR-2026) cleanly (200)
-        st_b_w2, raw_b_w2 = self._req(
-            "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W2-FR-2026&version=1&client=C-00001",
-            headers=hdr_b,
-        )
-        self.assertEqual(st_b_w2, 200)
-        self.assertEqual(raw_b_w2, b"%PDF-1.7 WORK2 FR 2026 PUB SECRET")
+            # 6) Valid contract queried AFTER mandate expiry (SERVER UTC = 2027-01-02; client spoofed ?on_date=2026-06-15 IGNORED!) -> 403 DENIED!
+            _set_server_utc("2027-01-02T09:00:00Z")
+            st_exp, err_exp = self._req(
+                "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2026&version=1&territory=FR&on_date=2026-06-15&client=C-00001",
+                headers=hdr_m,
+            )
+            self.assertEqual(st_exp, 403, err_exp)
 
-        # ---- CHECK B: MANDATE-SCOPED STATEMENT EXTRACT FILTERING ----
-        for dom, otype, oid, terr, amt, key in (
-            ("publishing", "work", "W-R2-01", "FR", 6000, "r2:w1:fr"),
-            ("publishing", "work", "W-R2-02", "FR", 4000, "r2:w2:fr"),
-            ("publishing", "work", "W-R2-01", "IT", 3000, "r2:w1:it"),
-            ("master", "recording", "R-R2-01", "FR", 5000, "r2:m1:fr"),
-        ):
-            self.assertEqual(self._req("POST", "/api/zav/accounting", {
-                "action": "register_split", "domain": dom, "object_type": otype, "object_id": oid,
-                "soggetto_id": "S-ALPHA", "territory": terr, "share_bps": 10000,
-                "valid_from": "2026-06-01", "valid_to": "2026-06-30",
-            }, headers=hdr_op1)[0], 201)
-            self.assertEqual(self._req("POST", "/api/zav/accounting", {
-                "action": "post_line", "domain": dom, "object_type": otype, "object_id": oid,
-                "territory": terr, "periodo": "2026-06", "usage_date": "2026-06-15",
-                "net_cents": amt, "idempotency_key": key,
-            }, headers=hdr_op1)[0], 201)
+            _set_server_utc("2026-06-15T12:00:00Z")
+            # Direct party S-BETA STILL reads ALL 5 contracts (including AGR-W2-FR-2026) cleanly (200)
+            st_b_w2, raw_b_w2 = self._req(
+                "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W2-FR-2026&version=1&client=C-00001",
+                headers=hdr_b,
+            )
+            self.assertEqual(st_b_w2, 200)
+            self.assertEqual(raw_b_w2, b"%PDF-1.7 WORK2 FR 2026 PUB SECRET")
 
-        # S-MANDATARY querying S-ALPHA's extract sees ONLY W-R2-01 / publishing / FR (6000 cents), NOT W-R2-02 (4000), IT (3000), or master (5000)!
-        st_m_ex, m_ex = self._req(
-            "GET", "/api/zav/private/read?resource_type=statement_extract&resource_id=S-ALPHA&periodo=2026-06&on_date=2026-06-15&client=C-00001",
-            headers=hdr_m,
-        )
-        self.assertEqual(st_m_ex, 200, m_ex)
-        self.assertTrue(m_ex.get("mandate_scoped"))
-        self.assertEqual(m_ex["total_cents"], 6000)
-        self.assertEqual([(a["object_id"], a["domain"], a["territory"]) for a in m_ex["allocations"]], [("W-R2-01", "publishing", "FR")])
+            # ---- CHECK B: MANDATE-SCOPED STATEMENT EXTRACT FILTERING ----
+            for dom, otype, oid, terr, amt, key in (
+                ("publishing", "work", "W-R2-01", "FR", 6000, "r2:w1:fr"),
+                ("publishing", "work", "W-R2-02", "FR", 4000, "r2:w2:fr"),
+                ("publishing", "work", "W-R2-01", "IT", 3000, "r2:w1:it"),
+                ("master", "recording", "R-R2-01", "FR", 5000, "r2:m1:fr"),
+            ):
+                self.assertEqual(self._req("POST", "/api/zav/accounting", {
+                    "action": "register_split", "domain": dom, "object_type": otype, "object_id": oid,
+                    "soggetto_id": "S-ALPHA", "territory": terr, "share_bps": 10000,
+                    "valid_from": "2026-06-01", "valid_to": "2026-06-30",
+                }, headers=hdr_op1)[0], 201)
+                self.assertEqual(self._req("POST", "/api/zav/accounting", {
+                    "action": "post_line", "domain": dom, "object_type": otype, "object_id": oid,
+                    "territory": terr, "periodo": "2026-06", "usage_date": "2026-06-15",
+                    "net_cents": amt, "idempotency_key": key,
+                }, headers=hdr_op1)[0], 201)
 
-        # Requesting unmandated territory (IT), domain (master), or period (2027-01) -> 403 DENIED!
-        self.assertEqual(self._req("GET", "/api/zav/private/read?resource_type=statement_extract&resource_id=S-ALPHA&territory=IT&on_date=2026-06-15&client=C-00001", headers=hdr_m)[0], 403)
-        self.assertEqual(self._req("GET", "/api/zav/private/read?resource_type=statement_extract&resource_id=S-ALPHA&domain=master&on_date=2026-06-15&client=C-00001", headers=hdr_m)[0], 403)
-        self.assertEqual(self._req("GET", "/api/zav/private/read?resource_type=statement_extract&resource_id=S-ALPHA&periodo=2027-01&on_date=2026-06-15&client=C-00001", headers=hdr_m)[0], 403)
+            # S-MANDATARY querying S-ALPHA's extract sees ONLY W-R2-01 / publishing / FR (6000 cents), NOT W-R2-02 (4000), IT (3000), or master (5000)!
+            st_m_ex, m_ex = self._req(
+                "GET", "/api/zav/private/read?resource_type=statement_extract&resource_id=S-ALPHA&periodo=2026-06&client=C-00001",
+                headers=hdr_m,
+            )
+            self.assertEqual(st_m_ex, 200, m_ex)
+            self.assertTrue(m_ex.get("mandate_scoped"))
+            self.assertEqual(m_ex["total_cents"], 6000)
+            self.assertEqual([(a["object_id"], a["domain"], a["territory"]) for a in m_ex["allocations"]], [("W-R2-01", "publishing", "FR")])
 
-        # ---- CHECK C: TWO OPERATORS (op1, op2) + TEMPORARY SINGLE-DOCUMENT OWNER EXCEPTION ----
-        # Neither op1 nor op2 can read either contract without an exception
-        self.assertEqual(self._req("GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2026&version=1&on_date=2026-06-15&client=C-00001", headers=hdr_op1)[0], 403)
-        self.assertEqual(self._req("GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2026&version=1&on_date=2026-06-15&client=C-00001", headers=hdr_op2)[0], 403)
+            # Requesting unmandated territory (IT), domain (master), or period (2027-01) -> 403 DENIED!
+            self.assertEqual(self._req("GET", "/api/zav/private/read?resource_type=statement_extract&resource_id=S-ALPHA&territory=IT&client=C-00001", headers=hdr_m)[0], 403)
+            self.assertEqual(self._req("GET", "/api/zav/private/read?resource_type=statement_extract&resource_id=S-ALPHA&domain=master&client=C-00001", headers=hdr_m)[0], 403)
+            self.assertEqual(self._req("GET", "/api/zav/private/read?resource_type=statement_extract&resource_id=S-ALPHA&periodo=2027-01&client=C-00001", headers=hdr_m)[0], 403)
 
-        # Rejection: non-Global-Admin cannot grant exceptions (403)
-        self.assertEqual(self._req("POST", "/api/zav/private/exceptions", {
-            "action": "grant", "beneficiary_user_id": "op1@oma.internal",
-            "resource_type": "agreement_document", "resource_key": "AGR-W1-FR-2026@v1",
-            "valid_from": "2026-06-01T00:00:00Z", "expires_at": "2026-06-30T23:59:59Z", "reason": "Self grant",
-        }, headers=hdr_op1)[0], 403)
+            # ---- CHECK C: TWO OPERATORS (op1, op2) + TEMPORARY SINGLE-DOCUMENT OWNER EXCEPTION ----
+            # Neither op1 nor op2 can read either contract without an exception
+            self.assertEqual(self._req("GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2026&version=1&client=C-00001", headers=hdr_op1)[0], 403)
+            self.assertEqual(self._req("GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2026&version=1&client=C-00001", headers=hdr_op2)[0], 403)
 
-        # Rejection: wildcard 'ALL' resource_key forbidden (422) & expires_at < valid_from forbidden (422)
-        self.assertEqual(self._req("POST", "/api/zav/private/exceptions", {
-            "action": "grant", "beneficiary_user_id": "op1@oma.internal",
-            "resource_type": "agreement_document", "resource_key": "ALL",
-            "valid_from": "2026-06-01T00:00:00Z", "expires_at": "2026-06-30T23:59:59Z", "reason": "Wildcard attempt",
-        }, headers=hdr_g)[0], 422)
-        self.assertEqual(self._req("POST", "/api/zav/private/exceptions", {
-            "action": "grant", "beneficiary_user_id": "op1@oma.internal",
-            "resource_type": "agreement_document", "resource_key": "AGR-W1-FR-2026@v1",
-            "valid_from": "2026-06-30T00:00:00Z", "expires_at": "2026-06-01T00:00:00Z", "reason": "Backwards dates",
-        }, headers=hdr_g)[0], 422)
+            # Rejection: non-Global-Admin cannot grant exceptions (403)
+            self.assertEqual(self._req("POST", "/api/zav/private/exceptions", {
+                "action": "grant", "beneficiary_user_id": "op1@oma.internal",
+                "resource_type": "agreement_document", "resource_key": "AGR-W1-FR-2026@v1",
+                "valid_from": "2026-06-01T00:00:00Z", "expires_at": "2026-06-30T23:59:59Z", "reason": "Self grant",
+            }, headers=hdr_op1)[0], 403)
 
-        # Giacomo grants temporary single-document exception ONLY to op1 on AGR-W1-FR-2026@v1 (2026-06-01..2026-06-30)
-        st_ge, exc = self._req("POST", "/api/zav/private/exceptions", {
-            "action": "grant", "beneficiary_user_id": "op1@oma.internal",
-            "resource_type": "agreement_document", "resource_key": "AGR-W1-FR-2026@v1",
-            "valid_from": "2026-06-01T00:00:00Z", "expires_at": "2026-06-30T23:59:59Z",
-            "reason": "Time-boxed June audit exception for op1 only",
-        }, headers=hdr_g)
-        self.assertEqual(st_ge, 201, exc)
-        exc_id = exc["exception_id"]
+            # Rejection: wildcard 'ALL' resource_key forbidden (422) & expires_at < valid_from forbidden (422)
+            self.assertEqual(self._req("POST", "/api/zav/private/exceptions", {
+                "action": "grant", "beneficiary_user_id": "op1@oma.internal",
+                "resource_type": "agreement_document", "resource_key": "ALL",
+                "valid_from": "2026-06-01T00:00:00Z", "expires_at": "2026-06-30T23:59:59Z", "reason": "Wildcard attempt",
+            }, headers=hdr_g)[0], 422)
+            self.assertEqual(self._req("POST", "/api/zav/private/exceptions", {
+                "action": "grant", "beneficiary_user_id": "op1@oma.internal",
+                "resource_type": "agreement_document", "resource_key": "AGR-W1-FR-2026@v1",
+                "valid_from": "2026-06-30T00:00:00Z", "expires_at": "2026-06-01T00:00:00Z", "reason": "Backwards dates",
+            }, headers=hdr_g)[0], 422)
 
-        # 1) op1 inside window on AGR-W1-FR-2026@v1 -> 200 ALLOWED!
-        st_o1_ok, raw_o1 = self._req(
-            "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2026&version=1&on_date=2026-06-15&client=C-00001",
-            headers=hdr_op1,
-        )
-        self.assertEqual(st_o1_ok, 200)
-        self.assertEqual(raw_o1, b"%PDF-1.7 WORK1 FR 2026 PUB")
+            # Giacomo grants temporary single-document exception ONLY to op1 on AGR-W1-FR-2026@v1 (2026-06-01..2026-06-30)
+            st_ge, exc = self._req("POST", "/api/zav/private/exceptions", {
+                "action": "grant", "beneficiary_user_id": "op1@oma.internal",
+                "resource_type": "agreement_document", "resource_key": "AGR-W1-FR-2026@v1",
+                "valid_from": "2026-06-01T00:00:00Z", "expires_at": "2026-06-30T23:59:59Z",
+                "reason": "Time-boxed June audit exception for op1 only",
+            }, headers=hdr_g)
+            self.assertEqual(st_ge, 201, exc)
+            exc_id = exc["exception_id"]
 
-        # 2) op2 (DIFFERENT operator) on the SAME document inside the SAME window -> 403 DENIED!
-        st_o2_no, _ = self._req(
-            "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2026&version=1&on_date=2026-06-15&client=C-00001",
-            headers=hdr_op2,
-        )
-        self.assertEqual(st_o2_no, 403)
+            # 1) op1 inside server UTC window (2026-06-15) on AGR-W1-FR-2026@v1 -> 200 ALLOWED!
+            st_o1_ok, raw_o1 = self._req(
+                "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2026&version=1&client=C-00001",
+                headers=hdr_op1,
+            )
+            self.assertEqual(st_o1_ok, 200)
+            self.assertEqual(raw_o1, b"%PDF-1.7 WORK1 FR 2026 PUB")
 
-        # 3) op1 on the SECOND document (AGR-W2-FR-2026@v1) inside the SAME window -> 403 DENIED!
-        st_o1_w2, _ = self._req(
-            "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W2-FR-2026&version=1&on_date=2026-06-15&client=C-00001",
-            headers=hdr_op1,
-        )
-        self.assertEqual(st_o1_w2, 403)
+            # 2) op2 (DIFFERENT operator) on the SAME document inside the SAME window -> 403 DENIED!
+            st_o2_no, _ = self._req(
+                "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2026&version=1&client=C-00001",
+                headers=hdr_op2,
+            )
+            self.assertEqual(st_o2_no, 403)
 
-        # 4) op1 on AGR-W1-FR-2026@v1 AFTER expiry (2026-07-01) -> 403 DENIED!
-        st_o1_exp, _ = self._req(
-            "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2026&version=1&on_date=2026-07-01&client=C-00001",
-            headers=hdr_op1,
-        )
-        self.assertEqual(st_o1_exp, 403)
+            # 3) op1 on the SECOND document (AGR-W2-FR-2026@v1) inside the SAME window -> 403 DENIED!
+            st_o1_w2, _ = self._req(
+                "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W2-FR-2026&version=1&client=C-00001",
+                headers=hdr_op1,
+            )
+            self.assertEqual(st_o1_w2, 403)
 
-        # 5) Immediate revocation by Giacomo -> op1 DENIED (403) even inside original June window!
-        self.assertEqual(self._req("POST", "/api/zav/private/exceptions", {
-            "action": "revoke", "exception_id": exc_id,
-        }, headers=hdr_g)[0], 200)
-        st_o1_rev, _ = self._req(
-            "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2026&version=1&on_date=2026-06-15&client=C-00001",
-            headers=hdr_op1,
-        )
-        self.assertEqual(st_o1_rev, 403)
+            # 4) op1 on AGR-W1-FR-2026@v1 AFTER expiry (SERVER UTC = 2026-07-01, spoofed ?on_date=2026-06-15 IGNORED!) -> 403 DENIED!
+            _set_server_utc("2026-07-01T00:00:01Z")
+            st_o1_exp, _ = self._req(
+                "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2026&version=1&on_date=2026-06-15&client=C-00001",
+                headers=hdr_op1,
+            )
+            self.assertEqual(st_o1_exp, 403)
+
+            # 5) Immediate revocation by Giacomo -> op1 DENIED (403) even when SERVER UTC is back inside June window!
+            _set_server_utc("2026-06-15T12:00:00Z")
+            self.assertEqual(self._req("POST", "/api/zav/private/exceptions", {
+                "action": "revoke", "exception_id": exc_id,
+            }, headers=hdr_g)[0], 200)
+            st_o1_rev, _ = self._req(
+                "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-W1-FR-2026&version=1&client=C-00001",
+                headers=hdr_op1,
+            )
+            self.assertEqual(st_o1_rev, 403)
+        finally:
+            contracts_accounting.set_server_utc_clock(None)
 
 
 if __name__ == "__main__":

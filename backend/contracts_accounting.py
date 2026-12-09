@@ -13,7 +13,7 @@ import os
 from pathlib import Path
 import re
 import sqlite3
-from typing import Any, Dict, List, Optional, Set, Tuple
+from typing import Any, Callable, Dict, List, Optional, Set, Tuple
 import uuid
 from zipfile import ZipFile
 
@@ -33,6 +33,22 @@ from zav.agreements import VALID_FORMS
 from zav.packager import ZavKeyService, ZavPackager, verify_archive
 
 VALID_DOMAINS = ("master", "nr_producer", "nr_aie", "publishing")
+
+_SERVER_UTC_CLOCK: Optional[Callable[[], datetime]] = None
+
+
+def set_server_utc_clock(clock_fn: Optional[Callable[[], datetime]]) -> None:
+    """Server-side controlled UTC clock hook (for deterministic tests only; NEVER exposed to HTTP clients)."""
+    global _SERVER_UTC_CLOCK
+    _SERVER_UTC_CLOCK = clock_fn
+
+
+def get_server_utc_now() -> datetime:
+    """Returns current authoritative server UTC timestamp for ALL authorization decisions."""
+    dt = _SERVER_UTC_CLOCK() if _SERVER_UTC_CLOCK is not None else datetime.now(timezone.utc)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
 
 
 def _docs_root(db_path: str) -> Path:
@@ -1012,7 +1028,7 @@ def grant_private_read_exception(
     if not (expires_at or "").strip():
         raise ValueError("Mandatory expires_at timestamp/date is required")
 
-    now_utc = datetime.now(timezone.utc)
+    now_utc = get_server_utc_now()
     vf_str = (valid_from or now_utc.isoformat()).strip()
     exp_str = expires_at.strip()
     vf_dt = _parse_iso_utc(vf_str)
@@ -1063,7 +1079,7 @@ def revoke_private_read_exception(
     ).fetchone()
     if not row:
         raise ValueError(f"Private read exception {exception_id} not found")
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_iso = get_server_utc_now().isoformat()
     with conn:
         conn.execute(
             """UPDATE zav_private_read_exceptions
@@ -1080,14 +1096,14 @@ def _has_explicit_owner_private_read_approval(
     beneficiary_user_id: str,
     resource_type: str,
     resource_key: str,
-    on_time: Optional[str] = None,
 ) -> bool:
     """Checks for an active, non-expired, non-revoked Global Admin / Owner exception in
-    zav_private_read_exceptions bound STRICTLY to (cliente_id, beneficiary_user_id, resource_type, resource_key).
+    zav_private_read_exceptions bound STRICTLY to (cliente_id, beneficiary_user_id, resource_type, resource_key)
+    against the authoritative SERVER UTC CLOCK (NEVER a client-supplied date).
     NEVER honors wildcard 'ALL' or exceptions granted to another operator or past expires_at."""
     if not beneficiary_user_id or not resource_key or not _has_table(conn, "zav_private_read_exceptions"):
         return False
-    ref_dt = _parse_iso_utc(on_time) if on_time else datetime.now(timezone.utc)
+    ref_dt = get_server_utc_now()
     rows = conn.execute(
         """SELECT valid_from, expires_at FROM zav_private_read_exceptions
            WHERE cliente_id=? AND beneficiary_user_id=? AND resource_type=? AND resource_key=?
@@ -1350,29 +1366,20 @@ def authorize_and_read_private_resource(
     domain: Optional[str] = None,
     currency: str = "EUR",
     claimed_subject: Optional[str] = None,
-    on_date: Optional[str] = None,
 ) -> Tuple[str, Any, Dict[str, Any]]:
-    """Single online authorization gateway for EVERY private document & export:
-      - 'agreement_document': decrypts KEK-wrapped original contract ONLY if caller is:
-          (a) Global Admin (Owner), OR
-          (b) direct party to THAT exact (agreement_id, version), OR
-          (c) holds an active, confirmed administrative mandate explicitly covering THAT exact
-              agreement's object(s), right_type(s), territory, and effective period, OR
-          (d) is the exact named operator beneficiary of an active, non-expired single-resource
-              Owner exception in zav_private_read_exceptions.
-      - 'package_private': decrypts v2 ZAV private section filtered strictly to caller's verified subjects
-        (including deterministic attachment_refs). Unfiltered override requires Global Admin or exact
-        active beneficiary-bound Owner exception.
-      - 'statement_extract': returns multi-domain extract for caller's own subjects, OR strictly
-        mandate-filtered rows for another subject when covered by an active confirmed mandate on
-        object/domain/territory/period, OR full extract for Global Admin / active Owner exception.
-      - 'master_original': returns verified lossless original master ONLY with active download_original grant.
+    """Single online authorization gateway for EVERY private document & export.
+    TIME SEPARATION INVARIANT:
+      - Permission to read NOW (mandate validity, representation validity, temporary owner exception
+        window) is ALWAYS evaluated strictly against the authoritative SERVER UTC CLOCK
+        (get_server_utc_now()). Client-supplied dates NEVER affect authorization.
+      - Historical accounting filters (`periodo`, `domain`, `territory`) apply EXCLUSIVELY to
+        the requested data slice, AFTER authorization NOW succeeds.
     Returns (response_kind: 'binary'|'json', content, headers_or_meta). Audits every allow/deny decision."""
     user_id = user_auth["user_id"]
     is_owner_admin = bool(user_auth.get("is_global_admin"))
-    eff_date = on_date.strip()[:10] if (on_date and on_date.strip()) else date.today().isoformat()
-    date.fromisoformat(eff_date)
-    active_sids = get_active_subject_ids(conn, user_auth, client_id)
+    auth_now_utc = get_server_utc_now()
+    auth_today = auth_now_utc.date().isoformat()
+    active_sids = get_active_subject_ids(conn, user_auth, client_id, on_date=auth_today)
     if claimed_subject:
         if claimed_subject not in active_sids:
             _record_private_read_audit(db_path, client_id, user_id, claimed_subject, resource_type, resource_id, territory, "deny", "Claimed subject not verified for account")
@@ -1402,10 +1409,10 @@ def authorize_and_read_private_resource(
         is_party = bool(scoped_sids.intersection(party_set))
         has_mandate = (
             not is_party
-            and _has_scoped_mandate_for_agreement(conn, client_id, scoped_sids, doc_row, party_set, territory, eff_date)
+            and _has_scoped_mandate_for_agreement(conn, client_id, scoped_sids, doc_row, party_set, territory, auth_today)
         )
         has_owner_exc = operator and _has_explicit_owner_private_read_approval(
-            conn, client_id, user_id, "agreement_document", res_key, on_time=on_date
+            conn, client_id, user_id, "agreement_document", res_key
         )
         if not (is_party or has_mandate or is_owner_admin or has_owner_exc):
             reason_d = (
@@ -1439,7 +1446,7 @@ def authorize_and_read_private_resource(
             raise PermissionError("Package revision is withdrawn")
 
         has_owner_exc = operator and _has_explicit_owner_private_read_approval(
-            conn, client_id, user_id, "package_private", res_key, on_time=on_date
+            conn, client_id, user_id, "package_private", res_key
         )
         unrestricted = is_owner_admin or has_owner_exc
         if not unrestricted and not scoped_sids:
@@ -1521,12 +1528,12 @@ def authorize_and_read_private_resource(
                 target_sids = {req_target}
             else:
                 has_owner_exc = operator and _has_explicit_owner_private_read_approval(
-                    conn, client_id, user_id, "statement_extract", req_target, on_time=on_date
+                    conn, client_id, user_id, "statement_extract", req_target
                 )
                 if is_owner_admin or has_owner_exc:
                     target_sids = {req_target}
                 else:
-                    mandates = _active_mandate_grants_for_subject(conn, client_id, scoped_sids, req_target, eff_date)
+                    mandates = _active_mandate_grants_for_subject(conn, client_id, scoped_sids, req_target, auth_today)
                     if not _mandate_covers_statement_query(mandates, domain, territory, periodo):
                         reason_s = (
                             f"Operator cross-subject statement read for {req_target} requires active beneficiary-bound owner approval or scoped mandate"
@@ -1572,7 +1579,7 @@ def authorize_and_read_private_resource(
     # 4. Lossless Master Original Download
     if resource_type == "master_original":
         req_terr = (territory or "WORLDWIDE").strip().upper()
-        if not permits_master(conn, user_id, client_id, resource_id, req_terr, "download_original"):
+        if not permits_master(conn, user_id, client_id, resource_id, req_terr, "download_original", on_date=auth_today):
             _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, resource_id, req_terr, "deny", "Missing download_original permission")
             raise PermissionError(f"Missing download_original master permission on {resource_id} in {req_terr}")
         asset = current(conn, "recording", resource_id, client_id, "audio")
