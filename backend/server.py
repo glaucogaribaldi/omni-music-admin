@@ -161,8 +161,14 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                 return
             client_filter = qs.get('cliente_id', [None])[0] or qs.get('client', [None])[0] or self.headers.get('X-OMA-Client')
             allow_scoped = any(path.startswith(pref) for pref in self.SCOPED_GET_PREFIXES)
+            is_free_identity_get = (path == "/api/zav/identity/applications")
             try:
-                user_auth = self.check_auth(conn, require_write=False, target_client=client_filter, allow_scoped_partner=allow_scoped)
+                user_auth = self.check_auth(
+                    conn,
+                    require_write=False,
+                    target_client=None if is_free_identity_get else client_filter,
+                    allow_scoped_partner=(allow_scoped or is_free_identity_get),
+                )
             except PermissionError as pe:
                 self.send_json({'error': str(pe), 'code': 'AUTH_REQUIRED'}, 401)
                 return
@@ -858,8 +864,8 @@ class OMARequestHandler(BaseHTTPRequestHandler):
         hdr_cli = self.headers.get('X-OMA-Client')
         target_client = hdr_cli or q_cli
         allow_scoped_post = any(path.startswith(pref) for pref in self.SCOPED_POST_PREFIXES)
-        # Allow any authenticated user (even with zero prior rights) to submit a free identity verification request
-        is_free_verify_post = (path == "/api/zav/identity/verify")
+        # Allow any authenticated user (even with zero prior rights) to submit a free identity verification application
+        is_free_verify_post = path in ("/api/zav/identity/verify", "/api/zav/identity/applications")
         try:
             user_auth = self.check_auth(
                 conn_auth,
@@ -994,6 +1000,28 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                         self.wfile.write(pkg_bytes)
                     return
                 if path == "/api/recordings":
+                    from access_control import check_commercial_track_threshold
+                    raw_isrc = str(payload.get("isrc") or "").replace("-", "").strip().upper()
+                    already_exists = bool(
+                        raw_isrc and conn.execute(
+                            "SELECT 1 FROM recordings WHERE cliente_id=? AND isrc_normalized=?",
+                            (client, raw_isrc),
+                        ).fetchone()
+                    )
+                    plan_allowed, plan_info = check_commercial_track_threshold(
+                        conn, client, adding_new_tracks=0 if already_exists else 1
+                    )
+                    if not plan_allowed:
+                        self.send_json({
+                            "error": (
+                                f"Commercial 13-track threshold exceeded on managed catalog: "
+                                f"{plan_info['projected_catalog_tracks']} tracks projected on '{plan_info['plan_tier']}' plan "
+                                f"(limit {plan_info['max_tracks']})"
+                            ),
+                            "code": "PLAN_TRACK_LIMIT_EXCEEDED",
+                            **plan_info,
+                        }, 403)
+                        return
                     self.send_json(add_recording(conn,client,payload),201)
                     return
                 revision = save_work(conn,client,payload["work_id"],payload["title"],payload.get("iswc"),

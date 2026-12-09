@@ -113,7 +113,7 @@ class P2ExternalDeliveryPilotTests(unittest.TestCase):
         conn.row_factory = sqlite3.Row
         with conn:
             schema_ver = conn.execute("PRAGMA user_version").fetchone()[0]
-            assert schema_ver == 10, f"Expected Schema v10, got v{schema_ver}"
+            assert schema_ver >= 10, f"Expected Schema >= v10, got v{schema_ver}"
 
             for uid in cls.passwords:
                 conn.execute(

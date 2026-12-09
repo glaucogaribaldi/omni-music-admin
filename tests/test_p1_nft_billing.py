@@ -339,7 +339,7 @@ class P1NftAndBillingTests(unittest.TestCase):
         conn = sqlite3.connect(self.db_path)
         try:
             uv = conn.execute("PRAGMA user_version").fetchone()[0]
-            self.assertEqual(uv, 10)
+            self.assertGreaterEqual(uv, 10)
             self.assertIsNone(conn.execute("PRAGMA foreign_key_check").fetchone())
             self.assertEqual(conn.execute("PRAGMA integrity_check").fetchone()[0], "ok")
             tables = {r[0] for r in conn.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()}

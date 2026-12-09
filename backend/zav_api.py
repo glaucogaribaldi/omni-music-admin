@@ -21,14 +21,19 @@ import re
 from master_media import hash_file_chunked, permits_master, read_original, resolve_original_file, stream_file_range
 from access_control import (
     check_commercial_track_threshold,
+    decide_identity_application,
+    enable_identity_rights,
     get_active_subject_ids,
     get_user_representations,
     grant_master_delegation,
     has_scoped_client_access,
     is_catalog_operator,
+    is_independent_identity_reviewer,
     resolve_acting_subject,
+    review_identity_application,
     revoke_master_delegation,
     revoke_representation_or_verification,
+    submit_identity_application,
     verify_and_register_subject,
 )
 from contracts_accounting import (
@@ -558,7 +563,38 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
             return True
         return _stream_verified_package(handler, conn, row, Path(row["file_path"]), pkg_id, rev)
 
-    # 5b. Multiple Verified Representations & Documented Master Delegations
+    # 5b. Multiple Verified Representations, Identity Applications & Documented Master Delegations
+    if path == "/api/zav/identity/applications":
+        if not _has_table(conn, "zav_identity_applications"):
+            handler.send_json({"total": 0, "applications": []})
+            return True
+        status_f = (qs.get("status", [""])[0] or "").strip()
+        is_rev = is_independent_identity_reviewer(conn, user_auth, client_filter)
+        conds = []
+        p_app = []
+        if client_filter and client_filter not in ("ALL", "NONE"):
+            conds.append("cliente_id = ?")
+            p_app.append(client_filter)
+        if not is_rev:
+            conds.append("applicant_user_id = ?")
+            p_app.append(user_auth["user_id"])
+        if status_f:
+            conds.append("status = ?")
+            p_app.append(status_f)
+        w_app = ("WHERE " + " AND ".join(conds)) if conds else ""
+        rows_app = _rows(cur.execute(f"SELECT * FROM zav_identity_applications {w_app} ORDER BY created_at DESC", p_app).fetchall())
+        for a in rows_app:
+            try:
+                a["sample_works"] = json.loads(a.pop("sample_works_json", "[]"))
+            except Exception:
+                a["sample_works"] = []
+            try:
+                a["review_checklist"] = json.loads(a.pop("review_checklist_json", "{}"))
+            except Exception:
+                a["review_checklist"] = {}
+        handler.send_json({"total": len(rows_app), "applications": rows_app})
+        return True
+
     if path == "/api/zav/identity/representations":
         include_inactive = qs.get("include_inactive", ["0"])[0] in ("1", "true", "yes")
         reps = get_user_representations(
@@ -1061,36 +1097,98 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
 
     out_path = None
     try:
-        # 0. Free Identity Verification, Multi-Representation Revocation, Master Delegations & Commercial 13-Track Plan Gate
-        if path == "/api/zav/identity/verify":
+        # 0. Four-Stage Identity Verification (Domanda gratuita -> Istruttoria -> Decisione indipendente -> Abilitazione diritti),
+        #    Revocation (with legal-rep cascade), Master Delegations & Formalized 13-Track Managed Catalog Plan Gate
+        if path in ("/api/zav/identity/applications", "/api/zav/identity/verify"):
             target_cli = (payload.get("cliente_id") or client or "").strip()
             if not target_cli:
-                handler.send_json({"error": "cliente_id is required for subject verification"}, 400)
+                handler.send_json({"error": "cliente_id is required for identity verification application"}, 400)
                 return True
             target_uid = (payload.get("user_id") or user_auth["user_id"]).strip()
             if target_uid != user_auth["user_id"] and not is_catalog_operator(conn, user_auth, target_cli):
-                handler.send_json({"error": "Cannot verify another account without operator privileges", "code": "PERMISSION_DENIED"}, 403)
+                handler.send_json({"error": "Cannot submit application for another account without operator privileges", "code": "PERMISSION_DENIED"}, 403)
                 return True
-            req_premium = bool(payload.get("premium", False))
-            if req_premium and not is_catalog_operator(conn, user_auth, target_cli):
-                handler.send_json({"error": "Self-verification is free tier only; Premium activation requires operator/billing approval", "code": "PREMIUM_APPROVAL_REQUIRED"}, 403)
+            if bool(payload.get("premium", False)):
+                handler.send_json({
+                    "error": "Identity application is strictly free tier (0 EUR); Premium activation requires separate billing/operator enablement after approval",
+                    "code": "PREMIUM_APPROVAL_REQUIRED",
+                }, 403)
                 return True
-            res = verify_and_register_subject(
-                conn=conn,
-                client_id=target_cli,
-                user_id=target_uid,
-                soggetto_id=(payload.get("soggetto_id") or "").strip(),
-                subject_type=(payload.get("subject_type") or "individual").strip(),
-                proof_type=(payload.get("proof_type") or "id_document").strip(),
-                proof_sha256=(payload.get("proof_sha256") or "").strip(),
-                access_scope=(payload.get("access_scope") or "rightsholder").strip(),
-                premium=req_premium,
-                representative_soggetto_id=(payload.get("representative_soggetto_id") or "").strip() or None,
-                sample_titles=payload.get("sample_titles"),
-                valid_from=payload.get("valid_from"),
-                valid_to=payload.get("valid_to"),
-            )
+            if path == "/api/zav/identity/applications":
+                res = submit_identity_application(
+                    conn=conn,
+                    client_id=target_cli,
+                    applicant_user_id=target_uid,
+                    soggetto_id=(payload.get("soggetto_id") or "").strip(),
+                    subject_type=(payload.get("subject_type") or "individual").strip(),
+                    document_type=(payload.get("document_type") or "").strip(),
+                    document_number=(payload.get("document_number") or "").strip(),
+                    document_sha256=(payload.get("document_sha256") or payload.get("proof_sha256") or "").strip(),
+                    full_name=(payload.get("full_name") or "").strip() or None,
+                    ipi_code=(payload.get("ipi_code") or "").strip() or None,
+                    access_scope=(payload.get("access_scope") or "rightsholder").strip(),
+                    representative_soggetto_id=(payload.get("representative_soggetto_id") or "").strip() or None,
+                    legal_rep_proof_type=(payload.get("legal_rep_proof_type") or "").strip() or None,
+                    legal_rep_proof_sha256=(payload.get("legal_rep_proof_sha256") or "").strip() or None,
+                    company_registration_number=(payload.get("company_registration_number") or "").strip() or None,
+                    sample_titles=payload.get("sample_titles"),
+                )
+            else:
+                res = verify_and_register_subject(
+                    conn=conn,
+                    client_id=target_cli,
+                    user_id=target_uid,
+                    soggetto_id=(payload.get("soggetto_id") or "").strip(),
+                    subject_type=(payload.get("subject_type") or "individual").strip(),
+                    proof_type=(payload.get("proof_type") or "national_id").strip(),
+                    proof_sha256=(payload.get("proof_sha256") or payload.get("document_sha256") or "").strip(),
+                    access_scope=(payload.get("access_scope") or "rightsholder").strip(),
+                    premium=False,
+                    representative_soggetto_id=(payload.get("representative_soggetto_id") or "").strip() or None,
+                    sample_titles=payload.get("sample_titles"),
+                    document_number=(payload.get("document_number") or "").strip() or None,
+                    full_name=(payload.get("full_name") or "").strip() or None,
+                    ipi_code=(payload.get("ipi_code") or "").strip() or None,
+                    legal_rep_proof_type=(payload.get("legal_rep_proof_type") or "").strip() or None,
+                    legal_rep_proof_sha256=(payload.get("legal_rep_proof_sha256") or "").strip() or None,
+                    company_registration_number=(payload.get("company_registration_number") or "").strip() or None,
+                )
             handler.send_json(res, 201)
+            return True
+
+        if path == "/api/zav/identity/review":
+            res = review_identity_application(
+                conn=conn,
+                reviewer_user_auth=user_auth,
+                application_id=(payload.get("application_id") or "").strip(),
+                checklist=payload.get("checklist") if isinstance(payload.get("checklist"), dict) else {},
+                notes=(payload.get("notes") or "").strip(),
+            )
+            handler.send_json(res, 200)
+            return True
+
+        if path == "/api/zav/identity/decision":
+            res = decide_identity_application(
+                conn=conn,
+                decider_user_auth=user_auth,
+                application_id=(payload.get("application_id") or "").strip(),
+                decision=(payload.get("decision") or "").strip(),
+                reason=(payload.get("reason") or "").strip(),
+            )
+            handler.send_json(res, 200)
+            return True
+
+        if path == "/api/zav/identity/enable-rights":
+            res = enable_identity_rights(
+                conn=conn,
+                operator_user_auth=user_auth,
+                application_id=(payload.get("application_id") or "").strip(),
+                access_scope=(payload.get("access_scope") or "").strip() or None,
+                premium=bool(payload.get("premium", False)),
+                valid_from=(payload.get("valid_from") or "").strip() or None,
+                valid_to=(payload.get("valid_to") or "").strip() or None,
+            )
+            handler.send_json(res, 200)
             return True
 
         if path == "/api/zav/identity/revoke":
@@ -1136,12 +1234,17 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
 
         if path == "/api/zav/catalog/plan-check":
             track_count = int(payload.get("track_count") or 0)
-            reps = get_user_representations(conn, user_auth["user_id"], client)
-            is_prem = any(r["premium"] for r in reps)
-            allowed, info = check_commercial_track_threshold(conn, client, track_count, user_is_premium=is_prem)
+            adding_new = int(payload.get("adding_new_tracks") or 0)
+            allowed, info = check_commercial_track_threshold(
+                conn, client, track_count=track_count, adding_new_tracks=adding_new
+            )
             if not allowed:
                 handler.send_json({
-                    "error": f"Commercial 13-track threshold exceeded: {track_count} tracks requested on {info['plan_tier']} plan (limit {info['max_tracks']})",
+                    "error": (
+                        f"Commercial 13-track threshold exceeded on managed catalog: "
+                        f"{info['managed_catalog_tracks']} managed / {info['track_count']} effective tracks on "
+                        f"'{info['plan_tier']}' plan (limit {info['max_tracks']})"
+                    ),
                     "code": "PLAN_TRACK_LIMIT_EXCEEDED",
                     **info,
                 }, 403)
@@ -1551,15 +1654,18 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 "authorized_covers": authorized_covers,
             }
 
-            # Build encrypted private payload (agreements, territorial grants, validation receipts, CWR/ERN hashes)
-            # Enforce commercial 13-track threshold on ZAV package emission
-            reps_emit = get_user_representations(conn, user_auth["user_id"], client)
+            # Enforce formalized commercial 13-track threshold on the client's MANAGED CATALOG
+            # (blocks even partial packages if managed_catalog_tracks > 13 on free plan!)
             plan_allowed, plan_info = check_commercial_track_threshold(
-                conn, client, len(rec_ids), user_is_premium=any(r["premium"] for r in reps_emit)
+                conn, client, track_count=len(rec_ids)
             )
             if not plan_allowed:
                 handler.send_json({
-                    "error": f"Commercial 13-track threshold exceeded: {len(rec_ids)} tracks in package on {plan_info['plan_tier']} plan (max {plan_info['max_tracks']})",
+                    "error": (
+                        f"Commercial 13-track threshold exceeded on managed catalog: "
+                        f"{plan_info['managed_catalog_tracks']} managed / {len(rec_ids)} package tracks on "
+                        f"'{plan_info['plan_tier']}' plan (limit {plan_info['max_tracks']})"
+                    ),
                     "code": "PLAN_TRACK_LIMIT_EXCEEDED",
                     **plan_info,
                 }, 403)

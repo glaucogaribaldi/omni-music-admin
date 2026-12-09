@@ -40,7 +40,7 @@ BRIDGES = {
 
 def migrate(conn):
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version not in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10):
+    if version not in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11):
         raise ValueError(f"Versione schema sconosciuta: {version}")
     if version == 0:
         conn.execute("CREATE UNIQUE INDEX oma_catalog_client ON catalogs(cliente_id,catalogo_id)")
@@ -493,6 +493,58 @@ def migrate(conn):
         conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_pay_agr ON zav_payment_transactions(cliente_id, agreement_id, initiator_id)")
         conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_pay_wh_idem ON zav_payment_webhook_events(idempotency_key, received_at)")
         conn.execute("PRAGMA user_version=10")
+    if version < 11:
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_identity_applications (
+            application_id TEXT PRIMARY KEY NOT NULL,
+            verification_id TEXT NOT NULL,
+            cliente_id TEXT NOT NULL REFERENCES clients(cliente_id),
+            applicant_user_id TEXT NOT NULL REFERENCES users(user_id),
+            soggetto_id TEXT NOT NULL,
+            subject_type TEXT NOT NULL CHECK(subject_type IN ('individual','company')),
+            access_scope TEXT NOT NULL DEFAULT 'rightsholder' CHECK(access_scope IN ('operator','rightsholder','external_partner')),
+            full_name TEXT NOT NULL,
+            ipi_code TEXT,
+            document_type TEXT NOT NULL,
+            document_number TEXT NOT NULL,
+            document_sha256 TEXT NOT NULL CHECK(length(document_sha256)=64),
+            representative_soggetto_id TEXT,
+            legal_rep_proof_type TEXT,
+            legal_rep_proof_sha256 TEXT CHECK(legal_rep_proof_sha256 IS NULL OR length(legal_rep_proof_sha256)=64),
+            company_registration_number TEXT,
+            sample_works_json TEXT NOT NULL DEFAULT '[]',
+            status TEXT NOT NULL CHECK(status IN ('submitted','under_review','approved','rejected','rights_enabled','revoked')),
+            cost_eur REAL NOT NULL DEFAULT 0.0 CHECK(cost_eur = 0.0),
+            reviewer_user_id TEXT REFERENCES users(user_id),
+            review_checklist_json TEXT NOT NULL DEFAULT '{}',
+            review_notes TEXT,
+            reviewed_at TEXT,
+            decided_by_user_id TEXT REFERENCES users(user_id),
+            decision_reason TEXT,
+            decision_proof_sha256 TEXT CHECK(decision_proof_sha256 IS NULL OR length(decision_proof_sha256)=64),
+            decided_at TEXT,
+            rights_enabled_by_user_id TEXT REFERENCES users(user_id),
+            rights_enabled_at TEXT,
+            rep_id TEXT,
+            revoked_at TEXT,
+            revocation_reason TEXT,
+            created_at TEXT NOT NULL DEFAULT (datetime('now')),
+            updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+            FOREIGN KEY(cliente_id, soggetto_id) REFERENCES subjects(cliente_id, soggetto_id),
+            FOREIGN KEY(verification_id) REFERENCES zav_subject_verifications(verification_id)
+        )""")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_id_app_cli_st ON zav_identity_applications(cliente_id, status)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_id_app_usr ON zav_identity_applications(applicant_user_id, status)")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_id_app_subj ON zav_identity_applications(cliente_id, soggetto_id)")
+        # Baseline plan seeding for pre-existing large seed catalogs (>13 tracks) that have no plan row yet.
+        # Any tenant with <= 13 managed tracks (or created later) starts on 'free' (max 13 managed catalog tracks).
+        conn.execute("""
+            INSERT OR IGNORE INTO zav_client_plans (cliente_id, plan_tier, max_tracks)
+            SELECT cliente_id, 'pro', 13
+            FROM recordings
+            GROUP BY cliente_id
+            HAVING COUNT(DISTINCT COALESCE(NULLIF(TRIM(isrc_normalized),''), registrazione_id)) > 13
+        """)
+        conn.execute("PRAGMA user_version=11")
     if conn.execute("PRAGMA foreign_key_check").fetchone():
         raise ValueError("Violazione dei collegamenti fra cataloghi, soggetti o repertori")
     if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":

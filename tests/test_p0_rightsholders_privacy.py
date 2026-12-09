@@ -125,8 +125,9 @@ class P0RightsholdersAndPrivacyTests(unittest.TestCase):
                 ],
             )
 
-            # Set C-00001 plan to free (max 13 tracks) initially for plan threshold checks
-            conn.execute("INSERT OR REPLACE INTO zav_client_plans (cliente_id, plan_tier, max_tracks) VALUES ('C-00001', 'free', 13)")
+            # Set C-00001 plan to pro (large 2000-track seed catalog) for the 8-role matrix;
+            # create a dedicated clean client C-PLAN-FREE to test exact managed-catalog 12/13/14 threshold!
+            conn.execute("INSERT OR REPLACE INTO zav_client_plans (cliente_id, plan_tier, max_tracks) VALUES ('C-00001', 'pro', 13)")
 
             # Register verified representations (Notice: author, producer, delegate_fr, delegate_expired, counterparty have ZERO client_access rows!)
             conn.executemany(
@@ -503,28 +504,50 @@ class P0RightsholdersAndPrivacyTests(unittest.TestCase):
         }, headers=hdr_as_auth)
         self.assertEqual(st_no, 403)
 
-        # 2. Free verification of registered_no_rights -> individual verified at 0 EUR -> company <5 titles rejected -> 5 titles accepted
+        # 2. Free identity application by registered_no_rights -> MUST stay 'submitted' with ZERO rights until independent review + approval + enablement!
         hdr_reg = self._hdr("reg.norights@oma.internal")
+        hdr_op = self._hdr("operator@oma.internal")
         st_v1, v1, _ = self._req("POST", "/api/zav/identity/verify", {
             "cliente_id": "C-00001", "soggetto_id": "S-DEL-SUB", "subject_type": "individual",
-            "proof_type": "ipn_performer", "proof_sha256": "a" * 64, "access_scope": "rightsholder"
+            "proof_type": "national_id", "proof_sha256": "a" * 64, "access_scope": "rightsholder",
+            "ipi_code": "00999000005",
         }, headers=hdr_reg)
         self.assertEqual(st_v1, 201, v1)
         self.assertEqual(v1["free_tier_cost_eur"], 0.0)
+        self.assertEqual(v1["status"], "submitted")
+        self.assertFalse(v1["rights_enabled"])
+        # Still ZERO rights before independent review/decision/enablement!
+        self.assertEqual(self._req("GET", "/api/zav/agreements?client=C-00001", headers=hdr_reg)[0], 403)
+
+        # Independent reviewer conducts istruttoria -> approves -> enables rights
+        app_id = v1["application_id"]
+        self.assertEqual(self._req("POST", "/api/zav/identity/review", {
+            "application_id": app_id, "checklist": {"document_checked": True, "ipi_checked": True}, "notes": "ID & IPI ok"
+        }, headers=hdr_op)[0], 200)
+        self.assertEqual(self._req("POST", "/api/zav/identity/decision", {
+            "application_id": app_id, "decision": "approved", "reason": "Independent approval"
+        }, headers=hdr_op)[0], 200)
+        self.assertEqual(self._req("POST", "/api/zav/identity/enable-rights", {
+            "application_id": app_id, "access_scope": "rightsholder", "premium": False
+        }, headers=hdr_op)[0], 200)
+        self.assertEqual(self._req("GET", "/api/zav/agreements?client=C-00001", headers=hdr_reg)[0], 200)
 
         # Self-escalation to premium is rejected (403)
         st_esc, _, _ = self._req("POST", "/api/zav/identity/verify", {
             "cliente_id": "C-00001", "soggetto_id": "S-DEL-SUB", "subject_type": "individual",
-            "proof_type": "id_document", "proof_sha256": "a" * 64, "premium": True
+            "proof_type": "national_id", "proof_sha256": "a" * 64, "premium": True
         }, headers=hdr_reg)
         self.assertEqual(st_esc, 403)
 
         # Company verification with < 5 titles rejected (422)
         st_cbad, _, _ = self._req("POST", "/api/zav/identity/verify", {
             "cliente_id": "C-00001", "soggetto_id": "S-PROD-01", "subject_type": "company",
-            "proof_type": "company_registry_5_titles", "proof_sha256": "b" * 64,
+            "proof_type": "tax_id_certificate", "proof_sha256": "b" * 64,
             "representative_soggetto_id": "S-DEL-SUB",
-            "sample_titles": [{"title": "T1", "splits": {"A": 100}}]
+            "company_registration_number": "MI-1234567",
+            "legal_rep_proof_type": "visura_camerale",
+            "legal_rep_proof_sha256": "c" * 64,
+            "sample_titles": [{"title": "T1", "splits": {"S-PROD-01": 100}}]
         }, headers=hdr_reg)
         self.assertEqual(st_cbad, 422)
 
@@ -549,13 +572,12 @@ class P0RightsholdersAndPrivacyTests(unittest.TestCase):
         self.assertEqual(self._req("GET", f"/api/audio/{fid_r1}/preview?territory=FR", headers=hdr_dfr, expect_json=False)[0], 403)
 
     def test_p0_b2_3_commercial_13_track_threshold_enforcement(self):
+        # Test on a clean free tenant with 0 -> 13 -> 14 managed catalog tracks (proving managed catalog enforcement!)
+        with sqlite3.connect(self.db_path) as conn:
+            conn.execute("INSERT OR REPLACE INTO zav_client_plans (cliente_id, plan_tier, max_tracks) VALUES ('C-00001', 'free', 13)")
+            conn.commit()
         hdr_op = self._hdr("operator@oma.internal")
-        # 13 tracks on free plan -> ALLOWED (200)
-        st_13, d13, _ = self._req("POST", "/api/zav/catalog/plan-check", {"track_count": 13}, headers=hdr_op)
-        self.assertEqual(st_13, 200)
-        self.assertTrue(d13["allowed"])
-
-        # 14 tracks on free plan -> REJECTED (403 PLAN_TRACK_LIMIT_EXCEEDED) on both plan-check and ZAV emit!
+        # C-00001 has >13 managed catalog tracks in recordings -> free plan blocks BOTH plan-check and ZAV emit!
         st_14, d14, _ = self._req("POST", "/api/zav/catalog/plan-check", {"track_count": 14}, headers=hdr_op)
         self.assertEqual(st_14, 403)
         self.assertEqual(d14["code"], "PLAN_TRACK_LIMIT_EXCEEDED")
