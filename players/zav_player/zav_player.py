@@ -579,6 +579,107 @@ def open_or_update_package(
     }
 
 
+def read_private_resource_online(
+    server_url: str,
+    auth_token: str,
+    client_id: str,
+    resource_type: str,
+    resource_id: str,
+    version: Optional[int] = None,
+    territory: str = "WORLDWIDE",
+    periodo: Optional[str] = None,
+    domain: Optional[str] = None,
+    subject_id: Optional[str] = None,
+    output_file: Optional[Path] = None,
+) -> Dict[str, Any]:
+    """Queries OMA's Single Unified Private Online Read Gateway (/api/zav/private/read)
+    with explicit X-OMA-Subject representation selection. Never caches keys on disk."""
+    params = {
+        "resource_type": resource_type,
+        "resource_id": resource_id,
+        "territory": territory,
+    }
+    if version is not None:
+        params["version"] = str(version)
+    if periodo:
+        params["periodo"] = periodo
+    if domain:
+        params["domain"] = domain
+    qs = urllib.parse.urlencode(params)
+    hdrs = {
+        "Authorization": f"Bearer {auth_token}",
+        "X-OMA-Client": client_id,
+    }
+    if subject_id:
+        hdrs["X-OMA-Subject"] = subject_id
+    req = urllib.request.Request(
+        f"{server_url.rstrip('/')}/api/zav/private/read?{qs}",
+        headers=hdrs,
+        method="GET",
+    )
+    try:
+        with urllib.request.urlopen(req, timeout=20.0) as resp:
+            ctype = resp.headers.get("Content-Type") or ""
+            expected_sha = (resp.headers.get("X-Payload-SHA256") or "").strip().lower() or None
+            if "application/json" in ctype:
+                raw = resp.read()
+                data = json.loads(raw.decode("utf-8"))
+                return {
+                    "authorized": True,
+                    "http_status": resp.status,
+                    "resource_type": resource_type,
+                    "resource_id": resource_id,
+                    "payload_sha256": expected_sha,
+                    "data": data,
+                }
+            # Stream binary payload in bounded 256 KiB chunks while hashing
+            h = hashlib.sha256()
+            total = 0
+            out_fh = Path(output_file).open("wb") if output_file else None
+            try:
+                while True:
+                    chunk = resp.read(CHUNK_SIZE)
+                    if not chunk:
+                        break
+                    h.update(chunk)
+                    total += len(chunk)
+                    if out_fh:
+                        out_fh.write(chunk)
+            finally:
+                if out_fh:
+                    out_fh.flush()
+                    os.fsync(out_fh.fileno())
+                    out_fh.close()
+            actual_sha = h.hexdigest()
+            if expected_sha and actual_sha != expected_sha:
+                if output_file:
+                    Path(output_file).unlink(missing_ok=True)
+                raise ValueError(f"Private payload SHA-256 mismatch: {actual_sha} != {expected_sha}")
+            return {
+                "authorized": True,
+                "http_status": resp.status,
+                "resource_type": resource_type,
+                "resource_id": resource_id,
+                "bytes": total,
+                "payload_sha256": actual_sha,
+                "output_file": str(output_file) if output_file else None,
+            }
+    except urllib.error.HTTPError as e:
+        raw_err = e.read().decode("utf-8", errors="replace")
+        try:
+            err_obj = json.loads(raw_err)
+        except Exception:
+            err_obj = {"error": raw_err}
+        return {
+            "authorized": False,
+            "http_status": e.code,
+            "resource_type": resource_type,
+            "resource_id": resource_id,
+            "error": err_obj.get("error") or raw_err,
+            "code": err_obj.get("code"),
+        }
+
+
 def benchmark_archive(archive_path: Path, keys_path: Path) -> Dict[str, Any]:
     archive_path = Path(archive_path)
     trusted = load_trusted_keys(keys_path)
@@ -625,6 +726,19 @@ def main(argv=None) -> int:
     p_rb = sub.add_parser("rollback", help="Roll back latest delta overlay while keeping base Full archive intact")
     p_rb.add_argument("file", type=Path)
 
+    p_pr = sub.add_parser("private-read", help="Read authorized private resource via OMA unified online gateway")
+    p_pr.add_argument("--server", required=True)
+    p_pr.add_argument("--token", required=True)
+    p_pr.add_argument("--client", required=True)
+    p_pr.add_argument("--resource-type", required=True, choices=["agreement_document", "package_private", "statement_extract", "master_original"])
+    p_pr.add_argument("--resource-id", required=True)
+    p_pr.add_argument("--version", type=int, default=None)
+    p_pr.add_argument("--territory", default="WORLDWIDE")
+    p_pr.add_argument("--periodo", default=None)
+    p_pr.add_argument("--domain", default=None)
+    p_pr.add_argument("--subject", default=None)
+    p_pr.add_argument("--output", type=Path, default=None)
+
     args = parser.parse_args(argv)
     keys_path = args.keys or (args.storage_dir / "trusted_keys.json")
     # Also check bundled trusted_keys.json next to executable/script if user storage has none
@@ -647,6 +761,20 @@ def main(argv=None) -> int:
         res = benchmark_archive(args.file, keys_path)
     elif args.cmd == "rollback":
         res = rollback_package(args.file, args.storage_dir)
+    elif args.cmd == "private-read":
+        res = read_private_resource_online(
+            server_url=args.server,
+            auth_token=args.token,
+            client_id=args.client,
+            resource_type=args.resource_type,
+            resource_id=args.resource_id,
+            version=args.version,
+            territory=args.territory,
+            periodo=args.periodo,
+            domain=args.domain,
+            subject_id=args.subject,
+            output_file=args.output,
+        )
     else:
         return 2
 

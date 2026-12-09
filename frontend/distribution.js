@@ -29,10 +29,15 @@ function getAuthHeaders(extra = {}) {
   const token = (typeof activeToken !== 'undefined' && activeToken) || window.OMA_ACTIVE_TOKEN || localStorage.getItem('oma_token') || '';
   const clientEl = document.getElementById('client');
   const clientVal = (clientEl && clientEl.value) || 'C-00001';
+  const subjEl = document.getElementById('actingSubject');
+  const subjectVal = (subjEl && subjEl.value) || (typeof activeSubject !== 'undefined' && activeSubject) || localStorage.getItem('oma_subject') || '';
   const headers = {
     'X-OMA-Client': clientVal,
     ...extra
   };
+  if (subjectVal) {
+    headers['X-OMA-Subject'] = subjectVal;
+  }
   if (typeof currentUser !== 'undefined' && currentUser && currentUser !== 'Guest') {
     headers['X-OMA-User'] = currentUser;
   }

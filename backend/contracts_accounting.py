@@ -887,6 +887,76 @@ def build_isolated_statement_extract(
     return payload
 
 
+def _has_table(conn: sqlite3.Connection, table_name: str) -> bool:
+    return bool(
+        conn.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+            (table_name,),
+        ).fetchone()
+    )
+
+
+def _has_explicit_owner_private_read_approval(
+    conn: sqlite3.Connection,
+    client_id: str,
+    resource_type: str,
+    resource_key: str,
+) -> bool:
+    """Checks for an explicit Global Admin / Owner approval in admin_approvals
+    (modulo='private_read_exception', stato='Approvato') authorizing an operator exception."""
+    if not _has_table(conn, "admin_approvals"):
+        return False
+    targets = (f"{resource_type}:{resource_key}", f"{resource_type}:ALL", "ALL")
+    q = ",".join("?" for _ in targets)
+    row = conn.execute(
+        f"""SELECT 1 FROM admin_approvals
+            WHERE cliente_id=? AND modulo='private_read_exception'
+              AND stato='Approvato' AND oggetto_id IN ({q})
+            LIMIT 1""",
+        (client_id, *targets),
+    ).fetchone()
+    return row is not None
+
+
+def _has_explicit_admin_mandate(
+    conn: sqlite3.Connection,
+    client_id: str,
+    scoped_sids: Set[str],
+    agreement_id: Optional[str] = None,
+    target_sids: Optional[Set[str]] = None,
+) -> bool:
+    """True if caller's verified subject holds an explicit confirmed administrative mandate
+    (accepted agreement / confirmed right_grant) covering the target agreement or subject."""
+    if not scoped_sids:
+        return False
+    q_s = ",".join("?" for _ in scoped_sids)
+    s_list = sorted(scoped_sids)
+    if agreement_id and _has_table(conn, "right_grants"):
+        hit = conn.execute(
+            f"""SELECT 1 FROM right_grants
+                WHERE cliente_id=? AND agreement_id=? AND right_status='confirmed'
+                  AND (grantee_id IN ({q_s}) OR grantor_id IN ({q_s}))
+                LIMIT 1""",
+            (client_id, agreement_id, *s_list, *s_list),
+        ).fetchone()
+        if hit:
+            return True
+    if target_sids and _has_table(conn, "agreements"):
+        q_t = ",".join("?" for _ in target_sids)
+        t_list = sorted(target_sids)
+        hit = conn.execute(
+            f"""SELECT 1 FROM agreements
+                WHERE cliente_id=? AND status='accepted'
+                  AND ((initiator_id IN ({q_t}) AND partner_id IN ({q_s}))
+                       OR (partner_id IN ({q_t}) AND initiator_id IN ({q_s})))
+                LIMIT 1""",
+            (client_id, *t_list, *s_list, *t_list, *s_list),
+        ).fetchone()
+        if hit:
+            return True
+    return False
+
+
 # =============================================================================
 # Single Unified Private Online Read Gateway
 # =============================================================================
@@ -906,12 +976,17 @@ def authorize_and_read_private_resource(
     claimed_subject: Optional[str] = None,
 ) -> Tuple[str, Any, Dict[str, Any]]:
     """Single online authorization gateway for EVERY private document & export:
-      - 'agreement_document': decrypts KEK-wrapped original contract if caller is party/rightsholder to it.
-      - 'package_private': decrypts v2 ZAV private section filtered strictly to caller's verified subjects.
-      - 'statement_extract': returns multi-domain economic statement extract strictly for caller's subjects.
+      - 'agreement_document': decrypts KEK-wrapped original contract if caller is party/rightsholder
+        OR holds an explicit mandate OR an explicit Owner/Global-Admin approval exception.
+      - 'package_private': decrypts v2 ZAV private section filtered strictly to caller's verified subjects
+        (including deterministic attachment resolution links by agreement_id & version). Unfiltered operator
+        override requires Global Admin or explicit Owner approval exception.
+      - 'statement_extract': returns multi-domain economic statement extract strictly for caller's subjects;
+        reading another subject's extract requires Global Admin, explicit mandate, or explicit Owner approval.
       - 'master_original': returns verified lossless original master ONLY with active download_original grant.
     Returns (response_kind: 'binary'|'json', content, headers_or_meta). Audits every allow/deny decision."""
     user_id = user_auth["user_id"]
+    is_owner_admin = bool(user_auth.get("is_global_admin"))
     active_sids = get_active_subject_ids(conn, user_auth, client_id)
     if claimed_subject:
         if claimed_subject not in active_sids:
@@ -926,6 +1001,7 @@ def authorize_and_read_private_resource(
     # 1. Immutable Encrypted Agreement Original Document
     if resource_type == "agreement_document":
         ver = int(version or 1)
+        res_key = f"{resource_id}@v{ver}"
         doc_row = conn.execute(
             """SELECT d.*, a.initiator_id, a.partner_id
                FROM zav_agreement_documents d
@@ -934,7 +1010,7 @@ def authorize_and_read_private_resource(
             (client_id, resource_id, ver),
         ).fetchone()
         if not doc_row:
-            _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, f"{resource_id}@v{ver}", territory, "deny", "Document not found")
+            _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, res_key, territory, "deny", "Document not found")
             raise FileNotFoundError(f"Agreement document {resource_id} v{ver} not found")
 
         party_set = {doc_row["initiator_id"], doc_row["partner_id"]}
@@ -945,17 +1021,26 @@ def authorize_and_read_private_resource(
             party_set.add(gr["grantor_id"])
             party_set.add(gr["grantee_id"])
 
-        if not operator and not scoped_sids.intersection(party_set):
-            _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, f"{resource_id}@v{ver}", territory, "deny", "Subject is not a party to this contract")
-            raise PermissionError(f"Access denied: subject not authorized to read agreement {resource_id} v{ver}")
+        is_party = bool(scoped_sids.intersection(party_set))
+        has_mandate = _has_explicit_admin_mandate(conn, client_id, scoped_sids, agreement_id=resource_id, target_sids=party_set)
+        has_owner_exc = operator and _has_explicit_owner_private_read_approval(conn, client_id, "agreement_document", res_key)
+        if not (is_party or has_mandate or is_owner_admin or has_owner_exc):
+            reason_d = (
+                "Operator read exception requires explicit mandate or owner approval"
+                if operator
+                else "Subject is not a party to this contract"
+            )
+            _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, res_key, territory, "deny", reason_d)
+            raise PermissionError(f"Access denied: {reason_d} ({res_key})")
 
         raw_doc, meta = _decrypt_agreement_document_row(db_path, key_service, doc_row)
-        _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, f"{resource_id}@v{ver}", territory, "allow", "Decrypted verified contract original")
+        _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, res_key, territory, "allow", "Decrypted verified contract original")
         return "binary", raw_doc, meta
 
     # 2. Private Section of an Issued ZAV v2 Package
     if resource_type == "package_private":
         ver = int(version or 1)
+        res_key = f"{resource_id}@r{ver}"
         snap = conn.execute(
             """SELECT s.*, a.file_path
                FROM package_snapshots s
@@ -964,20 +1049,23 @@ def authorize_and_read_private_resource(
             (client_id, resource_id, ver),
         ).fetchone()
         if not snap:
-            _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, f"{resource_id}@r{ver}", territory, "deny", "Package snapshot not found")
+            _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, res_key, territory, "deny", "Package snapshot not found")
             raise FileNotFoundError(f"Package {resource_id} rev {ver} not found")
         if snap["state"] != "released":
-            _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, f"{resource_id}@r{ver}", territory, "deny", "Package revision withdrawn")
+            _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, res_key, territory, "deny", "Package revision withdrawn")
             raise PermissionError("Package revision is withdrawn")
-        if not operator and not scoped_sids:
-            _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, f"{resource_id}@r{ver}", territory, "deny", "No verified representation")
-            raise PermissionError("Verified representation required to inspect private package section")
+
+        has_owner_exc = operator and _has_explicit_owner_private_read_approval(conn, client_id, "package_private", res_key)
+        unrestricted = is_owner_admin or has_owner_exc
+        if not unrestricted and not scoped_sids:
+            _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, res_key, territory, "deny", "Verified representation or explicit owner approval required")
+            raise PermissionError("Verified representation (or explicit owner approval) required to inspect private package section")
 
         pkg_path = Path(snap["file_path"])
         with ZipFile(pkg_path, "r") as zf:
             check = verify_archive(zf, key_service.verify_manifest)
             if not check["is_valid"]:
-                _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, f"{resource_id}@r{ver}", territory, "deny", "Invalid v2 envelope")
+                _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, res_key, territory, "deny", "Invalid v2 envelope")
                 raise ValueError(check["diagnostics"])
             wrapped = zf.read("private/wrapped-key.bin")
             dek = key_service.decrypt_private_payload(key_service._wrapping_key, wrapped[:12], wrapped[12:])
@@ -985,7 +1073,7 @@ def authorize_and_read_private_resource(
             priv_ct = zf.read("private/payload.bin")
             priv_obj = json.loads(key_service.decrypt_private_payload(dek, priv_nonce, priv_ct).decode("utf-8"))
 
-        if not operator:
+        if not unrestricted:
             agrs = [
                 a for a in priv_obj.get("agreements", [])
                 if a.get("initiator_id") in scoped_sids or a.get("partner_id") in scoped_sids
@@ -995,8 +1083,13 @@ def authorize_and_read_private_resource(
                 if g.get("grantor_id") in scoped_sids or g.get("grantee_id") in scoped_sids
             ]
             if not agrs and not grants:
-                _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, f"{resource_id}@r{ver}", territory, "deny", "No verified rights inside package private section")
-                raise PermissionError("Caller holds no verified rights inside this package's private payload")
+                reason_p = (
+                    "Operator unfiltered package_private read requires explicit mandate or owner approval"
+                    if operator
+                    else "Caller holds no verified rights inside this package's private payload"
+                )
+                _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, res_key, territory, "deny", reason_p)
+                raise PermissionError(reason_p)
             priv_obj = {
                 "recipient": priv_obj.get("recipient"),
                 "cliente_id": client_id,
@@ -1004,22 +1097,54 @@ def authorize_and_read_private_resource(
                 "territorial_grants": grants,
                 "validation_receipts": priv_obj.get("validation_receipts", []),
             }
-        _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, f"{resource_id}@r{ver}", territory, "allow", "Authorized private package read")
+
+        # Attach deterministic per-(agreement_id, version) resolution metadata for online private gateway
+        attachment_refs = []
+        for a in priv_obj.get("agreements", []):
+            aid = a.get("agreement_id")
+            aver = int(a.get("version") or 1)
+            doc_meta = conn.execute(
+                """SELECT filename, mime_type, original_sha256, byte_size
+                   FROM zav_agreement_documents
+                   WHERE cliente_id=? AND agreement_id=? AND agreement_version=?""",
+                (client_id, aid, aver),
+            ).fetchone()
+            attachment_refs.append({
+                "agreement_id": aid,
+                "version": aver,
+                "form_type": a.get("agreement_type"),
+                "has_encrypted_original": bool(doc_meta),
+                "filename": doc_meta["filename"] if doc_meta else None,
+                "original_sha256": doc_meta["original_sha256"] if doc_meta else a.get("document_sha256"),
+                "resolve_url": f"/api/zav/private/read?resource_type=agreement_document&resource_id={aid}&version={aver}",
+            })
+        priv_obj["attachment_refs"] = attachment_refs
+        _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, res_key, territory, "allow", "Authorized private package read")
         return "json", {"package_id": resource_id, "revision": ver, "private_payload": priv_obj}, {}
 
     # 3. Isolated Multi-Domain Statement Extract
     if resource_type == "statement_extract":
-        if not scoped_sids:
-            if operator and resource_id and resource_id != "self":
-                target_sids = {resource_id}
-            else:
-                _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, resource_id, territory, "deny", "No verified subject for extract")
+        req_target = (resource_id or "").strip()
+        if not req_target or req_target == "self":
+            if not scoped_sids:
+                _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, "self", territory, "deny", "No verified subject for extract")
                 raise PermissionError("Verified subject representation required for statement extract")
+            target_sids = scoped_sids
         else:
-            if resource_id and resource_id != "self" and resource_id not in scoped_sids and not operator:
-                _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, resource_id, territory, "deny", "Cross-subject statement extract blocked")
-                raise PermissionError(f"Access denied: cannot read statement extract for subject {resource_id}")
-            target_sids = {resource_id} if (resource_id and resource_id != "self") else scoped_sids
+            if req_target in scoped_sids:
+                target_sids = {req_target}
+            else:
+                has_mandate = _has_explicit_admin_mandate(conn, client_id, scoped_sids, target_sids={req_target})
+                has_owner_exc = operator and _has_explicit_owner_private_read_approval(conn, client_id, "statement_extract", req_target)
+                if not (is_owner_admin or has_mandate or has_owner_exc):
+                    reason_s = (
+                        f"Operator cross-subject statement read for {req_target} requires explicit mandate or owner approval"
+                        if operator
+                        else f"Access denied: cannot read statement extract for subject {req_target}"
+                    )
+                    _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, req_target, territory, "deny", reason_s)
+                    raise PermissionError(reason_s)
+                target_sids = {req_target}
 
         extract = build_isolated_statement_extract(
             conn,

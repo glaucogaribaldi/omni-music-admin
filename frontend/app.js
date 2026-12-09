@@ -57,6 +57,50 @@ function getEndpointUrl(endpoint, params) {
 let activeToken = window.OMA_ACTIVE_TOKEN || localStorage.getItem('oma_token') || '';
 let currentUser = localStorage.getItem('oma_user') || 'Guest';
 let isGlobalAdmin = localStorage.getItem('oma_is_admin') === 'true';
+let activeSubject = localStorage.getItem('oma_subject') || '';
+let userRepresentations = [];
+
+async function refreshRepresentations(preferredClient) {
+  const wrap = $('subjectSelectorWrap');
+  const sel = $('actingSubject');
+  if (!activeToken || sample) {
+    userRepresentations = [];
+    activeSubject = '';
+    if (sel) sel.replaceChildren();
+    if (wrap) wrap.hidden = true;
+    return [];
+  }
+  try {
+    const clientParam = preferredClient && preferredClient !== 'ALL' ? { cliente_id: preferredClient } : {};
+    const data = await api('zav/identity/representations', clientParam);
+    userRepresentations = data.representations || [];
+    if (sel) {
+      sel.replaceChildren();
+      if (!userRepresentations.length) {
+        activeSubject = '';
+        localStorage.removeItem('oma_subject');
+        if (wrap) wrap.hidden = true;
+      } else {
+        for (const rep of userRepresentations) {
+          const label = rep.soggetto_id + ' · ' + (rep.subject_name || rep.soggetto_id) + ' (' + rep.access_scope + (rep.premium ? ' · Premium' : '') + ')';
+          sel.add(new Option(label, rep.soggetto_id));
+        }
+        if (activeSubject && userRepresentations.some((r) => r.soggetto_id === activeSubject)) {
+          sel.value = activeSubject;
+        } else {
+          activeSubject = userRepresentations[0].soggetto_id;
+          sel.value = activeSubject;
+        }
+        localStorage.setItem('oma_subject', activeSubject);
+        if (wrap) wrap.hidden = false;
+      }
+    }
+    return userRepresentations;
+  } catch {
+    if (wrap) wrap.hidden = true;
+    return [];
+  }
+}
 
 function syncSessionCookie() {
   if (activeToken) {
@@ -95,11 +139,18 @@ function performLogout() {
   activeToken = '';
   currentUser = 'Guest';
   isGlobalAdmin = false;
+  activeSubject = '';
+  userRepresentations = [];
   editClient = null;
   window.OMA_ACTIVE_TOKEN = '';
   localStorage.removeItem('oma_token');
   localStorage.removeItem('oma_user');
   localStorage.removeItem('oma_is_admin');
+  localStorage.removeItem('oma_subject');
+  const subjWrap = $('subjectSelectorWrap');
+  if (subjWrap) subjWrap.hidden = true;
+  const subjSel = $('actingSubject');
+  if (subjSel) subjSel.replaceChildren();
   document.cookie = 'oma_session=; path=/; max-age=0; SameSite=Lax';
   clearSessionMedia();
   updateAuthUI();
@@ -151,6 +202,22 @@ async function performLogin(userId, password) {
     }
     editClient = data.accessible_clients && data.accessible_clients.length ? data.accessible_clients[0] : null;
     if (editClient) clientSel.value = editClient;
+
+    // Load verified subject representations (also discovers tenant for external partners without general client_access!)
+    const allReps = await refreshRepresentations(null);
+    if (!editClient && allReps.length) {
+      const repClients = [...new Set(allReps.map((r) => r.cliente_id))];
+      for (const rc of repClients) {
+        if (![...clientSel.options].some((o) => o.value === rc)) {
+          clientSel.add(new Option(rc + ' · Scoped Partner', rc));
+        }
+      }
+      editClient = repClients[0];
+      clientSel.value = editClient;
+      await refreshRepresentations(editClient);
+    } else if (editClient) {
+      await refreshRepresentations(editClient);
+    }
     $('mode').textContent = isGlobalAdmin ? 'Global Admin · Sovereign' : (editClient ? ('Tenant · ' + editClient) : 'Client workspace');
 
     try {
@@ -331,16 +398,19 @@ function renderContextActions(a, t) {
   } else if (a === 'ZAV Packages') {
     addBtn('◈ Emit .zav Package', () => openEmitZavModal(), 'primary');
     addBtn('🔍 Decode Local .zav', () => navigate('ZAV Packages', 'Workstation decoder'));
+    addBtn('🔐 Private Gateway', () => openPrivateGatewayModal('package_private'));
   } else if (a === 'Agreements') {
     addBtn('✍ Propose Agreement', () => openProposeAgreementModal(), 'primary');
     addBtn('📜 Register Historical', () => openHistoricalAgreementModal());
     addBtn('🗺 Issue Territorial Grant', () => openGrantRightModal());
+    addBtn('🔐 Read Encrypted Original', () => openPrivateGatewayModal('agreement_document'));
     addBtn('⛓ Verify On-Chain NFT', () => openVerifyNftModal());
   } else if (a === 'Disputes') {
     addBtn('⚖ Open Dispute Room', () => openNewDisputeModal(), 'primary');
     addBtn('✓ Register Reachability Consent', () => registerReachabilityConsentPrompt());
   } else if (a === 'Royalties') {
     addBtn('📥 Import Statement CSV', () => openImportRoyaltyCsvModal(), 'primary');
+    addBtn('🔐 My Private Statement', () => openPrivateStatementExtract());
     addBtn('🧪 Reconciliation Simulator', () => openRoyaltySimulatorModal());
   } else if (a === 'Operations') {
     if (isGlobalAdmin) {
@@ -1972,8 +2042,96 @@ async function showOverview() {
   }
 })();
 
+async function openPrivateStatementExtract() {
+  resetModalHistory();
+  modal('Isolated Private Statement Extract', '<p class="note">Querying unified private online read gateway with active representation <strong>' + esc(activeSubject || 'default') + '</strong>…</p><pre id="privStmtOut" style="white-space:pre-wrap;font-size:12px"></pre>');
+  try {
+    const data = await api('zav/private/read', {
+      resource_type: 'statement_extract',
+      resource_id: activeSubject || 'self',
+      cliente_id: $('client').value
+    });
+    const out = $('privStmtOut');
+    if (out) out.textContent = JSON.stringify(data, null, 2);
+  } catch (err) {
+    const out = $('privStmtOut');
+    if (out) out.textContent = 'Access denied / error: ' + err.message;
+  }
+}
+
+function openPrivateGatewayModal(defaultType) {
+  resetModalHistory();
+  modal('Unified Private Online Read Gateway', '<form id="privGwForm">' +
+    '<p class="note">Every private document, package section, statement extract and master original is authorized via <code>GET /api/zav/private/read</code> using your selected verified subject (<code>X-OMA-Subject: ' + esc(activeSubject || 'auto') + '</code>).</p>' +
+    '<div class="fields">' +
+    '<label>Resource Type<select name="resource_type">' +
+    '<option value="agreement_document"' + (defaultType === 'agreement_document' ? ' selected' : '') + '>agreement_document (Encrypted Contract Original)</option>' +
+    '<option value="package_private"' + (defaultType === 'package_private' ? ' selected' : '') + '>package_private (ZAV Private Section & Attachments)</option>' +
+    '<option value="statement_extract"' + (defaultType === 'statement_extract' ? ' selected' : '') + '>statement_extract (Isolated Multi-Domain Extract)</option>' +
+    '<option value="master_original"' + (defaultType === 'master_original' ? ' selected' : '') + '>master_original (Authorized Lossless Master)</option>' +
+    '</select></label>' +
+    '<label>Resource ID<input name="resource_id" required placeholder="AGR-... / ZAV-... / R-... / self" value="' + (defaultType === 'statement_extract' ? 'self' : '') + '"></label>' +
+    '<label>Version / Rev<input name="version" type="number" min="1" value="1"></label>' +
+    '</div>' +
+    '<output id="privGwOut"></output>' +
+    '<button type="submit" class="primary">Authorize &amp; Read Online</button>' +
+    '<pre id="privGwPre" style="white-space:pre-wrap;font-size:12px;margin-top:12px"></pre></form>');
+
+  $('privGwForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget, out = $('privGwOut'), pre = $('privGwPre');
+    out.textContent = 'Authorizing via private online gateway…';
+    pre.textContent = '';
+    try {
+      const url = getEndpointUrl('/api/zav/private/read', {
+        resource_type: f.elements.resource_type.value,
+        resource_id: f.elements.resource_id.value.trim(),
+        version: f.elements.version.value || '1',
+        cliente_id: $('client').value
+      });
+      const res = await fetch(url, { headers: getAuthHeaders() });
+      const ctype = res.headers.get('Content-Type') || '';
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({ error: 'HTTP ' + res.status }));
+        out.textContent = 'Denied (' + res.status + '): ' + (err.error || 'Access denied');
+        return;
+      }
+      if (ctype.includes('application/json')) {
+        const data = await res.json();
+        out.textContent = 'Authorized (' + res.status + ') · SHA-256: ' + (res.headers.get('X-Payload-SHA256') || 'verified');
+        pre.textContent = JSON.stringify(data, null, 2);
+      } else {
+        const buf = await res.arrayBuffer();
+        const sha = res.headers.get('X-Payload-SHA256') || '';
+        const blob = new Blob([buf], { type: ctype || 'application/octet-stream' });
+        const dlUrl = URL.createObjectURL(blob);
+        out.innerHTML = 'Authorized (' + buf.byteLength + ' bytes) · SHA-256: <code>' + esc(sha) + '</code> · <a href="' + dlUrl + '" download="private_resource.bin">Save verified copy</a>';
+      }
+    } catch (err) {
+      out.textContent = 'Gateway error: ' + err.message;
+    }
+  };
+}
+
 window.addEventListener('DOMContentLoaded', () => {
   updateAuthUI();
+  const subjSel = $('actingSubject');
+  if (subjSel) {
+    subjSel.onchange = () => {
+      activeSubject = subjSel.value;
+      localStorage.setItem('oma_subject', activeSubject);
+      if (area !== 'Overview') load();
+    };
+  }
+  const clientSel = $('client');
+  if (clientSel) {
+    clientSel.addEventListener('change', () => {
+      refreshRepresentations(clientSel.value);
+    });
+  }
+  if (activeToken && !sample) {
+    refreshRepresentations(clientSel ? clientSel.value : null);
+  }
   const form = $('loginForm');
   if (form) {
     form.onsubmit = (e) => {

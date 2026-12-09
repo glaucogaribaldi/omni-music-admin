@@ -53,9 +53,15 @@
     <header class="topbar">
       <strong>Sovereign Workstation</strong>
       <span>DDEX ERN 4.3.2 · CISAC CWR v2.2 · ZAV Cryptographic Containers</span>
-      <div class="account" id="userMenu" style="cursor:pointer" onclick="openLoginModal()">
-        <span id="userBadgeLabel">Guest</span>
-        <span id="userRoleBadge" class="pill" style="margin-left:6px;font-size:11px">Guest</span>
+      <div style="display:flex;align-items:center;gap:10px">
+        <label id="subjectSelectorWrap" hidden style="display:flex;align-items:center;gap:6px;font-size:12px">
+          <span>Acting as</span>
+          <select id="actingSubject" aria-label="Acting verified subject" style="max-width:220px"></select>
+        </label>
+        <div class="account" id="userMenu" style="cursor:pointer" onclick="openLoginModal()">
+          <span id="userBadgeLabel">Guest</span>
+          <span id="userRoleBadge" class="pill" style="margin-left:6px;font-size:11px">Guest</span>
+        </div>
       </div>
     </header>
 

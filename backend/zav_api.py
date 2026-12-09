@@ -2096,7 +2096,12 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 if row_chk["cliente_id"] != client or not has_scoped_client_access(conn, user_auth, client):
                     handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
                     return True
-                partner_id = verified_subject(row_chk["partner_id"])
+                explicit_hdr_subj = (handler.headers.get("X-OMA-Subject") or payload.get("acting_subject_id") or "").strip()
+                if explicit_hdr_subj and explicit_hdr_subj != row_chk["partner_id"]:
+                    raise PermissionError(
+                        f"Selected acting subject {explicit_hdr_subj} is not the designated partner {row_chk['partner_id']}"
+                    )
+                partner_id = verified_subject(explicit_hdr_subj or row_chk["partner_id"])
                 on_date = (payload.get("on_date") or date.today().isoformat()).strip()
                 res = agr_engine.accept_agreement(agr_id, ver, partner_id, on_date, actor_user_id=user_auth["user_id"])
                 if not res.get("idempotent"):
