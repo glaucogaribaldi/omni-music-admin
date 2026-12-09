@@ -41,10 +41,12 @@ from contracts_accounting import (
     close_accounting_period,
     deposit_agreement_document,
     get_period_reconciliation,
+    grant_private_read_exception,
     post_accounting_line,
     post_reversal_line,
     register_economic_split,
     reopen_accounting_period,
+    revoke_private_read_exception,
     settle_contested_line,
 )
 from mandate_dispute_governance import (
@@ -635,7 +637,18 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
         handler.send_json({"total": len(rows), "delegations": rows})
         return True
 
-    # 5c. Single Unified Private Online Read Gateway & Multi-Domain Accounting Queries
+    # 5c. Single Unified Private Online Read Gateway & Scoped Owner Exceptions
+    if path == "/api/zav/private/exceptions":
+        if not user_auth.get("is_global_admin"):
+            handler.send_json({"error": "Global Admin (Owner) privileges required to list private read exceptions", "code": "ADMIN_ROLE_REQUIRED"}, 403)
+            return True
+        if not _has_table(conn, "zav_private_read_exceptions"):
+            handler.send_json({"total": 0, "exceptions": []})
+            return True
+        rows = _rows(cur.execute(f"SELECT * FROM zav_private_read_exceptions {where_cli} ORDER BY created_at DESC", params).fetchall())
+        handler.send_json({"total": len(rows), "exceptions": rows})
+        return True
+
     if path == "/api/zav/private/read":
         res_type = (qs.get("resource_type", [""])[0] or "").strip()
         res_id = (qs.get("resource_id", [""])[0] or "").strip()
@@ -646,6 +659,7 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
         domain = (qs.get("domain", [""])[0] or "").strip() or None
         currency = (qs.get("currency", ["EUR"])[0] or "EUR").strip().upper()
         claimed_subj = (handler.headers.get("X-OMA-Subject") or qs.get("subject_id", [""])[0] or "").strip() or None
+        on_date = (qs.get("on_date", [""])[0] or "").strip() or None
         try:
             kind, content, meta = authorize_and_read_private_resource(
                 conn=conn,
@@ -661,6 +675,7 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                 domain=domain,
                 currency=currency,
                 claimed_subject=claimed_subj,
+                on_date=on_date,
             )
         except PermissionError as exc:
             handler.send_json({"error": str(exc), "code": "PRIVATE_READ_DENIED"}, 403)
@@ -1883,6 +1898,34 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             return True
 
         # 4b. Immutable Encrypted Contract Original Deposit & Multi-Domain Accounting Actions
+        if path == "/api/zav/private/exceptions":
+            action = (payload.get("action") or "grant").strip().lower()
+            if action == "grant":
+                res = grant_private_read_exception(
+                    conn=conn,
+                    approver_user_auth=user_auth,
+                    client_id=client,
+                    beneficiary_user_id=(payload.get("beneficiary_user_id") or "").strip(),
+                    resource_type=(payload.get("resource_type") or "").strip(),
+                    resource_key=(payload.get("resource_key") or "").strip(),
+                    expires_at=(payload.get("expires_at") or "").strip(),
+                    reason=(payload.get("reason") or "").strip(),
+                    valid_from=(payload.get("valid_from") or "").strip() or None,
+                )
+                handler.send_json(res, 201)
+                return True
+            if action == "revoke":
+                res = revoke_private_read_exception(
+                    conn=conn,
+                    approver_user_auth=user_auth,
+                    client_id=client,
+                    exception_id=(payload.get("exception_id") or "").strip(),
+                )
+                handler.send_json(res, 200)
+                return True
+            handler.send_json({"error": f"Unsupported private exception action: {action}"}, 400)
+            return True
+
         if path == "/api/zav/agreements/document":
             agr_id = (payload.get("agreement_id") or "").strip()
             ver = int(payload.get("version") or 1)

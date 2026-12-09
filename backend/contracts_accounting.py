@@ -896,64 +896,440 @@ def _has_table(conn: sqlite3.Connection, table_name: str) -> bool:
     )
 
 
+def _parse_iso_utc(ts_str: str) -> datetime:
+    s = (ts_str or "").strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+        return datetime.fromisoformat(s + "T00:00:00+00:00")
+    if s.endswith("Z"):
+        s = s[:-1] + "+00:00"
+    dt = datetime.fromisoformat(s)
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(timezone.utc)
+
+
+def _parse_expiry_utc(ts_str: str) -> datetime:
+    s = (ts_str or "").strip()
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", s):
+        return datetime.fromisoformat(s + "T23:59:59+00:00")
+    return _parse_iso_utc(s)
+
+
+def _norm_upper_set(val: Any) -> Set[str]:
+    if val is None:
+        return set()
+    if isinstance(val, str):
+        return {x.strip().upper() for x in val.split(",") if x.strip()}
+    if isinstance(val, (list, tuple, set)):
+        out: Set[str] = set()
+        for item in val:
+            out.update(_norm_upper_set(item))
+        return out
+    return set()
+
+
+def _norm_str_set(val: Any) -> Set[str]:
+    if val is None:
+        return set()
+    if isinstance(val, str):
+        return {x.strip() for x in val.split(",") if x.strip()}
+    if isinstance(val, (list, tuple, set)):
+        out: Set[str] = set()
+        for item in val:
+            out.update(_norm_str_set(item))
+        return out
+    return set()
+
+
+def _dates_overlap(start_a: str, end_a: Optional[str], start_b: str, end_b: Optional[str]) -> bool:
+    if end_a and end_a < start_b:
+        return False
+    if end_b and end_b < start_a:
+        return False
+    return True
+
+
+def _territory_covered_by_grant(
+    req_terrs: Set[str],
+    grant_scope: str,
+    grant_inc: Set[str],
+    grant_exc: Set[str],
+) -> bool:
+    """True iff EVERY territory in req_terrs is covered by the grant and NOT excluded."""
+    if not req_terrs:
+        return False
+    g_global = (grant_scope.upper() == "WORLDWIDE") or ("WORLDWIDE" in grant_inc)
+    if "WORLDWIDE" in req_terrs:
+        return g_global and not bool(grant_exc)
+    if req_terrs.intersection(grant_exc):
+        return False
+    if g_global:
+        return True
+    return req_terrs.issubset(grant_inc)
+
+
+RIGHT_TYPE_TO_ACCOUNTING_DOMAINS = {
+    "publishing_admin": ("publishing",),
+    "mechanical": ("publishing",),
+    "synchronization": ("publishing", "master"),
+    "master_license": ("master",),
+    "neighboring_rights": ("nr_producer", "nr_aie"),
+}
+
+
+def grant_private_read_exception(
+    conn: sqlite3.Connection,
+    approver_user_auth: dict,
+    client_id: str,
+    beneficiary_user_id: str,
+    resource_type: str,
+    resource_key: str,
+    expires_at: str,
+    reason: str,
+    valid_from: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Grants a time-bounded, single-resource, operator-specific private read exception.
+    STRICT INVARIANTS:
+      - Only Global Admin (Owner) may grant an exception.
+      - Bound to one exact beneficiary_user_id (no shared/role-wide exception).
+      - Bound to one exact resource_key (no 'ALL' wildcard).
+      - Mandatory expires_at >= valid_from."""
+    if not approver_user_auth or not approver_user_auth.get("is_global_admin"):
+        raise PermissionError("Global Admin (Owner) authority required to grant private read exception")
+    if resource_type not in ("agreement_document", "package_private", "statement_extract"):
+        raise ValueError(f"Unsupported resource_type for exception: {resource_type}")
+    rkey = (resource_key or "").strip()
+    if not rkey or rkey.upper() == "ALL" or "*" in rkey or rkey.upper().endswith(":ALL"):
+        raise ValueError("Wildcard resource_key is forbidden; specify one exact resource identifier")
+    beneficiary = (beneficiary_user_id or "").strip()
+    if not beneficiary:
+        raise ValueError("beneficiary_user_id is required")
+    if not conn.execute("SELECT 1 FROM users WHERE user_id=?", (beneficiary,)).fetchone():
+        raise ValueError(f"Unknown beneficiary user {beneficiary}")
+    reason_clean = (reason or "").strip()
+    if len(reason_clean) < 3:
+        raise ValueError("Explicit reason is required for private read exception")
+    if not (expires_at or "").strip():
+        raise ValueError("Mandatory expires_at timestamp/date is required")
+
+    now_utc = datetime.now(timezone.utc)
+    vf_str = (valid_from or now_utc.isoformat()).strip()
+    exp_str = expires_at.strip()
+    vf_dt = _parse_iso_utc(vf_str)
+    exp_dt = _parse_expiry_utc(exp_str)
+    if exp_dt < vf_dt:
+        raise ValueError("expires_at cannot precede valid_from")
+
+    exc_id = f"PEXC-{uuid.uuid4().hex[:10].upper()}"
+    proof = hashlib.sha256(
+        f"OMA-PRIV-EXC-V1:{exc_id}:{client_id}:{beneficiary}:{resource_type}:{rkey}:{vf_str}:{exp_str}:{approver_user_auth['user_id']}".encode("utf-8")
+    ).hexdigest()
+    with conn:
+        conn.execute(
+            """INSERT INTO zav_private_read_exceptions (
+                exception_id, cliente_id, beneficiary_user_id, resource_type, resource_key,
+                approved_by_user_id, reason, valid_from, expires_at, status, approval_proof_sha256
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'active', ?)""",
+            (
+                exc_id, client_id, beneficiary, resource_type, rkey,
+                approver_user_auth["user_id"], reason_clean, vf_str, exp_str, proof,
+            ),
+        )
+    return {
+        "exception_id": exc_id,
+        "cliente_id": client_id,
+        "beneficiary_user_id": beneficiary,
+        "resource_type": resource_type,
+        "resource_key": rkey,
+        "approved_by_user_id": approver_user_auth["user_id"],
+        "valid_from": vf_str,
+        "expires_at": exp_str,
+        "status": "active",
+        "approval_proof_sha256": proof,
+    }
+
+
+def revoke_private_read_exception(
+    conn: sqlite3.Connection,
+    approver_user_auth: dict,
+    client_id: str,
+    exception_id: str,
+) -> Dict[str, Any]:
+    if not approver_user_auth or not approver_user_auth.get("is_global_admin"):
+        raise PermissionError("Global Admin (Owner) authority required to revoke private read exception")
+    row = conn.execute(
+        "SELECT * FROM zav_private_read_exceptions WHERE cliente_id=? AND exception_id=?",
+        (client_id, exception_id),
+    ).fetchone()
+    if not row:
+        raise ValueError(f"Private read exception {exception_id} not found")
+    now_iso = datetime.now(timezone.utc).isoformat()
+    with conn:
+        conn.execute(
+            """UPDATE zav_private_read_exceptions
+               SET status='revoked', revoked_at=?, revoked_by_user_id=?
+               WHERE exception_id=?""",
+            (now_iso, approver_user_auth["user_id"], exception_id),
+        )
+    return {"exception_id": exception_id, "status": "revoked", "revoked_at": now_iso}
+
+
 def _has_explicit_owner_private_read_approval(
     conn: sqlite3.Connection,
     client_id: str,
+    beneficiary_user_id: str,
     resource_type: str,
     resource_key: str,
+    on_time: Optional[str] = None,
 ) -> bool:
-    """Checks for an explicit Global Admin / Owner approval in admin_approvals
-    (modulo='private_read_exception', stato='Approvato') authorizing an operator exception."""
-    if not _has_table(conn, "admin_approvals"):
+    """Checks for an active, non-expired, non-revoked Global Admin / Owner exception in
+    zav_private_read_exceptions bound STRICTLY to (cliente_id, beneficiary_user_id, resource_type, resource_key).
+    NEVER honors wildcard 'ALL' or exceptions granted to another operator or past expires_at."""
+    if not beneficiary_user_id or not resource_key or not _has_table(conn, "zav_private_read_exceptions"):
         return False
-    targets = (f"{resource_type}:{resource_key}", f"{resource_type}:ALL", "ALL")
-    q = ",".join("?" for _ in targets)
-    row = conn.execute(
-        f"""SELECT 1 FROM admin_approvals
-            WHERE cliente_id=? AND modulo='private_read_exception'
-              AND stato='Approvato' AND oggetto_id IN ({q})
-            LIMIT 1""",
-        (client_id, *targets),
-    ).fetchone()
-    return row is not None
+    ref_dt = _parse_iso_utc(on_time) if on_time else datetime.now(timezone.utc)
+    rows = conn.execute(
+        """SELECT valid_from, expires_at FROM zav_private_read_exceptions
+           WHERE cliente_id=? AND beneficiary_user_id=? AND resource_type=? AND resource_key=?
+             AND status='active' AND revoked_at IS NULL""",
+        (client_id, beneficiary_user_id, resource_type, resource_key),
+    ).fetchall()
+    for r in rows:
+        try:
+            vf_dt = _parse_iso_utc(r["valid_from"])
+            exp_dt = _parse_expiry_utc(r["expires_at"])
+        except ValueError:
+            continue
+        if vf_dt <= ref_dt <= exp_dt:
+            return True
+    return False
 
 
-def _has_explicit_admin_mandate(
+def _extract_agreement_scope(
+    conn: sqlite3.Connection,
+    client_id: str,
+    doc_row: sqlite3.Row,
+) -> Tuple[Set[Tuple[str, str]], Set[str], Set[str], str, Optional[str]]:
+    """Extracts the exact (objects, right_types, territories, effective_from, effective_to)
+    of a target agreement version from its confirmed right_grants and terms_json."""
+    agr_id = doc_row["agreement_id"]
+    ver = int(doc_row["agreement_version"])
+    eff_from = str(doc_row["effective_from"])
+    eff_to = str(doc_row["effective_to"]) if doc_row["effective_to"] else None
+
+    objects: Set[Tuple[str, str]] = set()
+    rights: Set[str] = set()
+    territories: Set[str] = set()
+
+    if _has_table(conn, "right_grants"):
+        for gr in conn.execute(
+            """SELECT object_type, object_id, right_type, territory_scope, territories_included, territories_excluded
+               FROM right_grants
+               WHERE cliente_id=? AND agreement_id=? AND agreement_version=?""",
+            (client_id, agr_id, ver),
+        ):
+            objects.add((str(gr["object_type"]), str(gr["object_id"])))
+            rights.add(str(gr["right_type"]))
+            inc = _norm_upper_set(gr["territories_included"])
+            exc = _norm_upper_set(gr["territories_excluded"])
+            if str(gr["territory_scope"]).upper() == "WORLDWIDE" or "WORLDWIDE" in inc:
+                territories.add("WORLDWIDE")
+            else:
+                territories.update(inc - exc)
+
+    terms_raw = doc_row["terms_json"] if "terms_json" in doc_row.keys() else None
+    terms = {}
+    if terms_raw:
+        try:
+            terms = json.loads(terms_raw) or {}
+        except Exception:
+            terms = {}
+
+    if isinstance(terms, dict):
+        default_otype = str(terms.get("object_type") or "work").strip()
+        for oid in (
+            _norm_str_set(terms.get("objects"))
+            | _norm_str_set(terms.get("object_id"))
+            | _norm_str_set(terms.get("object_ids"))
+            | _norm_str_set(terms.get("scheduled_objects"))
+        ):
+            objects.add((default_otype, oid))
+        for wid in _norm_str_set(terms.get("works")):
+            objects.add(("work", wid))
+        for rid in _norm_str_set(terms.get("recordings")):
+            objects.add(("recording", rid))
+
+        for rt in _norm_str_set(terms.get("right_types")) | _norm_str_set(terms.get("right_type")):
+            rights.add(rt)
+
+        t_inc = _norm_upper_set(terms.get("territories")) | _norm_upper_set(terms.get("territories_included"))
+        t_exc = _norm_upper_set(terms.get("territories_excluded"))
+        t_scope = str(terms.get("territory_scope") or "").strip().upper()
+        if t_scope == "WORLDWIDE" or "WORLDWIDE" in t_inc:
+            territories.add("WORLDWIDE")
+        elif t_inc:
+            territories.update(t_inc - t_exc)
+
+    return objects, rights, territories, eff_from, eff_to
+
+
+def _has_scoped_mandate_for_agreement(
     conn: sqlite3.Connection,
     client_id: str,
     scoped_sids: Set[str],
-    agreement_id: Optional[str] = None,
-    target_sids: Optional[Set[str]] = None,
+    doc_row: sqlite3.Row,
+    party_set: Set[str],
+    req_territory: str,
+    on_date: str,
 ) -> bool:
-    """True if caller's verified subject holds an explicit confirmed administrative mandate
-    (accepted agreement / confirmed right_grant) covering the target agreement or subject."""
-    if not scoped_sids:
+    """Strictly verifies whether caller's verified subject holds an active, confirmed administrative
+    mandate (right_grants joined with accepted agreements) granted by a party of the target agreement
+    that explicitly covers ALL of:
+      1) exact object(s) (work / recording),
+      2) exact right_type(s),
+      3) exact territory (respecting territories_excluded), AND
+      4) active date window (active on on_date AND overlapping the target agreement's effective window).
+    An unrelated agreement between the same two parties on another work/right/territory/period ALWAYS returns False."""
+    if not scoped_sids or not party_set or not _has_table(conn, "right_grants"):
         return False
+
+    target_objects, target_rights, target_terrs, target_from, target_to = _extract_agreement_scope(conn, client_id, doc_row)
+    # Fail closed if the target agreement's object, right_type, or territory scope is undocumented
+    if not target_objects or not target_rights or not target_terrs:
+        return False
+
+    req_t = (req_territory or "WORLDWIDE").strip().upper()
+    if req_t != "WORLDWIDE":
+        # Requested territory must be part of the agreement's own territories if non-worldwide
+        if "WORLDWIDE" not in target_terrs and req_t not in target_terrs:
+            return False
+        required_terrs = {req_t}
+    else:
+        required_terrs = set(target_terrs)
+
     q_s = ",".join("?" for _ in scoped_sids)
-    s_list = sorted(scoped_sids)
-    if agreement_id and _has_table(conn, "right_grants"):
-        hit = conn.execute(
-            f"""SELECT 1 FROM right_grants
-                WHERE cliente_id=? AND agreement_id=? AND right_status='confirmed'
-                  AND (grantee_id IN ({q_s}) OR grantor_id IN ({q_s}))
-                LIMIT 1""",
-            (client_id, agreement_id, *s_list, *s_list),
-        ).fetchone()
-        if hit:
-            return True
-    if target_sids and _has_table(conn, "agreements"):
-        q_t = ",".join("?" for _ in target_sids)
-        t_list = sorted(target_sids)
-        hit = conn.execute(
-            f"""SELECT 1 FROM agreements
-                WHERE cliente_id=? AND status='accepted'
-                  AND ((initiator_id IN ({q_t}) AND partner_id IN ({q_s}))
-                       OR (partner_id IN ({q_t}) AND initiator_id IN ({q_s})))
-                LIMIT 1""",
-            (client_id, *t_list, *s_list, *t_list, *s_list),
-        ).fetchone()
-        if hit:
-            return True
+    q_p = ",".join("?" for _ in party_set)
+    mandate_rows = conn.execute(
+        f"""SELECT g.object_type, g.object_id, g.right_type, g.territory_scope,
+                   g.territories_included, g.territories_excluded, g.valid_from, g.valid_to
+            FROM right_grants g
+            JOIN agreements a ON a.cliente_id=g.cliente_id AND a.agreement_id=g.agreement_id AND a.version=g.agreement_version
+            WHERE g.cliente_id=? AND g.right_status='confirmed' AND a.status='accepted'
+              AND g.grantee_id IN ({q_s})
+              AND g.grantor_id IN ({q_p})
+              AND g.valid_from <= ? AND (g.valid_to IS NULL OR g.valid_to >= ?)""",
+        (client_id, *sorted(scoped_sids), *sorted(party_set), on_date, on_date),
+    ).fetchall()
+    if not mandate_rows:
+        return False
+
+    # Every (object, right_type) in the target agreement MUST be covered for required_terrs & overlapping window
+    for obj_type, obj_id in target_objects:
+        for rt in target_rights:
+            covered = False
+            for m in mandate_rows:
+                if m["object_type"] != obj_type or m["object_id"] != obj_id:
+                    continue
+                if m["right_type"] != rt:
+                    continue
+                if not _dates_overlap(m["valid_from"], m["valid_to"], target_from, target_to):
+                    continue
+                if not _territory_covered_by_grant(
+                    required_terrs,
+                    str(m["territory_scope"]),
+                    _norm_upper_set(m["territories_included"]),
+                    _norm_upper_set(m["territories_excluded"]),
+                ):
+                    continue
+                covered = True
+                break
+            if not covered:
+                return False
+    return True
+
+
+def _active_mandate_grants_for_subject(
+    conn: sqlite3.Connection,
+    client_id: str,
+    scoped_sids: Set[str],
+    target_subject_id: str,
+    on_date: str,
+) -> List[Dict[str, Any]]:
+    """Returns active, confirmed mandate grants granted by target_subject_id to scoped_sids on on_date."""
+    if not scoped_sids or not _has_table(conn, "right_grants"):
+        return []
+    q_s = ",".join("?" for _ in scoped_sids)
+    rows = conn.execute(
+        f"""SELECT g.grant_id, g.object_type, g.object_id, g.right_type, g.territory_scope,
+                   g.territories_included, g.territories_excluded, g.valid_from, g.valid_to
+            FROM right_grants g
+            JOIN agreements a ON a.cliente_id=g.cliente_id AND a.agreement_id=g.agreement_id AND a.version=g.agreement_version
+            WHERE g.cliente_id=? AND g.right_status='confirmed' AND a.status='accepted'
+              AND g.grantee_id IN ({q_s}) AND g.grantor_id = ?
+              AND g.valid_from <= ? AND (g.valid_to IS NULL OR g.valid_to >= ?)""",
+        (client_id, *sorted(scoped_sids), target_subject_id, on_date, on_date),
+    ).fetchall()
+    out = []
+    for r in rows:
+        out.append({
+            "grant_id": r["grant_id"],
+            "object_type": r["object_type"],
+            "object_id": r["object_id"],
+            "domains": set(RIGHT_TYPE_TO_ACCOUNTING_DOMAINS.get(r["right_type"], ())),
+            "territory_scope": str(r["territory_scope"]),
+            "territories_included": _norm_upper_set(r["territories_included"]),
+            "territories_excluded": _norm_upper_set(r["territories_excluded"]),
+            "valid_from": str(r["valid_from"]),
+            "valid_to": str(r["valid_to"]) if r["valid_to"] else None,
+        })
+    return out
+
+
+def _mandate_matches_allocation(mandates: List[Dict[str, Any]], alloc: Dict[str, Any]) -> bool:
+    for m in mandates:
+        if m["object_type"] != alloc["object_type"] or m["object_id"] != alloc["object_id"]:
+            continue
+        if alloc["domain"] not in m["domains"]:
+            continue
+        u_date = str(alloc["usage_date"])
+        if u_date < m["valid_from"] or (m["valid_to"] and u_date > m["valid_to"]):
+            continue
+        if not _territory_covered_by_grant(
+            {str(alloc["territory"]).upper()},
+            m["territory_scope"],
+            m["territories_included"],
+            m["territories_excluded"],
+        ):
+            continue
+        return True
+    return False
+
+
+def _mandate_covers_statement_query(
+    mandates: List[Dict[str, Any]],
+    req_domain: Optional[str],
+    req_territory: Optional[str],
+    req_periodo: Optional[str],
+) -> bool:
+    """Checks that at least one active mandate covers any explicitly requested domain/territory/periodo."""
+    if not mandates:
+        return False
+    p_start = f"{req_periodo}-01" if req_periodo else None
+    p_end = f"{req_periodo}-31" if req_periodo else None
+    for m in mandates:
+        if req_domain and req_domain not in m["domains"]:
+            continue
+        if req_territory and req_territory != "WORLDWIDE":
+            if not _territory_covered_by_grant(
+                {req_territory.upper()},
+                m["territory_scope"],
+                m["territories_included"],
+                m["territories_excluded"],
+            ):
+                continue
+        if p_start and p_end and not _dates_overlap(m["valid_from"], m["valid_to"], p_start, p_end):
+            continue
+        return True
     return False
 
 
@@ -974,19 +1350,28 @@ def authorize_and_read_private_resource(
     domain: Optional[str] = None,
     currency: str = "EUR",
     claimed_subject: Optional[str] = None,
+    on_date: Optional[str] = None,
 ) -> Tuple[str, Any, Dict[str, Any]]:
     """Single online authorization gateway for EVERY private document & export:
-      - 'agreement_document': decrypts KEK-wrapped original contract if caller is party/rightsholder
-        OR holds an explicit mandate OR an explicit Owner/Global-Admin approval exception.
+      - 'agreement_document': decrypts KEK-wrapped original contract ONLY if caller is:
+          (a) Global Admin (Owner), OR
+          (b) direct party to THAT exact (agreement_id, version), OR
+          (c) holds an active, confirmed administrative mandate explicitly covering THAT exact
+              agreement's object(s), right_type(s), territory, and effective period, OR
+          (d) is the exact named operator beneficiary of an active, non-expired single-resource
+              Owner exception in zav_private_read_exceptions.
       - 'package_private': decrypts v2 ZAV private section filtered strictly to caller's verified subjects
-        (including deterministic attachment resolution links by agreement_id & version). Unfiltered operator
-        override requires Global Admin or explicit Owner approval exception.
-      - 'statement_extract': returns multi-domain economic statement extract strictly for caller's subjects;
-        reading another subject's extract requires Global Admin, explicit mandate, or explicit Owner approval.
+        (including deterministic attachment_refs). Unfiltered override requires Global Admin or exact
+        active beneficiary-bound Owner exception.
+      - 'statement_extract': returns multi-domain extract for caller's own subjects, OR strictly
+        mandate-filtered rows for another subject when covered by an active confirmed mandate on
+        object/domain/territory/period, OR full extract for Global Admin / active Owner exception.
       - 'master_original': returns verified lossless original master ONLY with active download_original grant.
     Returns (response_kind: 'binary'|'json', content, headers_or_meta). Audits every allow/deny decision."""
     user_id = user_auth["user_id"]
     is_owner_admin = bool(user_auth.get("is_global_admin"))
+    eff_date = on_date.strip()[:10] if (on_date and on_date.strip()) else date.today().isoformat()
+    date.fromisoformat(eff_date)
     active_sids = get_active_subject_ids(conn, user_auth, client_id)
     if claimed_subject:
         if claimed_subject not in active_sids:
@@ -1003,7 +1388,7 @@ def authorize_and_read_private_resource(
         ver = int(version or 1)
         res_key = f"{resource_id}@v{ver}"
         doc_row = conn.execute(
-            """SELECT d.*, a.initiator_id, a.partner_id
+            """SELECT d.*, a.initiator_id, a.partner_id, a.effective_from, a.effective_to, a.terms_json
                FROM zav_agreement_documents d
                JOIN agreements a ON a.cliente_id=d.cliente_id AND a.agreement_id=d.agreement_id AND a.version=d.agreement_version
                WHERE d.cliente_id=? AND d.agreement_id=? AND d.agreement_version=?""",
@@ -1014,21 +1399,19 @@ def authorize_and_read_private_resource(
             raise FileNotFoundError(f"Agreement document {resource_id} v{ver} not found")
 
         party_set = {doc_row["initiator_id"], doc_row["partner_id"]}
-        for gr in conn.execute(
-            "SELECT grantor_id, grantee_id FROM right_grants WHERE cliente_id=? AND agreement_id=? AND agreement_version=?",
-            (client_id, resource_id, ver),
-        ):
-            party_set.add(gr["grantor_id"])
-            party_set.add(gr["grantee_id"])
-
         is_party = bool(scoped_sids.intersection(party_set))
-        has_mandate = _has_explicit_admin_mandate(conn, client_id, scoped_sids, agreement_id=resource_id, target_sids=party_set)
-        has_owner_exc = operator and _has_explicit_owner_private_read_approval(conn, client_id, "agreement_document", res_key)
+        has_mandate = (
+            not is_party
+            and _has_scoped_mandate_for_agreement(conn, client_id, scoped_sids, doc_row, party_set, territory, eff_date)
+        )
+        has_owner_exc = operator and _has_explicit_owner_private_read_approval(
+            conn, client_id, user_id, "agreement_document", res_key, on_time=on_date
+        )
         if not (is_party or has_mandate or is_owner_admin or has_owner_exc):
             reason_d = (
-                "Operator read exception requires explicit mandate or owner approval"
+                "Operator read exception requires active beneficiary-bound owner approval or scoped mandate"
                 if operator
-                else "Subject is not a party to this contract"
+                else "Subject is not a party and holds no active scoped mandate for this contract's work/right/territory/period"
             )
             _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, res_key, territory, "deny", reason_d)
             raise PermissionError(f"Access denied: {reason_d} ({res_key})")
@@ -1055,11 +1438,13 @@ def authorize_and_read_private_resource(
             _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, res_key, territory, "deny", "Package revision withdrawn")
             raise PermissionError("Package revision is withdrawn")
 
-        has_owner_exc = operator and _has_explicit_owner_private_read_approval(conn, client_id, "package_private", res_key)
+        has_owner_exc = operator and _has_explicit_owner_private_read_approval(
+            conn, client_id, user_id, "package_private", res_key, on_time=on_date
+        )
         unrestricted = is_owner_admin or has_owner_exc
         if not unrestricted and not scoped_sids:
             _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, res_key, territory, "deny", "Verified representation or explicit owner approval required")
-            raise PermissionError("Verified representation (or explicit owner approval) required to inspect private package section")
+            raise PermissionError("Verified representation (or active beneficiary-bound owner approval) required to inspect private package section")
 
         pkg_path = Path(snap["file_path"])
         with ZipFile(pkg_path, "r") as zf:
@@ -1084,7 +1469,7 @@ def authorize_and_read_private_resource(
             ]
             if not agrs and not grants:
                 reason_p = (
-                    "Operator unfiltered package_private read requires explicit mandate or owner approval"
+                    "Operator unfiltered package_private read requires active beneficiary-bound owner approval"
                     if operator
                     else "Caller holds no verified rights inside this package's private payload"
                 )
@@ -1125,6 +1510,7 @@ def authorize_and_read_private_resource(
     # 3. Isolated Multi-Domain Statement Extract
     if resource_type == "statement_extract":
         req_target = (resource_id or "").strip()
+        mandate_filters: Optional[List[Dict[str, Any]]] = None
         if not req_target or req_target == "self":
             if not scoped_sids:
                 _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, "self", territory, "deny", "No verified subject for extract")
@@ -1134,17 +1520,23 @@ def authorize_and_read_private_resource(
             if req_target in scoped_sids:
                 target_sids = {req_target}
             else:
-                has_mandate = _has_explicit_admin_mandate(conn, client_id, scoped_sids, target_sids={req_target})
-                has_owner_exc = operator and _has_explicit_owner_private_read_approval(conn, client_id, "statement_extract", req_target)
-                if not (is_owner_admin or has_mandate or has_owner_exc):
-                    reason_s = (
-                        f"Operator cross-subject statement read for {req_target} requires explicit mandate or owner approval"
-                        if operator
-                        else f"Access denied: cannot read statement extract for subject {req_target}"
-                    )
-                    _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, req_target, territory, "deny", reason_s)
-                    raise PermissionError(reason_s)
-                target_sids = {req_target}
+                has_owner_exc = operator and _has_explicit_owner_private_read_approval(
+                    conn, client_id, user_id, "statement_extract", req_target, on_time=on_date
+                )
+                if is_owner_admin or has_owner_exc:
+                    target_sids = {req_target}
+                else:
+                    mandates = _active_mandate_grants_for_subject(conn, client_id, scoped_sids, req_target, eff_date)
+                    if not _mandate_covers_statement_query(mandates, domain, territory, periodo):
+                        reason_s = (
+                            f"Operator cross-subject statement read for {req_target} requires active beneficiary-bound owner approval or scoped mandate"
+                            if operator
+                            else f"Access denied: no active mandate covering requested domain/territory/period for subject {req_target}"
+                        )
+                        _record_private_read_audit(db_path, client_id, user_id, audit_subj, resource_type, req_target, territory, "deny", reason_s)
+                        raise PermissionError(reason_s)
+                    target_sids = {req_target}
+                    mandate_filters = mandates
 
         extract = build_isolated_statement_extract(
             conn,
@@ -1155,6 +1547,25 @@ def authorize_and_read_private_resource(
             territory=None if territory == "WORLDWIDE" else territory,
             currency=currency,
         )
+        if mandate_filters is not None:
+            # Restrict returned allocations strictly to objects/domains/territories/dates covered by active mandate(s)!
+            filtered_allocs = [a for a in extract["allocations"] if _mandate_matches_allocation(mandate_filters, a)]
+            total_cents = sum(int(r["amount_cents"]) for r in filtered_allocs)
+            by_domain: Dict[str, int] = {}
+            for r in filtered_allocs:
+                by_domain[r["domain"]] = by_domain.get(r["domain"], 0) + int(r["amount_cents"])
+            extract["allocations"] = filtered_allocs
+            extract["allocations_count"] = len(filtered_allocs)
+            extract["total_cents"] = total_cents
+            extract["total_formatted"] = f"{Decimal(total_cents) / Decimal(100):.2f}"
+            extract["by_domain_cents"] = by_domain
+            extract["mandate_scoped"] = True
+            extract["mandate_grant_ids"] = sorted({m["grant_id"] for m in mandate_filters})
+            extract.pop("extract_sha256", None)
+            extract["extract_sha256"] = hashlib.sha256(
+                json.dumps(extract, sort_keys=True, separators=(",", ":")).encode("utf-8")
+            ).hexdigest()
+
         _record_private_read_audit(db_path, client_id, user_id, next(iter(sorted(target_sids))), resource_type, ",".join(sorted(target_sids)), territory, "allow", "Issued isolated statement extract")
         return "json", extract, {"X-Payload-SHA256": extract["extract_sha256"]}
 

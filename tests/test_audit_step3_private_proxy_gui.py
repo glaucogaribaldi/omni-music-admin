@@ -306,13 +306,17 @@ class AuditStep3PrivateScopeProxyGuiTests(unittest.TestCase):
         self.assertEqual(st_g_doc, 200)
         self.assertEqual(g_doc_raw, contract_pdf)
 
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute(
-                """INSERT INTO admin_approvals (
-                    approval_id, cliente_id, modulo, oggetto_id, descrizione, destinatario, versione_snapshot, richiesto_da, stato, approvato_da, updated_at
-                ) VALUES ('APP-PRIV-EXC-1', 'C-00001', 'private_read_exception', 'agreement_document:AGR-S3-FR@v1', 'Approved by Giacomo', 'op.plain@oma.internal', 1, 'op.plain@oma.internal', 'Approvato', 'giacomo@oma.internal', datetime('now'))"""
-            )
-            conn.commit()
+        # Giacomo (Global Admin) grants a temporary, beneficiary-bound, single-document exception ONLY for op.plain@oma.internal
+        st_exc, exc_res, _ = self._req("POST", "/api/zav/private/exceptions", {
+            "action": "grant",
+            "beneficiary_user_id": "op.plain@oma.internal",
+            "resource_type": "agreement_document",
+            "resource_key": "AGR-S3-FR@v1",
+            "valid_from": "2026-01-01T00:00:00Z",
+            "expires_at": "2099-12-31T23:59:59Z",
+            "reason": "Temporary single-document audit exception approved by Giacomo",
+        }, headers=hdr_giacomo)
+        self.assertEqual(st_exc, 201, exc_res)
         # Now op.plain CAN read ONLY the approved document (200), while statement_extract S-ORG-A STILL returns 403!
         st_op_ok, op_doc_raw, _ = self._req(
             "GET", "/api/zav/private/read?resource_type=agreement_document&resource_id=AGR-S3-FR&version=1&client=C-00001",

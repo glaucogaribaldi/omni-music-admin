@@ -40,7 +40,7 @@ BRIDGES = {
 
 def migrate(conn):
     version = conn.execute("PRAGMA user_version").fetchone()[0]
-    if version not in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11):
+    if version not in (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12):
         raise ValueError(f"Versione schema sconosciuta: {version}")
     if version == 0:
         conn.execute("CREATE UNIQUE INDEX oma_catalog_client ON catalogs(cliente_id,catalogo_id)")
@@ -545,6 +545,25 @@ def migrate(conn):
             HAVING COUNT(DISTINCT COALESCE(NULLIF(TRIM(isrc_normalized),''), registrazione_id)) > 13
         """)
         conn.execute("PRAGMA user_version=11")
+    if version < 12:
+        conn.execute("""CREATE TABLE IF NOT EXISTS zav_private_read_exceptions (
+            exception_id TEXT PRIMARY KEY NOT NULL,
+            cliente_id TEXT NOT NULL REFERENCES clients(cliente_id),
+            beneficiary_user_id TEXT NOT NULL REFERENCES users(user_id),
+            resource_type TEXT NOT NULL CHECK(resource_type IN ('agreement_document','package_private','statement_extract')),
+            resource_key TEXT NOT NULL CHECK(length(trim(resource_key)) > 0 AND upper(trim(resource_key)) <> 'ALL'),
+            approved_by_user_id TEXT NOT NULL REFERENCES users(user_id),
+            reason TEXT NOT NULL,
+            valid_from TEXT NOT NULL,
+            expires_at TEXT NOT NULL CHECK(expires_at >= valid_from),
+            status TEXT NOT NULL DEFAULT 'active' CHECK(status IN ('active','revoked')),
+            revoked_at TEXT,
+            revoked_by_user_id TEXT REFERENCES users(user_id),
+            approval_proof_sha256 TEXT NOT NULL CHECK(length(approval_proof_sha256)=64),
+            created_at TEXT NOT NULL DEFAULT (datetime('now'))
+        )""")
+        conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_priv_exc_lookup ON zav_private_read_exceptions(cliente_id, beneficiary_user_id, resource_type, resource_key, status)")
+        conn.execute("PRAGMA user_version=12")
     if conn.execute("PRAGMA foreign_key_check").fetchone():
         raise ValueError("Violazione dei collegamenti fra cataloghi, soggetti o repertori")
     if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":

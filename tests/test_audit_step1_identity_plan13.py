@@ -69,7 +69,7 @@ class AuditStep1IdentityAndPlan13Tests(unittest.TestCase):
         conn = sqlite3.connect(cls.db_path)
         conn.row_factory = sqlite3.Row
         with conn:
-            assert conn.execute("PRAGMA user_version").fetchone()[0] == 11
+            assert conn.execute("PRAGMA user_version").fetchone()[0] >= 11
 
             for uid in cls.passwords:
                 conn.execute(
