@@ -59,6 +59,7 @@ from package_destinations import (
     bind_tenant_partner_identity,
     configure_partner_identity,
     expand_releases_for_masters,
+    find_revoked_artwork_for_manifest,
     grant_partner_import_delegation,
     import_zav_package_roundtrip,
     record_partner_acceptance,
@@ -221,8 +222,8 @@ def serve_public_status(handler, conn: sqlite3.Connection, qs: dict):
         return
     revs = _rows(
         conn.execute(
-            """SELECT s.package_id, s.revision, s.state, s.package_sha256, s.manifest_sha256,
-                      s.revocation_reason, a.package_type, a.byte_size
+            """SELECT s.package_id, s.cliente_id, s.revision, s.state, s.package_sha256, s.manifest_sha256,
+                      s.revocation_reason, a.package_type, a.byte_size, a.public_manifest_json
                FROM package_snapshots s
                LEFT JOIN zav_package_artifacts a ON s.package_id=a.package_id AND s.revision=a.revision
                WHERE s.package_id=? ORDER BY s.revision ASC""",
@@ -242,9 +243,23 @@ def serve_public_status(handler, conn: sqlite3.Connection, qs: dict):
     is_revoked = target_row["state"] != "released"
     has_update = (latest_rev > client_rev) and not is_revoked and latest_row["state"] == "released"
     pkg_type = latest_row.get("package_type") or "light"
+
+    def _parse_manifest_json(row_obj):
+        raw_mj = row_obj.get("public_manifest_json")
+        if not raw_mj:
+            return None
+        try:
+            return json.loads(raw_mj)
+        except Exception:
+            return None
+
+    target_art_rev = find_revoked_artwork_for_manifest(conn, target_row["cliente_id"], _parse_manifest_json(target_row))
+    latest_art_rev = find_revoked_artwork_for_manifest(conn, latest_row["cliente_id"], _parse_manifest_json(latest_row))
+    # Halt new public distribution of any Light/Delta update revision that still embeds a revoked cover image!
+    public_dist_halted_artwork = bool(latest_art_rev["has_embedded_revoked_artwork"])
     public_dl = (
         f"/api/zav/public/updates/{urllib.parse.quote(pkg_id)}/{latest_rev}"
-        if pkg_type in ("light", "delta")
+        if (pkg_type in ("light", "delta") and not public_dist_halted_artwork)
         else None
     )
     handler.send_json({
@@ -255,9 +270,16 @@ def serve_public_status(handler, conn: sqlite3.Connection, qs: dict):
         "latest_package_sha256": latest_row["package_sha256"],
         "latest_byte_size": latest_row.get("byte_size"),
         "public_update_url": public_dl,
+        "public_distribution_blocked_reason": "ARTWORK_REVOKED" if public_dist_halted_artwork else None,
         "authenticated_download_url": f"/api/zav/packages/{urllib.parse.quote(pkg_id)}/{latest_rev}/download",
         "has_update": has_update,
         "is_revoked": is_revoked,
+        "package_revoked": is_revoked,
+        "artwork_revoked": bool(target_art_rev["artwork_revoked"]),
+        "latest_artwork_revoked": bool(latest_art_rev["artwork_revoked"]),
+        "revoked_artwork_file_ids": target_art_rev["revoked_file_ids"],
+        "revoked_artwork_sha256s": target_art_rev["revoked_sha256s"],
+        "revoked_artwork_release_ids": target_art_rev["revoked_release_ids"],
         "revocation_reason": target_row.get("revocation_reason"),
         "status": "revoked" if is_revoked else ("update_available" if has_update else "current"),
     })
@@ -265,7 +287,9 @@ def serve_public_status(handler, conn: sqlite3.Connection, qs: dict):
 
 def serve_public_update(handler, conn: sqlite3.Connection, path: str):
     """Serves light/delta revision updates over chunked HTTP Range for anonymous free players.
-    Full packages containing encrypted masters remain strictly behind authenticated download."""
+    Full packages containing encrypted masters remain strictly behind authenticated download.
+    Revisions embedding revoked artwork have new public distribution halted while preserving
+    historical signed archives untouched."""
     middle = path[len("/api/zav/public/updates/"):].strip("/")
     parts = middle.split("/")
     if len(parts) != 2:
@@ -278,7 +302,7 @@ def serve_public_update(handler, conn: sqlite3.Connection, path: str):
         handler.send_json({"error": "Invalid package revision"}, 400)
         return
     row = conn.execute(
-        """SELECT s.cliente_id, s.package_sha256, s.state, a.package_type, a.file_path
+        """SELECT s.cliente_id, s.package_sha256, s.state, a.package_type, a.file_path, a.public_manifest_json
            FROM package_snapshots s
            JOIN zav_package_artifacts a ON s.package_id=a.package_id AND s.revision=a.revision
            WHERE s.package_id=? AND s.revision=?""",
@@ -293,6 +317,29 @@ def serve_public_update(handler, conn: sqlite3.Connection, path: str):
     if row["package_type"] == "full":
         handler.send_json(
             {"error": "Full packages require authenticated download", "code": "AUTH_REQUIRED_FOR_FULL"},
+            403,
+        )
+        return
+    try:
+        pub_man = json.loads(row["public_manifest_json"]) if row["public_manifest_json"] else None
+    except Exception:
+        pub_man = None
+    art_rev = find_revoked_artwork_for_manifest(conn, row["cliente_id"], pub_man)
+    if art_rev["has_embedded_revoked_artwork"]:
+        handler.send_json(
+            {
+                "error": (
+                    "New public distribution halted: this revision embeds revoked artwork. "
+                    "Historical signed archive remains preserved; emit a replacement revision without "
+                    "the revoked image or with newly authorized artwork."
+                ),
+                "code": "ARTWORK_REVOKED_DISTRIBUTION_HALTED",
+                "artwork_revoked": True,
+                "package_revoked": False,
+                "historical_archive_preserved": True,
+                "revoked_artwork_file_ids": art_rev["revoked_file_ids"],
+                "revoked_artwork_release_ids": art_rev["revoked_release_ids"],
+            },
             403,
         )
         return
@@ -1507,7 +1554,12 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             # SERVER-SIDE ENFORCEMENT: for external_verified deliveries, real DPID/IPI and authorized
             # artwork checks are unconditionally mandatory and CANNOT be disabled by the client payload!
             require_real_ids = True if is_external_verified else bool(payload.get("require_real_identifiers", False))
-            require_auth_art = True if is_external_verified else bool(payload.get("require_authorized_artwork", False))
+            omit_revoked_art = bool(payload.get("omit_revoked_artwork", False))
+            require_auth_art = (
+                False
+                if (omit_revoked_art and not is_external_verified)
+                else (True if is_external_verified else bool(payload.get("require_authorized_artwork", False)))
+            )
             effective_delivery_profile = "external_verified" if is_external_verified else "staging_internal"
             include_all_master_releases = bool(payload.get("include_all_master_releases", False))
 
@@ -1599,6 +1651,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 ern_bytes = build_catalog_ern_432_xml(
                     conn, client, rel_id, sender_dpid, recipient_dpid, territory,
                     require_authorized_artwork=require_auth_art,
+                    omit_revoked_artwork=omit_revoked_art,
                 )
                 mid = f"ERN-{rel_id}"
                 expected_msgs.append(mid)
@@ -1675,7 +1728,15 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             authorized_covers = []
             public_files: Dict[str, bytes] = {}
             for rel_id in release_ids:
-                cm = resolve_authorized_cover(conn, client, "release", rel_id, territory=territory, require_authorization=False)
+                cm = resolve_authorized_cover(
+                    conn,
+                    client,
+                    "release",
+                    rel_id,
+                    territory=territory,
+                    require_authorization=False,
+                    omit_revoked_artwork=omit_revoked_art,
+                )
                 if cm:
                     is_auth_cover = bool(cm.get("authorization"))
                     cover_entry: Dict[str, Any] = {
@@ -1711,6 +1772,19 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                             cover_entry["embedded"] = True
                             cover_entry["bytes"] = len(cover_raw)
                     authorized_covers.append(cover_entry)
+                elif omit_revoked_art:
+                    authorized_covers.append({
+                        "entity_type": "release",
+                        "entity_id": rel_id,
+                        "release_id": rel_id,
+                        "file_id": None,
+                        "sha256": None,
+                        "bytes": 0,
+                        "archive_entry": None,
+                        "embedded": False,
+                        "authorized": False,
+                        "omitted_due_to_revocation": True,
+                    })
 
             public_manifest = {
                 "package_id": package_id,

@@ -65,6 +65,7 @@ def build_catalog_ern_432_xml(
     recipient_dpid: str = "PADPIDADSPTEST",
     territory: str = "IT",
     require_authorized_artwork: bool = False,
+    omit_revoked_artwork: bool = False,
 ) -> bytes:
     """Builds a schema-compliant DDEX ERN 4.3.2 XML document from a catalog release, its tracklist,
     real partner/creator identifiers (DPID/IPI/ISNI), recording credits, authorized cover art,
@@ -264,7 +265,13 @@ def build_catalog_ern_432_xml(
 
     # Authorized Release Cover Art (real uploaded cover metadata when present, fail-closed on revoked/unauthorized)
     cover_meta = resolve_authorized_cover(
-        conn, client_id, "release", release_id, territory=territory, require_authorization=require_authorized_artwork
+        conn,
+        client_id,
+        "release",
+        release_id,
+        territory=territory,
+        require_authorization=require_authorized_artwork,
+        omit_revoked_artwork=omit_revoked_artwork,
     )
     cov_idx = len(unique_tracks) + 1
     cov_ref = f"A{cov_idx}"

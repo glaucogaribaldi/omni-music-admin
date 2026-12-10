@@ -415,7 +415,15 @@ def revoke_artwork_authorization(
         )
     if cur.rowcount == 0:
         raise ValueError("Artwork authorization record not found")
-    return {"revoked": True, "entity_type": entity_type, "entity_id": entity_id, "file_id": file_id}
+    return {
+        "revoked": True,
+        "entity_type": entity_type,
+        "entity_id": entity_id,
+        "file_id": file_id,
+        "package_revoked": False,
+        "historical_archives_preserved": True,
+        "next_action": "New public distribution of revisions embedding this artwork is halted; emit a replacement revision with omit_revoked_artwork=true or with newly authorized artwork.",
+    }
 
 
 def resolve_authorized_cover(
@@ -425,8 +433,11 @@ def resolve_authorized_cover(
     entity_id: str,
     territory: str = "IT",
     require_authorization: bool = False,
+    omit_revoked_artwork: bool = False,
 ) -> Optional[Dict[str, Any]]:
-    """Checks current uploaded cover art and verifies artwork authorization when required or recorded."""
+    """Checks current uploaded cover art and verifies artwork authorization when required or recorded.
+    When omit_revoked_artwork=True, returns None if the current cover is revoked so the issuer can
+    emit a clean replacement revision without image while preserving fail-closed 403 by default."""
     if not _has_table(conn, "media_files"):
         if require_authorization:
             raise PermissionError(f"ARTWORK_NOT_AUTHORIZED: no authorized cover art for {entity_type} {entity_id}")
@@ -446,6 +457,8 @@ def resolve_authorized_cover(
         ).fetchone()
         if auth_row:
             if auth_row["status"] != "authorized":
+                if omit_revoked_artwork and auth_row["status"] == "revoked":
+                    return None
                 raise PermissionError(
                     f"ARTWORK_NOT_AUTHORIZED: cover art {art['file_id']} for {entity_type} {entity_id} is {auth_row['status']}"
                 )
@@ -463,6 +476,63 @@ def resolve_authorized_cover(
     elif require_authorization:
         raise PermissionError(f"ARTWORK_NOT_AUTHORIZED: authorization registry unavailable for {entity_id}")
     return art
+
+
+def find_revoked_artwork_for_manifest(
+    conn: sqlite3.Connection,
+    client_id: str,
+    public_manifest: Optional[Dict[str, Any]],
+) -> Dict[str, Any]:
+    """Inspects authorized_covers recorded in a package's public_manifest against live
+    zav_artwork_authorizations. Keeps artwork revocation strictly distinct from whole-package
+    withdrawal while detecting embedded images whose authorization was subsequently revoked."""
+    empty = {
+        "artwork_revoked": False,
+        "revoked_file_ids": [],
+        "revoked_sha256s": [],
+        "revoked_release_ids": [],
+        "has_embedded_revoked_artwork": False,
+    }
+    if not public_manifest or not _has_table(conn, "zav_artwork_authorizations"):
+        return empty
+    covers = list(public_manifest.get("authorized_covers") or [])
+    if not covers:
+        return empty
+
+    rev_fids: List[str] = []
+    rev_shas: List[str] = []
+    rev_rels: List[str] = []
+    has_embedded_revoked = False
+
+    for cov in covers:
+        fid = (cov.get("file_id") or "").strip()
+        rel_id = (cov.get("release_id") or cov.get("entity_id") or "").strip()
+        ent_type = (cov.get("entity_type") or "release").strip()
+        sha = (cov.get("sha256") or "").strip().lower()
+        if not fid or not rel_id:
+            continue
+        row = conn.execute(
+            """SELECT status FROM zav_artwork_authorizations
+               WHERE cliente_id=? AND entity_type=? AND entity_id=? AND file_id=?""",
+            (client_id, ent_type, rel_id, fid),
+        ).fetchone()
+        if row and row["status"] == "revoked":
+            if fid not in rev_fids:
+                rev_fids.append(fid)
+            if sha and sha not in rev_shas:
+                rev_shas.append(sha)
+            if rel_id not in rev_rels:
+                rev_rels.append(rel_id)
+            if cov.get("embedded") or cov.get("archive_entry"):
+                has_embedded_revoked = True
+
+    return {
+        "artwork_revoked": bool(rev_fids),
+        "revoked_file_ids": rev_fids,
+        "revoked_sha256s": rev_shas,
+        "revoked_release_ids": rev_rels,
+        "has_embedded_revoked_artwork": has_embedded_revoked,
+    }
 
 
 def expand_releases_for_masters(
