@@ -18,6 +18,7 @@ import os
 from pathlib import Path
 import sqlite3
 import tempfile
+from typing import Any, Dict, List, Optional
 import re
 from master_media import hash_file_chunked, permits_master, read_original, resolve_original_file, stream_file_range
 from access_control import (

@@ -27,7 +27,7 @@ import sys
 import tempfile
 import time
 import tracemalloc
-from typing import Any, Dict, List, Optional, Set
+from typing import Any, Dict, List, Optional, Set, Tuple
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -415,7 +415,7 @@ def _record_learned_revocations(pkg_dir: Path, file_ids: Set[str], sha256s: Set[
 def _extract_required_base_full(
     delta_manifest: Dict[str, Any],
     status_info: Optional[Dict[str, Any]] = None,
-) -> tuple[Optional[Dict[str, Any]], str]:
+) -> Tuple[Optional[Dict[str, Any]], str]:
     """Resolves the required Full base archive (revision + package_sha256) bound to a Delta.
     Returns (required_base_dict_or_None, source) where source is one of:
     'signed', 'signed_none', 'oma_resolved', 'unconfirmed'."""
