@@ -13,17 +13,19 @@ import argparse
 import base64
 from dataclasses import asdict
 import hashlib
+import io
 import json
 import os
 from pathlib import Path
 import platform
 import shutil
 import stat
+import struct
 import sys
 import tempfile
 import time
 import tracemalloc
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -303,6 +305,207 @@ def _merge_delta_manifest(base_manifest: Dict[str, Any], delta_manifest: Dict[st
     return merged
 
 
+def _inspect_image_bytes(raw: bytes) -> Dict[str, Any]:
+    """Validates and decodes public cover image bytes offline without network or catalog access.
+    Supports JPEG and PNG via pure-Python parser, plus full pixel decode when Pillow is installed."""
+    if not raw or len(raw) < 24:
+        return {"is_valid": False, "format": None, "width": 0, "height": 0, "diagnostics": "Empty or truncated image"}
+
+    fmt = None
+    width = 0
+    height = 0
+
+    if raw[:2] == b"\xff\xd8":
+        # JPEG: verify EOI marker and parse SOF segment for width/height
+        if b"\xff\xd9" not in raw:
+            return {"is_valid": False, "format": "JPEG", "width": 0, "height": 0, "diagnostics": "JPEG missing EOI marker"}
+        idx = 2
+        n = len(raw)
+        while idx + 4 <= n:
+            if raw[idx] != 0xFF:
+                idx += 1
+                continue
+            while idx < n and raw[idx] == 0xFF:
+                idx += 1
+            if idx >= n:
+                break
+            marker = raw[idx]
+            idx += 1
+            if marker in (0xD8, 0xD9, 0x01) or (0xD0 <= marker <= 0xD7):
+                continue
+            if idx + 2 > n:
+                break
+            seg_len = struct.unpack(">H", raw[idx:idx + 2])[0]
+            if seg_len < 2 or idx + seg_len > n:
+                break
+            if marker in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                if seg_len >= 7:
+                    height, width = struct.unpack(">HH", raw[idx + 3:idx + 7])
+                    fmt = "JPEG"
+                    break
+            idx += seg_len
+    elif raw[:8] == b"\x89PNG\r\n\x1a\n" and raw[12:16] == b"IHDR":
+        width, height = struct.unpack(">II", raw[16:24])
+        fmt = "PNG"
+    else:
+        return {"is_valid": False, "format": None, "width": 0, "height": 0, "diagnostics": "Unsupported image header"}
+
+    if not fmt or width <= 0 or height <= 0:
+        return {"is_valid": False, "format": fmt, "width": width, "height": height, "diagnostics": "Invalid image dimensions"}
+
+    # Full pixel decode verification when Pillow is available
+    try:
+        from PIL import Image
+        with Image.open(io.BytesIO(raw)) as im:
+            im.load()
+            width, height = im.size
+            fmt = im.format or fmt
+    except ImportError:
+        pass
+    except Exception as exc:
+        return {"is_valid": False, "format": fmt, "width": 0, "height": 0, "diagnostics": f"Image decode failed: {exc}"}
+
+    return {"is_valid": True, "format": fmt, "width": int(width), "height": int(height), "diagnostics": "OK"}
+
+
+def _sync_public_covers(
+    archive_path: Path,
+    active_delta_path: Optional[Path],
+    active_manifest: Dict[str, Any],
+    pkg_dir: Path,
+) -> List[Dict[str, Any]]:
+    """Extracts and verifies authorized embedded public cover images for offline viewing.
+    Clears stale extracted covers first so rollbacks cleanly revert the image on disk.
+    Gracefully handles legacy archives that lack embedded cover bytes."""
+    covers_dir = pkg_dir / "public_covers"
+    if covers_dir.exists():
+        for old in covers_dir.iterdir():
+            if old.is_file():
+                old.unlink(missing_ok=True)
+
+    cover_specs = list(active_manifest.get("authorized_covers") or [])
+    if not cover_specs:
+        return []
+
+    source_candidates: List[Path] = []
+    if active_delta_path and Path(active_delta_path).is_file():
+        source_candidates.append(Path(active_delta_path))
+    if Path(archive_path).is_file():
+        source_candidates.append(Path(archive_path))
+
+    results: List[Dict[str, Any]] = []
+    for spec in cover_specs:
+        rel_id = spec.get("release_id") or spec.get("entity_id")
+        ent_type = spec.get("entity_type") or "release"
+        expected_sha = (spec.get("sha256") or "").strip().lower()
+        arc_entry = (spec.get("archive_entry") or "").strip()
+        is_auth = bool(spec.get("authorized"))
+
+        if not is_auth:
+            results.append({
+                "entity_type": ent_type,
+                "entity_id": rel_id,
+                "release_id": rel_id,
+                "sha256": expected_sha or None,
+                "authorized": False,
+                "embedded": False,
+                "available_offline": False,
+                "verified_offline": False,
+                "extracted_path": None,
+                "diagnostics": "Artwork not authorized for public offline display",
+            })
+            continue
+
+        if not arc_entry:
+            # Legacy archive with reference-only metadata (no embedded cover bytes)
+            results.append({
+                "entity_type": ent_type,
+                "entity_id": rel_id,
+                "release_id": rel_id,
+                "sha256": expected_sha or None,
+                "authorized": True,
+                "embedded": False,
+                "available_offline": False,
+                "verified_offline": False,
+                "extracted_path": None,
+                "diagnostics": "Legacy reference-only cover entry (no embedded image bytes in archive)",
+            })
+            continue
+
+        raw_img = None
+        source_archive = None
+        for cand in source_candidates:
+            try:
+                with ZipFile(cand, "r") as zf:
+                    if arc_entry in zf.namelist():
+                        raw_img = zf.read(arc_entry)
+                        source_archive = cand
+                        break
+            except (BadZipFile, KeyError, OSError):
+                continue
+
+        if raw_img is None:
+            results.append({
+                "entity_type": ent_type,
+                "entity_id": rel_id,
+                "release_id": rel_id,
+                "archive_entry": arc_entry,
+                "sha256": expected_sha or None,
+                "authorized": True,
+                "embedded": False,
+                "available_offline": False,
+                "verified_offline": False,
+                "extracted_path": None,
+                "diagnostics": f"Embedded cover entry '{arc_entry}' not present in archive",
+            })
+            continue
+
+        actual_sha = hashlib.sha256(raw_img).hexdigest()
+        if expected_sha and actual_sha != expected_sha:
+            raise ValueError(f"Embedded cover SHA-256 mismatch for {rel_id}: {actual_sha} != {expected_sha}")
+
+        img_info = _inspect_image_bytes(raw_img)
+        if not img_info["is_valid"]:
+            raise ValueError(f"Embedded cover decode failed for {rel_id}: {img_info['diagnostics']}")
+
+        covers_dir.mkdir(parents=True, exist_ok=True)
+        out_name = Path(arc_entry).name
+        dest_path = covers_dir / out_name
+        with tempfile.NamedTemporaryFile(dir=covers_dir, delete=False) as tmp:
+            tmp_p = Path(tmp.name)
+            try:
+                tmp.write(raw_img)
+                tmp.flush()
+                os.fsync(tmp.fileno())
+            except BaseException:
+                tmp_p.unlink(missing_ok=True)
+                raise
+        try:
+            os.replace(tmp_p, dest_path)
+        finally:
+            tmp_p.unlink(missing_ok=True)
+
+        results.append({
+            "entity_type": ent_type,
+            "entity_id": rel_id,
+            "release_id": rel_id,
+            "archive_entry": arc_entry,
+            "source_archive": str(source_archive),
+            "extracted_path": str(dest_path),
+            "sha256": actual_sha,
+            "bytes": len(raw_img),
+            "format": img_info["format"],
+            "width": img_info["width"],
+            "height": img_info["height"],
+            "authorized": True,
+            "embedded": True,
+            "available_offline": True,
+            "verified_offline": True,
+        })
+
+    return results
+
+
 def rollback_package(archive_path: Path, storage_dir: Path) -> Dict[str, Any]:
     """Rolls back the latest applied delta revision for a preserved Full archive while
     verifying the base Full archive and its encrypted master entries remain intact byte-for-byte."""
@@ -311,7 +514,8 @@ def rollback_package(archive_path: Path, storage_dir: Path) -> Dict[str, Any]:
         base_manifest = json.loads(zf.read("manifest.json"))
     pkg_id = base_manifest["package_id"]
     safe_id = hashlib.sha256(pkg_id.encode("utf-8")).hexdigest()
-    state_file = Path(storage_dir) / "package_state" / safe_id / "state.json"
+    pkg_dir = Path(storage_dir) / "package_state" / safe_id
+    state_file = pkg_dir / "state.json"
     if not state_file.is_file():
         raise ValueError(f"No revision history recorded for {pkg_id}")
     state = json.loads(state_file.read_text(encoding="utf-8"))
@@ -330,9 +534,12 @@ def rollback_package(archive_path: Path, storage_dir: Path) -> Dict[str, Any]:
     _atomic_write_json(state_file, state)
 
     restored_manifest = base_manifest
-    if state["active_delta_path"]:
-        with ZipFile(Path(state["active_delta_path"]), "r") as dzf:
+    restored_delta = Path(state["active_delta_path"]) if state["active_delta_path"] else None
+    if restored_delta:
+        with ZipFile(restored_delta, "r") as dzf:
             restored_manifest = _merge_delta_manifest(base_manifest, json.loads(dzf.read("manifest.json")))
+
+    active_covers = _sync_public_covers(base_full, restored_delta, restored_manifest, pkg_dir)
 
     return {
         "package_id": pkg_id,
@@ -342,6 +549,7 @@ def rollback_package(archive_path: Path, storage_dir: Path) -> Dict[str, Any]:
         "base_full_sha256": state["base_full_sha256"],
         "base_master_entries": _archive_master_entries(base_full),
         "active_delta_path": state["active_delta_path"],
+        "active_covers": active_covers,
         "public_manifest": _extract_public_manifest(restored_manifest),
     }
 
@@ -396,46 +604,65 @@ def open_or_update_package(
     pkg_dir = state_root / safe_id
     state_file = pkg_dir / "state.json"
 
-    # Reload any verified delta overlay previously persisted for this Full archive (restart-safe!)
+    # Reload any verified delta overlay or managed Full upgrade previously persisted for this archive (restart-safe!)
     active_manifest: Dict[str, Any] = dict(manifest)
     active_delta_path: Optional[Path] = None
+    active_base_path: Path = archive_path
     saved_state: Optional[Dict[str, Any]] = None
     if base_has_masters and state_file.is_file():
         try:
             saved_state = json.loads(state_file.read_text(encoding="utf-8"))
-            if (
-                saved_state.get("package_id") == pkg_id
-                and saved_state.get("active_delta_path")
-                and int(saved_state.get("active_revision") or 0) > local_rev
-            ):
-                dp = Path(saved_state["active_delta_path"])
-                if dp.is_file():
-                    dver = verify_zav_archive_chunked(dp, trusted)
+            if saved_state.get("package_id") == pkg_id:
+                saved_rev = int(saved_state.get("active_revision") or 0)
+                managed_full = saved_state.get("active_full_path")
+                if managed_full and saved_rev > local_rev and Path(managed_full).is_file():
+                    fver = verify_zav_archive_chunked(Path(managed_full), trusted)
                     if (
-                        dver["is_valid"]
-                        and dver["manifest"].get("package_id") == pkg_id
-                        and int(dver["manifest"].get("revision") or 0) == int(saved_state["active_revision"])
+                        fver["is_valid"]
+                        and fver["manifest"].get("package_id") == pkg_id
+                        and int(fver["manifest"].get("revision") or 0) == saved_rev
                     ):
-                        local_rev = int(saved_state["active_revision"])
-                        active_delta_path = dp
-                        active_manifest = _merge_delta_manifest(manifest, dver["manifest"])
+                        active_base_path = Path(managed_full)
+                        local_rev = saved_rev
+                        active_manifest = dict(fver["manifest"])
+                        base_masters = _archive_master_entries(active_base_path)
+                        base_has_masters = len(base_masters) > 0
+                elif saved_state.get("active_delta_path") and saved_rev > local_rev:
+                    dp = Path(saved_state["active_delta_path"])
+                    if dp.is_file():
+                        dver = verify_zav_archive_chunked(dp, trusted)
+                        if (
+                            dver["is_valid"]
+                            and dver["manifest"].get("package_id") == pkg_id
+                            and int(dver["manifest"].get("revision") or 0) == saved_rev
+                        ):
+                            local_rev = saved_rev
+                            active_delta_path = dp
+                            active_manifest = _merge_delta_manifest(manifest, dver["manifest"])
         except Exception:
             saved_state = None
 
     if offline or not server_url:
+        active_covers = _sync_public_covers(active_base_path, active_delta_path, active_manifest, pkg_dir)
         return {
             "package_id": pkg_id,
             "revision": local_rev,
+            "latest_available_revision": local_rev,
             "is_online": False,
             "is_signature_valid": True,
             "is_verified_online": False,
             "is_revoked": False,
+            "has_update": False,
+            "updated": False,
+            "update_requires_auth": False,
+            "update_status": "offline",
             "active_view": "public",
-            "file_path": str(archive_path),
-            "base_full_path": str(archive_path) if base_has_masters else None,
+            "file_path": str(active_base_path),
+            "base_full_path": str(active_base_path) if base_has_masters else None,
             "base_full_preserved": base_has_masters,
             "base_master_entries": base_masters,
             "delta_path": str(active_delta_path) if active_delta_path else None,
+            "active_covers": active_covers,
             "display_status": f"Offline · revision {local_rev}",
             "diagnostics": ver["diagnostics"],
             "public_manifest": _extract_public_manifest(active_manifest),
@@ -453,19 +680,26 @@ def open_or_update_package(
         with urllib.request.urlopen(req, timeout=15.0) as resp:
             status_info = json.loads(resp.read().decode("utf-8"))
     except (urllib.error.URLError, OSError, TimeoutError):
+        active_covers = _sync_public_covers(active_base_path, active_delta_path, active_manifest, pkg_dir)
         return {
             "package_id": pkg_id,
             "revision": local_rev,
+            "latest_available_revision": local_rev,
             "is_online": False,
             "is_signature_valid": True,
             "is_verified_online": False,
             "is_revoked": False,
+            "has_update": False,
+            "updated": False,
+            "update_requires_auth": False,
+            "update_status": "service_unreachable",
             "active_view": "public",
-            "file_path": str(archive_path),
-            "base_full_path": str(archive_path) if base_has_masters else None,
+            "file_path": str(active_base_path),
+            "base_full_path": str(active_base_path) if base_has_masters else None,
             "base_full_preserved": base_has_masters,
             "base_master_entries": base_masters,
             "delta_path": str(active_delta_path) if active_delta_path else None,
+            "active_covers": active_covers,
             "display_status": f"Offline · revision {local_rev} (Service Unavailable)",
             "public_manifest": _extract_public_manifest(active_manifest),
         }
@@ -507,149 +741,242 @@ def open_or_update_package(
             "diagnostics": f"Package or revision unrecognized by OMA issuer (status={status_info.get('status')})",
         }
 
-    active_path = archive_path
+    active_path = active_base_path
     updated = False
     resume_meta = None
+    latest_available_rev = int(status_info.get("latest_revision") or local_rev)
+    latest_pkg_type = (status_info.get("latest_package_type") or "").strip().lower() or None
+    public_update_url = (status_info.get("public_update_url") or "").strip() or None
+    auth_download_url = (status_info.get("authenticated_download_url") or "").strip() or None
+    update_requires_auth = False
+    update_status = "current"
+    update_http_status: Optional[int] = None
+    update_diagnostics: Optional[str] = None
+
     if status_info.get("has_update"):
-        target_rev = int(status_info["latest_revision"])
+        target_rev = latest_available_rev
         expected_sha = (status_info.get("latest_package_sha256") or "").strip().lower() or None
-        ro = is_read_only_path(archive_path)
-        part_path = managed_dir / f"{safe_id}_rev{target_rev}.part"
         pkg_quoted = urllib.parse.quote(pkg_id, safe="")
-        dl_path = (
-            f"/api/zav/packages/{pkg_quoted}/{target_rev}/download"
-            if auth_token
-            else f"/api/zav/public/updates/{pkg_quoted}/{target_rev}"
-        )
-        existing = part_path.stat().st_size if part_path.is_file() else 0
-        dl_hdrs = dict(hdrs)
-        if existing > 0:
-            dl_hdrs["Range"] = f"bytes={existing}-"
-        req_dl = urllib.request.Request(f"{server_url.rstrip('/')}{dl_path}", headers=dl_hdrs)
-        header_sha = None
-        with urllib.request.urlopen(req_dl, timeout=30.0) as resp:
-            header_sha = (resp.headers.get("X-Package-SHA256") or "").strip().lower() or None
-            mode = "ab" if (resp.status == 206 and existing > 0) else "wb"
-            if mode == "wb":
-                existing = 0
-            written = 0
-            with part_path.open(mode) as out_fh:
-                while True:
-                    to_read = CHUNK_SIZE
-                    if interrupt_after_bytes is not None:
-                        rem = interrupt_after_bytes - written
-                        if rem <= 0:
-                            out_fh.flush()
-                            os.fsync(out_fh.fileno())
-                            raise InterruptedError(f"Interrupted at {existing + written} bytes")
-                        to_read = min(to_read, rem)
-                    buf = resp.read(to_read)
-                    if not buf:
-                        break
-                    out_fh.write(buf)
-                    written += len(buf)
-                out_fh.flush()
-                os.fsync(out_fh.fileno())
-            resume_meta = {"http_status": resp.status, "resumed_from": existing, "written": written}
 
-        # STRICT PRE-SWAP VERIFICATION: digest + signature + package_id + revision + live status!
-        actual_sha = hash_file_chunked(part_path)
-        if expected_sha and actual_sha != expected_sha:
-            part_path.unlink(missing_ok=True)
-            raise ValueError(f"Downloaded update SHA-256 mismatch against status: {actual_sha} != {expected_sha}")
-        if header_sha and actual_sha != header_sha:
-            part_path.unlink(missing_ok=True)
-            raise ValueError(f"Downloaded update SHA-256 mismatch against header: {actual_sha} != {header_sha}")
-
-        ver_new = verify_zav_archive_chunked(part_path, trusted)
-        if (
-            not ver_new["is_valid"]
-            or ver_new["manifest"].get("package_id") != pkg_id
-            or int(ver_new["manifest"].get("revision", -1)) != target_rev
-        ):
-            part_path.unlink(missing_ok=True)
-            raise ValueError("Downloaded update failed package_id, revision, or signature verification")
-
-        qs_after = urllib.parse.urlencode({"package_id": pkg_id, "client_revision": str(target_rev)})
-        req_after = urllib.request.Request(f"{server_url.rstrip('/')}/api/zav/public/status?{qs_after}", headers=hdrs)
-        with urllib.request.urlopen(req_after, timeout=15.0) as resp_after:
-            status_after = json.loads(resp_after.read().decode("utf-8"))
-        if status_after.get("status") != "current" or status_after.get("is_revoked"):
-            part_path.unlink(missing_ok=True)
-            raise ValueError(f"Target revision {target_rev} is no longer current (status={status_after.get('status')})")
-
-        incoming_masters = _archive_master_entries(part_path)
-        incoming_is_delta = (len(incoming_masters) == 0)
-
-        if base_has_masters and incoming_is_delta:
-            # CRITICAL MASTER PRESERVATION: NEVER overwrite the Full archive with a Delta!
-            # Store the verified Delta separately in package_state/<hash>/deltas/ and record state.json.
-            deltas_dir = pkg_dir / "deltas"
-            deltas_dir.mkdir(parents=True, exist_ok=True)
-            delta_dest = deltas_dir / f"rev{target_rev}.zavdelta"
-            _atomic_copy_file(part_path, delta_dest)
-            part_path.unlink(missing_ok=True)
-
-            base_sha = hash_file_chunked(archive_path)
-            history = list((saved_state or {}).get("history") or [])
-            if not history:
-                history.append({
-                    "revision": int(manifest["revision"]),
-                    "archive_path": str(archive_path),
-                    "sha256": base_sha,
-                    "kind": "base_full",
-                })
-            history.append({
-                "revision": target_rev,
-                "archive_path": str(delta_dest),
-                "sha256": actual_sha,
-                "kind": "delta",
-            })
-            _atomic_write_json(state_file, {
-                "package_id": pkg_id,
-                "base_full_path": str(archive_path),
-                "base_full_revision": int(history[0]["revision"]),
-                "base_full_sha256": base_sha,
-                "base_master_entries": base_masters,
-                "active_revision": target_rev,
-                "active_delta_path": str(delta_dest),
-                "active_delta_sha256": actual_sha,
-                "history": history,
-            })
-            active_delta_path = delta_dest
-            active_manifest = _merge_delta_manifest(manifest, ver_new["manifest"])
-            active_path = archive_path  # Base Full stays untouched at its original path!
-            local_rev = target_rev
-            updated = True
+        # Respect explicit public_update_url=None and latest_package_type=='full' for anonymous visitors:
+        # DO NOT request /api/zav/public/updates/... when the server declares the update requires auth!
+        explicit_no_public_url = ("public_update_url" in status_info) and (public_update_url is None)
+        if not auth_token and (explicit_no_public_url or latest_pkg_type == "full"):
+            update_requires_auth = True
+            update_status = "auth_required"
+            update_diagnostics = (
+                f"Revision {target_rev} ({latest_pkg_type or 'full'}) requires authentication and authorization; "
+                f"displaying verified local revision {local_rev}."
+            )
         else:
-            target_dest = (managed_dir / f"{safe_id}_rev{target_rev}.zav") if ro else archive_path
-            _atomic_copy_file(part_path, target_dest)
-            part_path.unlink(missing_ok=True)
-            active_path = target_dest
-            active_manifest = dict(ver_new["manifest"])
-            if incoming_masters:
-                base_masters = incoming_masters
-                base_has_masters = True
-            local_rev = target_rev
-            updated = True
+            ro = is_read_only_path(archive_path)
+            part_path = managed_dir / f"{safe_id}_rev{target_rev}.part"
+            dl_path = (
+                (auth_download_url or f"/api/zav/packages/{pkg_quoted}/{target_rev}/download")
+                if auth_token
+                else (public_update_url or f"/api/zav/public/updates/{pkg_quoted}/{target_rev}")
+            )
+            existing = part_path.stat().st_size if part_path.is_file() else 0
+            dl_hdrs = dict(hdrs)
+            if existing > 0:
+                dl_hdrs["Range"] = f"bytes={existing}-"
+            req_dl = urllib.request.Request(f"{server_url.rstrip('/')}{dl_path}", headers=dl_hdrs)
+            header_sha = None
+            download_ok = False
+            try:
+                with urllib.request.urlopen(req_dl, timeout=30.0) as resp:
+                    header_sha = (resp.headers.get("X-Package-SHA256") or "").strip().lower() or None
+                    mode = "ab" if (resp.status == 206 and existing > 0) else "wb"
+                    if mode == "wb":
+                        existing = 0
+                    written = 0
+                    with part_path.open(mode) as out_fh:
+                        while True:
+                            to_read = CHUNK_SIZE
+                            if interrupt_after_bytes is not None:
+                                rem = interrupt_after_bytes - written
+                                if rem <= 0:
+                                    out_fh.flush()
+                                    os.fsync(out_fh.fileno())
+                                    raise InterruptedError(f"Interrupted at {existing + written} bytes")
+                                to_read = min(to_read, rem)
+                            buf = resp.read(to_read)
+                            if not buf:
+                                break
+                            out_fh.write(buf)
+                            written += len(buf)
+                        out_fh.flush()
+                        os.fsync(out_fh.fileno())
+                    resume_meta = {"http_status": resp.status, "resumed_from": existing, "written": written}
+                    download_ok = True
+            except urllib.error.HTTPError as exc:
+                part_path.unlink(missing_ok=True)
+                raw_err = exc.read().decode("utf-8", errors="replace")
+                try:
+                    err_obj = json.loads(raw_err)
+                    err_msg = err_obj.get("error") or raw_err
+                except Exception:
+                    err_msg = raw_err
+                update_http_status = exc.code
+                if exc.code in (401, 403):
+                    update_requires_auth = True
+                    update_status = "authorization_denied"
+                    update_diagnostics = (
+                        f"Update to revision {target_rev} ({latest_pkg_type or 'package'}) denied (HTTP {exc.code}): "
+                        f"{err_msg}. Retaining verified local revision {local_rev}."
+                    )
+                else:
+                    update_status = "update_download_error"
+                    update_diagnostics = (
+                        f"Update download failed (HTTP {exc.code}): {err_msg}. Retaining verified local revision {local_rev}."
+                    )
+            except (urllib.error.URLError, OSError, TimeoutError) as exc:
+                update_status = "service_unreachable"
+                update_diagnostics = (
+                    f"OMA service became unreachable during update to revision {target_rev}: {exc}. "
+                    f"Retaining verified local revision {local_rev}."
+                )
+
+            if download_ok:
+                # STRICT PRE-SWAP VERIFICATION: digest + signature + package_id + revision + live status!
+                actual_sha = hash_file_chunked(part_path)
+                if expected_sha and actual_sha != expected_sha:
+                    part_path.unlink(missing_ok=True)
+                    raise ValueError(f"Downloaded update SHA-256 mismatch against status: {actual_sha} != {expected_sha}")
+                if header_sha and actual_sha != header_sha:
+                    part_path.unlink(missing_ok=True)
+                    raise ValueError(f"Downloaded update SHA-256 mismatch against header: {actual_sha} != {header_sha}")
+
+                ver_new = verify_zav_archive_chunked(part_path, trusted)
+                if (
+                    not ver_new["is_valid"]
+                    or ver_new["manifest"].get("package_id") != pkg_id
+                    or int(ver_new["manifest"].get("revision", -1)) != target_rev
+                ):
+                    part_path.unlink(missing_ok=True)
+                    raise ValueError("Downloaded update failed package_id, revision, or signature verification")
+
+                qs_after = urllib.parse.urlencode({"package_id": pkg_id, "client_revision": str(target_rev)})
+                req_after = urllib.request.Request(f"{server_url.rstrip('/')}/api/zav/public/status?{qs_after}", headers=hdrs)
+                with urllib.request.urlopen(req_after, timeout=15.0) as resp_after:
+                    status_after = json.loads(resp_after.read().decode("utf-8"))
+                if status_after.get("status") != "current" or status_after.get("is_revoked"):
+                    part_path.unlink(missing_ok=True)
+                    raise ValueError(f"Target revision {target_rev} is no longer current (status={status_after.get('status')})")
+
+                incoming_masters = _archive_master_entries(part_path)
+                incoming_is_delta = (len(incoming_masters) == 0)
+
+                if base_has_masters and incoming_is_delta:
+                    # CRITICAL MASTER PRESERVATION: NEVER overwrite the Full archive with a Delta!
+                    # Store the verified Delta separately in package_state/<hash>/deltas/ and record state.json.
+                    deltas_dir = pkg_dir / "deltas"
+                    deltas_dir.mkdir(parents=True, exist_ok=True)
+                    delta_dest = deltas_dir / f"rev{target_rev}.zavdelta"
+                    _atomic_copy_file(part_path, delta_dest)
+                    part_path.unlink(missing_ok=True)
+
+                    base_sha = hash_file_chunked(active_base_path)
+                    history = list((saved_state or {}).get("history") or [])
+                    if not history:
+                        history.append({
+                            "revision": int(manifest["revision"]),
+                            "archive_path": str(active_base_path),
+                            "sha256": base_sha,
+                            "kind": "base_full",
+                        })
+                    history.append({
+                        "revision": target_rev,
+                        "archive_path": str(delta_dest),
+                        "sha256": actual_sha,
+                        "kind": "delta",
+                    })
+                    _atomic_write_json(state_file, {
+                        "package_id": pkg_id,
+                        "base_full_path": str(active_base_path),
+                        "base_full_revision": int(history[0]["revision"]),
+                        "base_full_sha256": base_sha,
+                        "base_master_entries": base_masters,
+                        "active_revision": target_rev,
+                        "active_delta_path": str(delta_dest),
+                        "active_delta_sha256": actual_sha,
+                        "history": history,
+                    })
+                    active_delta_path = delta_dest
+                    active_manifest = _merge_delta_manifest(manifest, ver_new["manifest"])
+                    active_path = active_base_path  # Base Full stays untouched at its original path!
+                    local_rev = target_rev
+                    updated = True
+                    update_status = "updated"
+                else:
+                    target_dest = (managed_dir / f"{safe_id}_rev{target_rev}.zav") if ro else archive_path
+                    _atomic_copy_file(part_path, target_dest)
+                    part_path.unlink(missing_ok=True)
+                    active_path = target_dest
+                    active_delta_path = None
+                    active_manifest = dict(ver_new["manifest"])
+                    if incoming_masters:
+                        base_masters = incoming_masters
+                        base_has_masters = True
+                        history = list((saved_state or {}).get("history") or [])
+                        history.append({
+                            "revision": target_rev,
+                            "archive_path": str(target_dest),
+                            "sha256": actual_sha,
+                            "kind": "full",
+                        })
+                        _atomic_write_json(state_file, {
+                            "package_id": pkg_id,
+                            "base_full_path": str(target_dest),
+                            "base_full_revision": target_rev,
+                            "base_full_sha256": actual_sha,
+                            "base_master_entries": incoming_masters,
+                            "active_revision": target_rev,
+                            "active_full_path": str(target_dest) if str(target_dest) != str(archive_path) else None,
+                            "active_delta_path": None,
+                            "active_delta_sha256": None,
+                            "history": history,
+                        })
+                    local_rev = target_rev
+                    updated = True
+                    update_status = "updated"
+
+    active_covers = _sync_public_covers(active_path, active_delta_path, active_manifest, pkg_dir)
+    if update_status == "auth_required":
+        disp = f"Verified · revision {local_rev} (Update revision {latest_available_rev} [{latest_pkg_type or 'full'}] requires authentication & authorization)"
+    elif update_status == "authorization_denied":
+        disp = f"Verified · revision {local_rev} (Update revision {latest_available_rev} denied: HTTP {update_http_status} — authorization required)"
+    elif update_status in ("service_unreachable", "update_download_error"):
+        disp = f"Verified · revision {local_rev} (Update revision {latest_available_rev} deferred: {update_status})"
+    else:
+        disp = f"Verified · revision {local_rev}"
 
     return {
         "package_id": pkg_id,
         "revision": local_rev,
+        "latest_available_revision": latest_available_rev,
+        "latest_package_type": latest_pkg_type,
         "is_online": True,
         "is_signature_valid": True,
         "is_verified_online": True,
         "is_revoked": False,
+        "has_update": latest_available_rev > local_rev,
         "updated": updated,
+        "update_requires_auth": update_requires_auth,
+        "update_status": update_status,
+        "update_http_status": update_http_status,
+        "authenticated_download_url": auth_download_url if update_requires_auth else None,
         "managed_copy_used": (str(active_path) != str(archive_path)) or (active_delta_path is not None and is_read_only_path(archive_path)),
         "base_full_path": str(active_path) if base_has_masters else None,
         "base_full_preserved": base_has_masters,
         "base_master_entries": base_masters,
         "delta_path": str(active_delta_path) if active_delta_path else None,
+        "active_covers": active_covers,
         "resume": resume_meta,
         "active_view": "public",
         "file_path": str(active_path),
-        "display_status": f"Verified · revision {local_rev}",
+        "display_status": disp,
+        "diagnostics": update_diagnostics or ver["diagnostics"],
         "public_manifest": _extract_public_manifest(active_manifest),
     }
 
@@ -701,6 +1028,8 @@ def read_private_resource_online(
                 data = json.loads(raw.decode("utf-8"))
                 return {
                     "authorized": True,
+                    "status": "authorized",
+                    "is_online": True,
                     "http_status": resp.status,
                     "resource_type": resource_type,
                     "resource_id": resource_id,
@@ -732,6 +1061,8 @@ def read_private_resource_online(
                 raise ValueError(f"Private payload SHA-256 mismatch: {actual_sha} != {expected_sha}")
             return {
                 "authorized": True,
+                "status": "authorized",
+                "is_online": True,
                 "http_status": resp.status,
                 "resource_type": resource_type,
                 "resource_id": resource_id,
@@ -740,6 +1071,8 @@ def read_private_resource_online(
                 "output_file": str(output_file) if output_file else None,
             }
     except urllib.error.HTTPError as e:
+        if output_file:
+            Path(output_file).unlink(missing_ok=True)
         raw_err = e.read().decode("utf-8", errors="replace")
         try:
             err_obj = json.loads(raw_err)
@@ -747,11 +1080,26 @@ def read_private_resource_online(
             err_obj = {"error": raw_err}
         return {
             "authorized": False,
+            "status": "access_denied" if e.code in (401, 403) else "http_error",
+            "is_online": True,
             "http_status": e.code,
             "resource_type": resource_type,
             "resource_id": resource_id,
             "error": err_obj.get("error") or raw_err,
             "code": err_obj.get("code"),
+        }
+    except (urllib.error.URLError, OSError, TimeoutError):
+        if output_file:
+            Path(output_file).unlink(missing_ok=True)
+        return {
+            "authorized": False,
+            "status": "service_unreachable",
+            "is_online": False,
+            "http_status": None,
+            "resource_type": resource_type,
+            "resource_id": resource_id,
+            "code": "SERVICE_UNREACHABLE",
+            "error": "OMA service unreachable; online verification and authorization are required to access private resources",
         }
 
 

@@ -495,10 +495,13 @@ class ZavPackager:
         output_path: Path,
         key_id: Optional[str] = None,
         expected_version: int = 1,
-        commit: bool = True
+        commit: bool = True,
+        public_files: Optional[Dict[str, bytes]] = None,
     ) -> Dict[str, Any]:
         """Transactionally emit an authentic package using chunked streaming encryption and hashing.
-        Accepts either bytes or Path values in audio_assets; guarantees zero master bytes in delta."""
+        Accepts either bytes or Path values in audio_assets; guarantees zero master bytes in delta.
+        Optional public_files (strictly under 'public/...') are written into the archive and included
+        inside the Ed25519-signed archive_integrity.entries inventory (used for authorized offline covers)."""
         if package_type not in ("full", "light", "delta"):
             raise ValueError(f"Unknown package_type: {package_type}")
 
@@ -524,6 +527,19 @@ class ZavPackager:
             "private/nonce.bin": nonce,
             "private/wrapped-key.bin": wrap_nonce + wrapped,
         }
+        if public_files:
+            for pub_name, pub_bytes in sorted(public_files.items()):
+                norm = pub_name.strip("/")
+                if (
+                    not norm.startswith("public/")
+                    or "\\" in norm
+                    or ".." in norm.split("/")
+                    or norm in small_entries
+                ):
+                    raise ValueError(f"Invalid public archive asset path: {pub_name!r}")
+                if not isinstance(pub_bytes, (bytes, bytearray)) or len(pub_bytes) == 0:
+                    raise ValueError(f"Public archive asset {pub_name!r} must be non-empty bytes")
+                small_entries[norm] = bytes(pub_bytes)
         entry_digests: Dict[str, str] = {
             name: hashlib.sha256(value).hexdigest() for name, value in small_entries.items()
         }

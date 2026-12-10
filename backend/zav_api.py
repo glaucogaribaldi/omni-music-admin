@@ -1673,17 +1673,44 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 ).fetchall()
             ) if (_has_table(conn, "zav_dsp_links") and rec_ids) else []
             authorized_covers = []
+            public_files: Dict[str, bytes] = {}
             for rel_id in release_ids:
                 cm = resolve_authorized_cover(conn, client, "release", rel_id, territory=territory, require_authorization=False)
                 if cm:
-                    authorized_covers.append({
+                    is_auth_cover = bool(cm.get("authorization"))
+                    cover_entry: Dict[str, Any] = {
                         "entity_type": "release",
                         "entity_id": rel_id,
+                        "release_id": rel_id,
                         "file_id": cm["file_id"],
                         "sha256": cm["sha256"],
                         "bytes": cm["bytes"],
-                        "authorized": bool(cm.get("authorization")),
-                    })
+                        "mime_type": "image/jpeg",
+                        "width": (cm.get("properties") or {}).get("width"),
+                        "height": (cm.get("properties") or {}).get("height"),
+                        "archive_entry": None,
+                        "embedded": False,
+                        "authorized": is_auth_cover,
+                    }
+                    # Embed actual public image bytes ONLY when artwork has active authorization!
+                    if is_auth_cover:
+                        try:
+                            cover_raw = read_original(db_path, cm)
+                        except FileNotFoundError:
+                            cover_raw = None
+                        if cover_raw:
+                            actual_cover_sha = hashlib.sha256(cover_raw).hexdigest()
+                            if actual_cover_sha != cm["sha256"]:
+                                raise ValueError(
+                                    f"Authorized cover art integrity mismatch for release {rel_id}: {actual_cover_sha} != {cm['sha256']}"
+                                )
+                            safe_rel = re.sub(r"[^A-Za-z0-9._-]", "_", str(rel_id))
+                            arc_name = f"public/covers/{safe_rel}.jpg"
+                            public_files[arc_name] = cover_raw
+                            cover_entry["archive_entry"] = arc_name
+                            cover_entry["embedded"] = True
+                            cover_entry["bytes"] = len(cover_raw)
+                    authorized_covers.append(cover_entry)
 
             public_manifest = {
                 "package_id": package_id,
@@ -1808,6 +1835,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                     audio_assets=audio_assets,
                     output_path=out_path,
                     commit=False,
+                    public_files=public_files or None,
                 )
             finally:
                 for tp in temp_audio_paths:
