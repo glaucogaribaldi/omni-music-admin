@@ -591,6 +591,23 @@ class ZavPackager:
 
             integrity = dict(version=2, header=header, entries=entry_digests)
             manifest = dict(public_manifest, package_id=package_id, revision=revision, archive_integrity=integrity)
+            # R7-1: Cryptographically bind every Delta to its required latest released Full base
+            # (revision + package_sha256) inside the Ed25519-signed manifest!
+            if package_type == "delta" and "required_base_full" not in manifest:
+                req_full_row = cursor.execute(
+                    """SELECT revision, package_sha256
+                       FROM package_snapshots
+                       WHERE package_id=? AND cliente_id=? AND state='released' AND profile='zav-full'
+                       ORDER BY revision DESC LIMIT 1""",
+                    (package_id, client_id),
+                ).fetchone()
+                if req_full_row:
+                    manifest["required_base_full"] = {
+                        "revision": int(req_full_row["revision"]),
+                        "package_sha256": req_full_row["package_sha256"],
+                    }
+                else:
+                    manifest["required_base_full"] = None
             manifest_bytes = json.dumps(manifest, sort_keys=True, separators=(",", ":")).encode()
             manifest_sha256 = hashlib.sha256(manifest_bytes).hexdigest()
             kid, signature = self.keys.sign_manifest(manifest_bytes, key_id)

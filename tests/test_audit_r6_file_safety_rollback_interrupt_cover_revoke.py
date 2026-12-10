@@ -304,10 +304,12 @@ class AuditR6RemediationTests(unittest.TestCase):
                 pass
 
             def do_GET(self):
-                payload = b"%PDF-1.7 FAULT SERVER PAYLOAD " * 50
+                is_wav = "resource_type=master_original" in self.path
+                ctype = "audio/wav" if is_wav else "application/pdf"
+                payload = (b"RIFF_FAULT_WAV_PAYLOAD_" if is_wav else b"%PDF-1.7 FAULT SERVER PAYLOAD ") * 50
                 if fault_mode["mode"] == "truncate":
                     self.send_response(200)
-                    self.send_header("Content-Type", "application/pdf")
+                    self.send_header("Content-Type", ctype)
                     self.send_header("Content-Length", str(len(payload)))
                     self.send_header("X-Payload-SHA256", hashlib.sha256(payload).hexdigest())
                     self.end_headers()
@@ -316,7 +318,7 @@ class AuditR6RemediationTests(unittest.TestCase):
                     self.close_connection = True
                 elif fault_mode["mode"] == "bad_hash":
                     self.send_response(200)
-                    self.send_header("Content-Type", "application/pdf")
+                    self.send_header("Content-Type", ctype)
                     self.send_header("Content-Length", str(len(payload)))
                     self.send_header("X-Payload-SHA256", "0" * 64)
                     self.end_headers()
@@ -793,7 +795,7 @@ class AuditR6RemediationTests(unittest.TestCase):
         self.assertFalse(on_r3["active_covers"][0]["available_offline"])
         self.assertIsNone(on_r3["active_covers"][0]["extracted_path"])
         safe_id = hashlib.sha256(b"ZAV-R6-FLOW").hexdigest()
-        self.assertEqual(list((st_dir / "package_state" / safe_id / "public_covers").glob("*.jpg")), [])
+        self.assertEqual(list((st_dir / "package_state" / safe_id).rglob("*.jpg")), [])
 
         # 7. REPLACEMENT REVISION #1 (R4 Delta WITHOUT image via omit_revoked_artwork=True):
         #    Emits 201, distributes publicly 200, online reopen upgrades to R4 cleanly with artwork_revoked=False!

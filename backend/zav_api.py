@@ -6,6 +6,7 @@ Connects the canonical backend/zav/* engines and missing OMA endpoints
 and ERC-5192 Soulbound Attestations) to OMARequestHandler.
 """
 import base64
+from contextlib import closing
 import csv
 from dataclasses import asdict
 from datetime import date, datetime, timezone
@@ -147,7 +148,15 @@ def _parse_single_byte_range(header_val: str, total_size: int):
     return (start, end)
 
 
-def _stream_verified_package(handler, conn, row, fpath: Path, pkg_id: str, rev: int):
+def _stream_verified_package(
+    handler,
+    conn,
+    row,
+    fpath: Path,
+    pkg_id: str,
+    rev: int,
+    extra_headers: Optional[Dict[str, str]] = None,
+):
     """Verifies package SHA-256 (chunked) and v2 signature, then streams via HTTP Range (256 KiB chunks)."""
     if not fpath.is_file():
         handler.send_json({"error": "Package archive missing from spool"}, 404)
@@ -184,6 +193,8 @@ def _stream_verified_package(handler, conn, row, fpath: Path, pkg_id: str, rev: 
         handler.send_header("Content-Range", f"bytes {start}-{end}/{size}")
         handler.send_header("Content-Length", str((end - start) + 1))
         handler.send_header("X-Package-SHA256", actual_sha)
+        for hk, hv in (extra_headers or {}).items():
+            handler.send_header(hk, hv)
         handler.end_headers()
         stream_file_range(fpath, start, end, handler.wfile)
     else:
@@ -194,6 +205,8 @@ def _stream_verified_package(handler, conn, row, fpath: Path, pkg_id: str, rev: 
         handler.send_header("Accept-Ranges", "bytes")
         handler.send_header("Content-Length", str(size))
         handler.send_header("X-Package-SHA256", actual_sha)
+        for hk, hv in (extra_headers or {}).items():
+            handler.send_header(hk, hv)
         handler.end_headers()
         if size > 0:
             stream_file_range(fpath, 0, size - 1, handler.wfile)
@@ -253,13 +266,49 @@ def serve_public_status(handler, conn: sqlite3.Connection, qs: dict):
         except Exception:
             return None
 
-    target_art_rev = find_revoked_artwork_for_manifest(conn, target_row["cliente_id"], _parse_manifest_json(target_row))
-    latest_art_rev = find_revoked_artwork_for_manifest(conn, latest_row["cliente_id"], _parse_manifest_json(latest_row))
-    # Halt new public distribution of any Light/Delta update revision that still embeds a revoked cover image!
-    public_dist_halted_artwork = bool(latest_art_rev["has_embedded_revoked_artwork"])
+    target_manifest = _parse_manifest_json(target_row)
+    latest_manifest = _parse_manifest_json(latest_row)
+    target_art_rev = find_revoked_artwork_for_manifest(conn, target_row["cliente_id"], target_manifest)
+    latest_art_rev = find_revoked_artwork_for_manifest(conn, latest_row["cliente_id"], latest_manifest)
+
+    # R7-1: Resolve required base Full for the latest revision (prefer signed required_base_full in manifest,
+    # fall back to latest released Full in lineage for legacy deltas).
+    released_fulls = [r for r in released_revs if (r.get("package_type") or "") == "full"]
+    latest_full_row = released_fulls[-1] if released_fulls else None
+    req_full_row = None
+    if pkg_type == "delta":
+        signed_rbf = (latest_manifest or {}).get("required_base_full")
+        if isinstance(signed_rbf, dict) and signed_rbf.get("revision") is not None:
+            rbf_rev = int(signed_rbf["revision"])
+            req_full_row = next((r for r in revs if int(r["revision"]) == rbf_rev), None)
+        if req_full_row is None:
+            req_full_row = latest_full_row
+    elif pkg_type == "full":
+        req_full_row = latest_row
+    else:
+        req_full_row = latest_full_row
+
+    req_full_art_rev = (
+        find_revoked_artwork_for_manifest(conn, req_full_row["cliente_id"], _parse_manifest_json(req_full_row))
+        if req_full_row
+        else {"has_embedded_revoked_artwork": False}
+    )
+
+    # R7-4: Halt BOTH new public AND ordinary authenticated deliveries of any revision embedding revoked artwork!
+    dist_halted_artwork = bool(latest_art_rev["has_embedded_revoked_artwork"])
     public_dl = (
         f"/api/zav/public/updates/{urllib.parse.quote(pkg_id)}/{latest_rev}"
-        if (pkg_type in ("light", "delta") and not public_dist_halted_artwork)
+        if (pkg_type in ("light", "delta") and not dist_halted_artwork)
+        else None
+    )
+    auth_dl = (
+        None
+        if dist_halted_artwork
+        else f"/api/zav/packages/{urllib.parse.quote(pkg_id)}/{latest_rev}/download"
+    )
+    req_full_dl = (
+        f"/api/zav/packages/{urllib.parse.quote(pkg_id)}/{int(req_full_row['revision'])}/download"
+        if (req_full_row and not req_full_art_rev["has_embedded_revoked_artwork"])
         else None
     )
     handler.send_json({
@@ -269,9 +318,16 @@ def serve_public_status(handler, conn: sqlite3.Connection, qs: dict):
         "latest_package_type": pkg_type,
         "latest_package_sha256": latest_row["package_sha256"],
         "latest_byte_size": latest_row.get("byte_size"),
+        "required_base_full_revision": int(req_full_row["revision"]) if req_full_row else None,
+        "required_base_full_sha256": req_full_row["package_sha256"] if req_full_row else None,
+        "required_base_full_byte_size": req_full_row.get("byte_size") if req_full_row else None,
+        "required_base_full_download_url": req_full_dl,
+        "required_base_full_artwork_revoked": bool(req_full_art_rev["has_embedded_revoked_artwork"]),
         "public_update_url": public_dl,
-        "public_distribution_blocked_reason": "ARTWORK_REVOKED" if public_dist_halted_artwork else None,
-        "authenticated_download_url": f"/api/zav/packages/{urllib.parse.quote(pkg_id)}/{latest_rev}/download",
+        "public_distribution_blocked_reason": "ARTWORK_REVOKED" if dist_halted_artwork else None,
+        "ordinary_distribution_blocked_reason": "ARTWORK_REVOKED" if dist_halted_artwork else None,
+        "authenticated_download_url": auth_dl,
+        "historical_archive_download_url": f"/api/zav/packages/{urllib.parse.quote(pkg_id)}/{latest_rev}/download?archive_access=1",
         "has_update": has_update,
         "is_revoked": is_revoked,
         "package_revoked": is_revoked,
@@ -598,7 +654,7 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
             handler.send_json({"error": "Invalid package revision"}, 400)
             return True
         row = cur.execute(
-            """SELECT s.cliente_id, s.package_sha256, s.state, a.package_type, a.file_path
+            """SELECT s.cliente_id, s.package_sha256, s.state, a.package_type, a.file_path, a.public_manifest_json
                FROM package_snapshots s
                JOIN zav_package_artifacts a ON s.package_id=a.package_id AND s.revision=a.revision
                WHERE s.package_id=? AND s.revision=?""",
@@ -613,7 +669,71 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
         if row["state"] != "released":
             handler.send_json({"error": "Revision withdrawn"}, 410)
             return True
-        return _stream_verified_package(handler, conn, row, Path(row["file_path"]), pkg_id, rev)
+        try:
+            pub_man = json.loads(row["public_manifest_json"]) if row["public_manifest_json"] else None
+        except Exception:
+            pub_man = None
+        art_rev = find_revoked_artwork_for_manifest(conn, row["cliente_id"], pub_man)
+        extra_hdrs = None
+        if art_rev["has_embedded_revoked_artwork"]:
+            archive_req = (
+                (qs.get("archive_access", ["0"])[0] or "").strip().lower() in ("1", "true", "yes")
+                or (handler.headers.get("X-OMA-Archive-Access") or "").strip().lower() in ("1", "true", "yes")
+            )
+            if not archive_req:
+                handler.send_json(
+                    {
+                        "error": (
+                            "Ordinary authenticated delivery halted: this revision embeds revoked artwork. "
+                            "Historical signed archive remains preserved; emit a replacement revision without "
+                            "the revoked image or request explicit authorized historical archive access."
+                        ),
+                        "code": "ARTWORK_REVOKED_DISTRIBUTION_HALTED",
+                        "artwork_revoked": True,
+                        "package_revoked": False,
+                        "historical_archive_preserved": True,
+                        "archive_access_available": True,
+                        "revoked_artwork_file_ids": art_rev["revoked_file_ids"],
+                        "revoked_artwork_release_ids": art_rev["revoked_release_ids"],
+                    },
+                    403,
+                )
+                return True
+            if not (user_auth.get("is_global_admin") or is_catalog_operator(conn, user_auth, row["cliente_id"])):
+                handler.send_json(
+                    {
+                        "error": (
+                            "Explicit historical archive access for revisions containing revoked artwork "
+                            "requires owner or authorized catalog operator privileges."
+                        ),
+                        "code": "ARCHIVE_ACCESS_DENIED",
+                        "artwork_revoked": True,
+                        "package_revoked": False,
+                    },
+                    403,
+                )
+                return True
+            if _has_table(conn, "zav_private_read_audit"):
+                with closing(sqlite3.connect(db_path)) as wconn:
+                    with wconn:
+                        wconn.execute(
+                            """INSERT INTO zav_private_read_audit (
+                                audit_id, cliente_id, user_id, soggetto_id, resource_type, resource_id, territory, decision, reason
+                            ) VALUES (?, ?, ?, ?, 'package_private', ?, 'WORLDWIDE', 'allow', ?)""",
+                            (
+                                f"AUD-{uuid.uuid4().hex[:12].upper()}",
+                                row["cliente_id"],
+                                user_auth["user_id"],
+                                None,
+                                f"{pkg_id}@r{rev}:historical_archive",
+                                "Explicit authorized historical archive access (revoked artwork)",
+                            ),
+                        )
+            extra_hdrs = {
+                "X-OMA-Historical-Archive": "true",
+                "X-OMA-Artwork-Revoked": "true",
+            }
+        return _stream_verified_package(handler, conn, row, Path(row["file_path"]), pkg_id, rev, extra_headers=extra_hdrs)
 
     # 5b. Multiple Verified Representations, Identity Applications & Documented Master Delegations
     if path == "/api/zav/identity/applications":
@@ -1786,6 +1906,23 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                         "omitted_due_to_revocation": True,
                     })
 
+            required_base_full = None
+            if pkg_type == "delta":
+                req_full_row = conn.execute(
+                    """SELECT s.revision, s.package_sha256, a.byte_size
+                       FROM package_snapshots s
+                       JOIN zav_package_artifacts a ON s.package_id=a.package_id AND s.revision=a.revision
+                       WHERE s.package_id=? AND s.cliente_id=? AND s.state='released' AND a.package_type='full'
+                       ORDER BY s.revision DESC LIMIT 1""",
+                    (package_id, client),
+                ).fetchone()
+                if req_full_row:
+                    required_base_full = {
+                        "revision": int(req_full_row["revision"]),
+                        "package_sha256": req_full_row["package_sha256"],
+                        "byte_size": int(req_full_row["byte_size"]) if req_full_row["byte_size"] is not None else None,
+                    }
+
             public_manifest = {
                 "package_id": package_id,
                 "revision": revision,
@@ -1794,6 +1931,7 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 "delivery_profile": effective_delivery_profile,
                 "issuer": "OMA Sovereign Issuer",
                 "issued_at": datetime.now(timezone.utc).isoformat(),
+                "required_base_full": required_base_full,
                 "identities": {
                     "sender_dpid": sender_dpid,
                     "sender_ipi": sender_ipi,
