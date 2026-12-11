@@ -1,0 +1,343 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OMA 2.0 · Google Stitch Design Proposals</title>
+  <style>
+    :root {
+      --bg: #0f1216;
+      --surface: #161b22;
+      --elev: #1d242e;
+      --border: #2b3441;
+      --ink: #eef2f6;
+      --muted: #9aa6b4;
+      --accent-p1: #d96b38;
+      --accent-p2: #f59e0b;
+      --blue: #4f86f7;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", sans-serif;
+      background: var(--bg);
+      color: var(--ink);
+      min-height: 100dvh;
+      display: flex;
+      flex-direction: column;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(15, 18, 22, 0.94);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand h1 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+    .brand p { margin: 2px 0 0; font-size: 12px; color: var(--muted); }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .seg {
+      display: inline-flex;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 3px;
+      gap: 3px;
+    }
+    .seg button {
+      border: none;
+      background: transparent;
+      color: var(--muted);
+      padding: 6px 12px;
+      border-radius: 6px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .seg button.active {
+      background: var(--elev);
+      color: var(--ink);
+      box-shadow: inset 0 0 0 1px var(--border);
+    }
+    .ext-link {
+      color: #93c5fd;
+      text-decoration: none;
+      font-size: 12.5px;
+      font-weight: 600;
+      padding: 7px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .ext-link:hover { border-color: var(--blue); }
+    .subbar {
+      padding: 10px 24px;
+      border-bottom: 1px solid var(--border);
+      background: var(--surface);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .summary-strip {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 14px;
+      padding: 16px 24px 0;
+    }
+    .prop-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px 16px;
+    }
+    .prop-card.p1 { border-left: 3px solid var(--accent-p1); }
+    .prop-card.p2 { border-left: 3px solid var(--accent-p2); }
+    .prop-card h2 { margin: 0 0 4px; font-size: 14.5px; }
+    .prop-card p { margin: 0; font-size: 12.5px; color: var(--muted); line-height: 1.45; }
+    main {
+      flex: 1;
+      padding: 16px 24px 28px;
+      display: grid;
+      gap: 16px;
+    }
+    main.compare { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    main.single { grid-template-columns: 1fr; }
+    .pane {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      min-height: 760px;
+    }
+    .pane-head {
+      padding: 10px 14px;
+      border-bottom: 1px solid var(--border);
+      background: var(--elev);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .pane-title { font-size: 13px; font-weight: 700; }
+    .pane-sub { font-size: 11.5px; color: var(--muted); margin-left: 8px; }
+    .pane-actions { display: flex; gap: 6px; flex-wrap: wrap; }
+    .pane-actions a {
+      font-size: 11.5px;
+      color: #cbd5e1;
+      text-decoration: none;
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+    }
+    .pane-actions a:hover { border-color: var(--blue); color: #fff; }
+    .pane-body {
+      flex: 1;
+      position: relative;
+      background: #0b0d10;
+      overflow: auto;
+    }
+    .pane-body iframe {
+      width: 100%;
+      height: 100%;
+      min-height: 740px;
+      border: 0;
+      display: block;
+      background: #fff;
+    }
+    .pane-body img {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    @media (max-width: 1100px) {
+      .summary-strip, main.compare { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <h1>OMA 2.0 · Google Stitch Design Proposals</h1>
+      <p>Generated with Google Stitch (GEMINI_3_8_FLASH · REIMAGINE) · Project 14129450989082307720 · Same OMA 2.0 Architecture</p>
+    </div>
+    <div class="controls">
+      <a class="ext-link" href="../" target="_blank" rel="noopener">Current OMA 2.0 ↗</a>
+      <a class="ext-link" href="../../OMA/" target="_blank" rel="noopener">OMA 1.0 ↗</a>
+      <a class="ext-link" href="https://stitch.google.com/projects/14129450989082307720" target="_blank" rel="noopener">Open in Google Stitch ↗</a>
+    </div>
+  </header>
+
+  <div class="subbar">
+    <div class="seg" role="group" aria-label="Screen view">
+      <button type="button" data-view="recordings" class="active">1. Recordings + 3-Level Inspector</button>
+      <button type="button" data-view="overview">2. Overview · Catalog Intelligence</button>
+      <button type="button" data-view="playlists">3. Catalog · Playlists &amp; .zav Export</button>
+    </div>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="Layout mode">
+        <button type="button" data-layout="compare" class="active">Side-by-Side</button>
+        <button type="button" data-layout="p1">Proposal 1 Only</button>
+        <button type="button" data-layout="p2">Proposal 2 Only</button>
+      </div>
+      <div class="seg" role="group" aria-label="Render mode">
+        <button type="button" data-render="html" class="active">Live HTML</button>
+        <button type="button" data-render="png">Retina PNG</button>
+      </div>
+    </div>
+  </div>
+
+  <section class="summary-strip">
+    <div class="prop-card p1">
+      <h2>Proposal 1 · Warm Editorial Studio</h2>
+      <p>Horizontal top-rail navigation (no left sidebar), warm archival paper (#F6F3EC), alabaster cards (#FDFBF7), terracotta primary accent (#C2410C), editorial serif headings paired with Plus Jakarta Sans and JetBrains Mono.</p>
+    </div>
+    <div class="prop-card p2">
+      <h2>Proposal 2 · Tactile Dark Mastering Suite</h2>
+      <p>Top utility bar + pill-rail navigation, deep obsidian mastering surfaces (#0D0F12 / #15181E), amber-gold primary accent (#F59E0B), studio-cyan monospace identifiers (#22D3EE), Space Grotesk + Inter + IBM Plex Mono.</p>
+    </div>
+  </section>
+
+  <main id="stage" class="compare"></main>
+
+  <script>
+    const SCREENS = [
+  {
+    "slug": "p1_recordings",
+    "screenId": "c261097d17d94b80a0a66c0c89b784d7",
+    "proposal": "Proposal 1",
+    "theme": "Warm Editorial Studio",
+    "view": "Recordings + 3-Level Inspector",
+    "html": "p1_recordings.html",
+    "png": "p1_recordings.png",
+    "stitchUrl": "https://stitch.google.com/projects/14129450989082307720?node-id=c261097d17d94b80a0a66c0c89b784d7"
+  },
+  {
+    "slug": "p1_overview",
+    "screenId": "5f151b6823e5435799c31df38b6d05bb",
+    "proposal": "Proposal 1",
+    "theme": "Warm Editorial Studio",
+    "view": "Overview \u00b7 Catalog Intelligence",
+    "html": "p1_overview.html",
+    "png": "p1_overview.png",
+    "stitchUrl": "https://stitch.google.com/projects/14129450989082307720?node-id=5f151b6823e5435799c31df38b6d05bb"
+  },
+  {
+    "slug": "p1_playlists",
+    "screenId": "89f5be4b05a548e3b2c8f5afdf6f1c59",
+    "proposal": "Proposal 1",
+    "theme": "Warm Editorial Studio",
+    "view": "Catalog \u00b7 Playlists & .zav Export",
+    "html": "p1_playlists.html",
+    "png": "p1_playlists.png",
+    "stitchUrl": "https://stitch.google.com/projects/14129450989082307720?node-id=89f5be4b05a548e3b2c8f5afdf6f1c59"
+  },
+  {
+    "slug": "p2_recordings",
+    "screenId": "2e0d04428f6e4c708c06c676758ce1d6",
+    "proposal": "Proposal 2",
+    "theme": "Tactile Dark Mastering Suite",
+    "view": "Recordings + 3-Level Inspector",
+    "html": "p2_recordings.html",
+    "png": "p2_recordings.png",
+    "stitchUrl": "https://stitch.google.com/projects/14129450989082307720?node-id=2e0d04428f6e4c708c06c676758ce1d6"
+  },
+  {
+    "slug": "p2_overview",
+    "screenId": "c559bf0e56794ae8b06a5a1197dff25c",
+    "proposal": "Proposal 2",
+    "theme": "Tactile Dark Mastering Suite",
+    "view": "Overview \u00b7 Catalog Intelligence",
+    "html": "p2_overview.html",
+    "png": "p2_overview.png",
+    "stitchUrl": "https://stitch.google.com/projects/14129450989082307720?node-id=c559bf0e56794ae8b06a5a1197dff25c"
+  },
+  {
+    "slug": "p2_playlists",
+    "screenId": "0901ba2cc8744996a3885e8385271ab2",
+    "proposal": "Proposal 2",
+    "theme": "Tactile Dark Mastering Suite",
+    "view": "Catalog \u00b7 Playlists & .zav Export",
+    "html": "p2_playlists.html",
+    "png": "p2_playlists.png",
+    "stitchUrl": "https://stitch.google.com/projects/14129450989082307720?node-id=0901ba2cc8744996a3885e8385271ab2"
+  }
+];
+    let activeView = 'recordings';
+    let layoutMode = 'compare';
+    let renderMode = 'html';
+
+    function render() {
+      const stage = document.getElementById('stage');
+      stage.className = layoutMode === 'compare' ? 'compare' : 'single';
+      const picks = [];
+      if (layoutMode === 'compare' || layoutMode === 'p1') picks.push(SCREENS.find(s => s.slug === 'p1_' + activeView));
+      if (layoutMode === 'compare' || layoutMode === 'p2') picks.push(SCREENS.find(s => s.slug === 'p2_' + activeView));
+
+      stage.innerHTML = picks.filter(Boolean).map(s => `
+        <section class="pane">
+          <div class="pane-head">
+            <div>
+              <span class="pane-title">${s.proposal} · ${s.theme}</span>
+              <span class="pane-sub">${s.view}</span>
+            </div>
+            <div class="pane-actions">
+              <a href="${s.html}" target="_blank" rel="noopener">Standalone HTML ↗</a>
+              <a href="${s.png}" target="_blank" rel="noopener">Full PNG ↗</a>
+              <a href="${s.stitchUrl}" target="_blank" rel="noopener">Stitch Node ↗</a>
+            </div>
+          </div>
+          <div class="pane-body">
+            ${renderMode === 'html'
+              ? `<iframe src="${s.html}" title="${s.proposal} - ${s.view}"></iframe>`
+              : `<img src="${s.png}" alt="${s.proposal} - ${s.view}">`
+            }
+          </div>
+        </section>
+      `).join('');
+    }
+
+    document.querySelectorAll('[data-view]').forEach(b => b.onclick = () => {
+      activeView = b.dataset.view;
+      document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('active', x === b));
+      render();
+    });
+    document.querySelectorAll('[data-layout]').forEach(b => b.onclick = () => {
+      layoutMode = b.dataset.layout;
+      document.querySelectorAll('[data-layout]').forEach(x => x.classList.toggle('active', x === b));
+      render();
+    });
+    document.querySelectorAll('[data-render]').forEach(b => b.onclick = () => {
+      renderMode = b.dataset.render;
+      document.querySelectorAll('[data-render]').forEach(x => x.classList.toggle('active', x === b));
+      render();
+    });
+    window.addEventListener('keydown', (e) => {
+      const order = ['recordings', 'overview', 'playlists'];
+      const i = order.indexOf(activeView);
+      if (e.key === 'ArrowRight') {
+        activeView = order[(i + 1) % order.length];
+        document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('active', x.dataset.view === activeView));
+        render();
+      } else if (e.key === 'ArrowLeft') {
+        activeView = order[(i + order.length - 1) % order.length];
+        document.querySelectorAll('[data-view]').forEach(x => x.classList.toggle('active', x.dataset.view === activeView));
+        render();
+      }
+    });
+    render();
+  </script>
+</body>
+</html>

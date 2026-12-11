@@ -1,0 +1,62 @@
+[
+  {
+    "slug": "p1_recordings",
+    "screenId": "c261097d17d94b80a0a66c0c89b784d7",
+    "proposal": "Proposal 1",
+    "theme": "Warm Editorial Studio",
+    "view": "Recordings + 3-Level Inspector",
+    "html": "p1_recordings.html",
+    "png": "p1_recordings.png",
+    "stitchUrl": "https://stitch.google.com/projects/14129450989082307720?node-id=c261097d17d94b80a0a66c0c89b784d7"
+  },
+  {
+    "slug": "p1_overview",
+    "screenId": "5f151b6823e5435799c31df38b6d05bb",
+    "proposal": "Proposal 1",
+    "theme": "Warm Editorial Studio",
+    "view": "Overview \u00b7 Catalog Intelligence",
+    "html": "p1_overview.html",
+    "png": "p1_overview.png",
+    "stitchUrl": "https://stitch.google.com/projects/14129450989082307720?node-id=5f151b6823e5435799c31df38b6d05bb"
+  },
+  {
+    "slug": "p1_playlists",
+    "screenId": "89f5be4b05a548e3b2c8f5afdf6f1c59",
+    "proposal": "Proposal 1",
+    "theme": "Warm Editorial Studio",
+    "view": "Catalog \u00b7 Playlists & .zav Export",
+    "html": "p1_playlists.html",
+    "png": "p1_playlists.png",
+    "stitchUrl": "https://stitch.google.com/projects/14129450989082307720?node-id=89f5be4b05a548e3b2c8f5afdf6f1c59"
+  },
+  {
+    "slug": "p2_recordings",
+    "screenId": "2e0d04428f6e4c708c06c676758ce1d6",
+    "proposal": "Proposal 2",
+    "theme": "Tactile Dark Mastering Suite",
+    "view": "Recordings + 3-Level Inspector",
+    "html": "p2_recordings.html",
+    "png": "p2_recordings.png",
+    "stitchUrl": "https://stitch.google.com/projects/14129450989082307720?node-id=2e0d04428f6e4c708c06c676758ce1d6"
+  },
+  {
+    "slug": "p2_overview",
+    "screenId": "c559bf0e56794ae8b06a5a1197dff25c",
+    "proposal": "Proposal 2",
+    "theme": "Tactile Dark Mastering Suite",
+    "view": "Overview \u00b7 Catalog Intelligence",
+    "html": "p2_overview.html",
+    "png": "p2_overview.png",
+    "stitchUrl": "https://stitch.google.com/projects/14129450989082307720?node-id=c559bf0e56794ae8b06a5a1197dff25c"
+  },
+  {
+    "slug": "p2_playlists",
+    "screenId": "0901ba2cc8744996a3885e8385271ab2",
+    "proposal": "Proposal 2",
+    "theme": "Tactile Dark Mastering Suite",
+    "view": "Catalog \u00b7 Playlists & .zav Export",
+    "html": "p2_playlists.html",
+    "png": "p2_playlists.png",
+    "stitchUrl": "https://stitch.google.com/projects/14129450989082307720?node-id=0901ba2cc8744996a3885e8385271ab2"
+  }
+]

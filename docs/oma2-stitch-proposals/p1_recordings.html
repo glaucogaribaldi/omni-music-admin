@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Recordings · Catalog — Omni Music Admin</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&amp;family=JetBrains+Mono:wght@400;500;600&amp;family=Plus+Jakarta+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            paper: "#F6F3EC",
+            alabaster: "#FDFBF7",
+            stone: "#E5E0D5",
+            "stone-hover": "#EFEAE0",
+            espresso: "#1C1917",
+            taupe: "#78716C",
+            terracotta: "#C2410C",
+            "terracotta-hover": "#9A3412",
+            "terracotta-soft": "#FFF1EB",
+            sage: "#3F6212",
+            "sage-soft": "#ECFCCB"
+          },
+          fontFamily: {
+            serif: ["'Instrument Serif'", "Georgia", "serif"],
+            sans: ["'Plus Jakarta Sans'", "system-ui", "sans-serif"],
+            mono: ["'JetBrains Mono'", "monospace"]
+          }
+        }
+      }
+    };
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #F6F3EC;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #D6D0C4;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #A8A29E;
+    }
+  </style>
+</head>
+<body class="bg-paper text-espresso font-sans antialiased selection:bg-terracotta-soft selection:text-terracotta min-h-screen flex flex-col">
+<!-- Top Utility Bar -->
+<header class="sticky top-0 z-40 bg-alabaster border-b border-stone">
+<div class="px-6 h-14 flex items-center justify-between gap-4">
+<!-- Left: Brand & Search Trigger -->
+<div class="flex items-center gap-6 flex-1 min-w-0">
+<a class="flex items-center gap-2.5 shrink-0 group" href="#">
+<span class="w-2.5 h-2.5 rounded-sm bg-terracotta inline-block"></span>
+<span class="font-serif text-xl tracking-tight text-espresso font-normal">Omni Music Admin</span>
+</a>
+<!-- Command Palette Trigger -->
+<button class="hidden md:flex items-center justify-between w-full max-w-sm h-9 px-3 bg-paper border border-stone rounded-md text-sm text-taupe hover:border-taupe/60 transition-colors" type="button">
+<span class="flex items-center gap-2 truncate">
+<span class="material-symbols-outlined text-taupe">search</span>
+<span>Search catalog or jump…</span>
+</span>
+<kbd class="font-mono text-[11px] px-1.5 py-0.5 bg-alabaster border border-stone rounded text-taupe shrink-0">Cmd+K</kbd>
+</button>
+</div>
+<!-- Right: Catalog Pill, Theme Toggle, Account & Session -->
+<div class="flex items-center gap-3 shrink-0">
+<!-- Active Catalog Pill -->
+<button class="hidden sm:flex items-center gap-2 h-8 px-3 bg-paper border border-stone rounded-full text-xs font-medium text-espresso hover:bg-stone-hover transition-colors" type="button">
+<span class="w-1.5 h-1.5 rounded-full bg-terracotta"></span>
+<span>Dischi Sotterranei · C-00007</span>
+<span class="material-symbols-outlined text-taupe !text-[15px]">expand_more</span>
+</button>
+<!-- Theme Toggle (Light / Soft Dark) -->
+<div aria-label="Theme" class="hidden lg:flex items-center p-0.5 bg-paper border border-stone rounded-md text-xs" role="group">
+<button class="px-2.5 py-1 rounded bg-alabaster text-espresso font-medium shadow-sm border border-stone/60" type="button">Light</button>
+<button class="px-2.5 py-1 rounded text-taupe hover:text-espresso transition-colors" type="button">Soft Dark</button>
+</div>
+<!-- Account Badge & Account & Session -->
+<button class="flex items-center gap-2 h-8 pl-2 pr-3 bg-paper border border-stone rounded-md hover:bg-stone-hover transition-colors" type="button">
+<span class="w-5 h-5 rounded-full bg-espresso text-alabaster text-[10px] font-semibold flex items-center justify-center">ER</span>
+<span class="text-xs font-medium text-espresso hidden md:inline">Account &amp; Session</span>
+<span class="material-symbols-outlined text-taupe !text-[15px]">expand_more</span>
+</button>
+</div>
+</div>
+<!-- Primary Horizontal Top-Rail Navigation (8 sections) -->
+<nav aria-label="Primary Navigation" class="px-6 border-t border-stone/70 bg-alabaster flex items-center gap-1 overflow-x-auto">
+<a class="px-3 py-2.5 text-xs font-medium text-taupe hover:text-espresso border-b-2 border-transparent whitespace-nowrap transition-colors" href="#">Overview</a>
+<a aria-current="page" class="px-3 py-2.5 text-xs font-semibold text-terracotta border-b-2 border-terracotta whitespace-nowrap" href="#">Catalog</a>
+<a class="px-3 py-2.5 text-xs font-medium text-taupe hover:text-espresso border-b-2 border-transparent whitespace-nowrap transition-colors" href="#">Publishing</a>
+<a class="px-3 py-2.5 text-xs font-medium text-taupe hover:text-espresso border-b-2 border-transparent whitespace-nowrap transition-colors" href="#">ZAV Packages</a>
+<a class="px-3 py-2.5 text-xs font-medium text-taupe hover:text-espresso border-b-2 border-transparent whitespace-nowrap transition-colors" href="#">Agreements</a>
+<a class="px-3 py-2.5 text-xs font-medium text-taupe hover:text-espresso border-b-2 border-transparent whitespace-nowrap transition-colors" href="#">Disputes</a>
+<a class="px-3 py-2.5 text-xs font-medium text-taupe hover:text-espresso border-b-2 border-transparent whitespace-nowrap transition-colors" href="#">Royalties</a>
+<a class="px-3 py-2.5 text-xs font-medium text-taupe hover:text-espresso border-b-2 border-transparent whitespace-nowrap transition-colors" href="#">Operations</a>
+</nav>
+</header>
+<!-- Main Workspace: Table Area + Right-Side Slide-Over Inspector Drawer -->
+<div class="flex-1 flex min-h-0 relative">
+<!-- Left/Center Content Column -->
+<main class="flex-1 min-w-0 px-6 py-6 pb-24">
+<!-- Catalog Sub-Tabs & Contextual Actions Row -->
+<div class="flex flex-col gap-3 pb-5 border-b border-stone">
+<!-- Catalog Sub-Tabs IN EXACT ORDER -->
+<div aria-label="Catalog Sections" class="flex items-center gap-2 whitespace-nowrap" role="tablist">
+<button aria-selected="true" class="px-3.5 py-1.5 rounded-md text-xs font-semibold bg-espresso text-alabaster whitespace-nowrap" role="tab" type="button">Recordings</button>
+<button aria-selected="false" class="px-3.5 py-1.5 rounded-md text-xs font-medium text-taupe hover:text-espresso hover:bg-stone-hover whitespace-nowrap transition-colors" role="tab" type="button">Products</button>
+<button aria-selected="false" class="px-3.5 py-1.5 rounded-md text-xs font-medium text-taupe hover:text-espresso hover:bg-stone-hover whitespace-nowrap transition-colors" role="tab" type="button">Playlists</button>
+<button aria-selected="false" class="px-3.5 py-1.5 rounded-md text-xs font-medium text-taupe hover:text-espresso hover:bg-stone-hover whitespace-nowrap transition-colors" role="tab" type="button">Subjects</button>
+<button aria-selected="false" class="px-3.5 py-1.5 rounded-md text-xs font-medium text-taupe hover:text-espresso hover:bg-stone-hover whitespace-nowrap transition-colors" role="tab" type="button">Reconciliation</button>
+</div>
+<!-- Contextual Actions -->
+<div class="flex items-center justify-end gap-2 whitespace-nowrap shrink-0">
+<button class="h-8 px-3 rounded-md bg-terracotta hover:bg-terracotta-hover text-alabaster text-xs font-medium transition-colors whitespace-nowrap" type="button">+ New recording</button>
+<button class="h-8 px-3 rounded-md bg-alabaster border border-stone hover:bg-stone-hover text-espresso text-xs font-medium transition-colors whitespace-nowrap" type="button">New release</button>
+<button class="h-8 px-3 rounded-md bg-alabaster border border-stone hover:bg-stone-hover text-espresso text-xs font-medium transition-colors whitespace-nowrap" type="button">New playlist</button>
+<button class="h-8 px-3 rounded-md bg-alabaster border border-stone hover:bg-stone-hover text-espresso text-xs font-medium transition-colors whitespace-nowrap" type="button">Export CSV</button>
+<button class="h-8 px-3 rounded-md bg-alabaster border border-stone hover:bg-stone-hover text-espresso text-xs font-medium transition-colors whitespace-nowrap font-mono" type="button">Emit .zav</button>
+</div>
+</div>
+<!-- Editorial Section Header -->
+<div class="flex items-baseline justify-between mt-5 mb-4">
+<div>
+<h1 class="font-serif text-3xl text-espresso tracking-tight">Recordings</h1>
+<p class="text-xs text-taupe mt-0.5">Dischi Sotterranei · 4 master recordings shown</p>
+</div>
+</div>
+<!-- Main Recordings Table -->
+<div class="bg-alabaster border border-stone rounded-lg overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b border-stone bg-paper/70 text-[11px] font-semibold uppercase tracking-wider text-taupe">
+<th class="py-2.5 pl-4 pr-2 w-10">
+<input aria-label="Select all recordings" class="rounded border-stone text-terracotta focus:ring-terracotta/30 bg-alabaster" type="checkbox"/>
+</th>
+<th class="py-2.5 px-2 w-10"></th>
+<th class="py-2.5 px-3">Title</th>
+<th class="py-2.5 px-3">Artist</th>
+<th class="py-2.5 px-3">ISRC</th>
+<th class="py-2.5 px-3">Duration</th>
+<th class="py-2.5 px-3">Label</th>
+<th class="py-2.5 px-3">Year</th>
+<th class="py-2.5 pl-3 pr-4 text-right">Products</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-stone text-sm">
+<!-- Row 1: Selected / Inspected -->
+<tr class="bg-terracotta-soft/60 border-l-2 border-l-terracotta cursor-pointer transition-colors" data-selected="true">
+<td class="py-3 pl-4 pr-2">
+<input aria-label="Select La mareggiata del '66" checked="" class="row-checkbox rounded border-stone text-terracotta focus:ring-terracotta/30 bg-alabaster" type="checkbox"/>
+</td>
+<td class="py-3 px-2">
+<button aria-label="Play La mareggiata del '66" class="w-7 h-7 rounded-full bg-terracotta text-alabaster flex items-center justify-center hover:bg-terracotta-hover transition-colors" type="button">
+<span class="material-symbols-outlined !text-[16px]" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</td>
+<td class="py-3 px-3">
+<div class="flex items-center gap-3">
+<img alt="Dei cani cover" class="w-9 h-9 rounded object-cover border border-stone shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB7K_BfchwNciLXQI7Yknu44CpYjic8Z19RcJVQqvk9rhqVI0TgTpkcYuw94bP041hglLe3AKmmeoC-Cb7oz7Y1-4A1NWIYh-6q3dbYd_t_zxdJFA8EaxoCS5Z0mrWnjd4TNVK5Lt5Q7X_gtGlFignO5iwNSn_-mB0A-cWShHldWEgJCQ99ygfsXbQIbTbu3V1UgzO1Bu-Ofb0gkH5Nzv_UENFymFK3DGvFsPdT0-QOeQSOoWBLuXyDBkWc_m9nhSQ"/>
+<span class="text-espresso leading-tight font-sans text-sm font-semibold">La mareggiata del '66</span>
+</div>
+</td>
+<td class="py-3 px-3 text-espresso text-xs font-medium">Non voglio che Clara</td>
+<td class="py-3 px-3 font-mono text-xs text-espresso tabular-nums">DEBL60986814</td>
+<td class="py-3 px-3 font-mono text-xs text-taupe tabular-nums">2:58</td>
+<td class="py-3 px-3 text-xs text-taupe">Dischi Sotterranei</td>
+<td class="py-3 px-3 font-mono text-xs text-taupe tabular-nums">2010</td>
+<td class="py-3 pl-3 pr-4 text-right font-mono text-xs text-espresso tabular-nums">2</td>
+</tr>
+<!-- Row 2 -->
+<tr class="hover:bg-stone-hover/50 cursor-pointer transition-colors">
+<td class="py-3 pl-4 pr-2">
+<input aria-label="Select AARON NON HA LA PATENTE" checked="" class="row-checkbox rounded border-stone text-terracotta focus:ring-terracotta/30 bg-alabaster" type="checkbox"/>
+</td>
+<td class="py-3 px-2">
+<button aria-label="Play AARON NON HA LA PATENTE" class="w-7 h-7 rounded-full border border-stone bg-alabaster text-espresso flex items-center justify-center hover:border-terracotta hover:text-terracotta transition-colors" type="button">
+<span class="material-symbols-outlined !text-[16px]" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</td>
+<td class="py-3 px-3">
+<div class="flex items-center gap-3">
+<img alt="AARON NON HA LA PATENTE cover" class="w-9 h-9 rounded object-cover border border-stone shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAovTOykioy_5Bt5xr6GllAs1xBNRSz6CRSwomS04S_qja3y-k5wOok4q2OAl89Zoe--x1MptsgqZNeofXpfABffT_wHacSVzBBEDAAN9gvO8koufXhg3s8GZcNivtVas3EIw7jGkVKgrrzFG-FM1kXcTnWPphknQfVPUnCzhu-oo0rYJMxeIQhIGwmwbI10Ndn_i0PSjp72Pv0o0QfFktfYiNCBgWA_77vkeWjtmLowA1XzsqOj-kwlsNgd-F-Tzc"/>
+<span class="text-espresso leading-tight font-sans text-sm font-semibold">AARON NON HA LA PATENTE</span>
+</div>
+</td>
+<td class="py-3 px-3 text-espresso text-xs font-medium">9DEN</td>
+<td class="py-3 px-3 font-mono text-xs text-espresso tabular-nums">ITYBK2400048</td>
+<td class="py-3 px-3 font-mono text-xs text-taupe tabular-nums">1:48</td>
+<td class="py-3 px-3 text-xs text-taupe">Dischi Sotterranei</td>
+<td class="py-3 px-3 font-mono text-xs text-taupe tabular-nums">2024</td>
+<td class="py-3 pl-3 pr-4 text-right font-mono text-xs text-espresso tabular-nums">1</td>
+</tr>
+<!-- Row 3 -->
+<tr class="hover:bg-stone-hover/50 cursor-pointer transition-colors">
+<td class="py-3 pl-4 pr-2">
+<input aria-label="Select Il tuo carattere e il mio" class="row-checkbox rounded border-stone text-terracotta focus:ring-terracotta/30 bg-alabaster" type="checkbox"/>
+</td>
+<td class="py-3 px-2">
+<button aria-label="Play Il tuo carattere e il mio" class="w-7 h-7 rounded-full border border-stone bg-alabaster text-espresso flex items-center justify-center hover:border-terracotta hover:text-terracotta transition-colors" type="button">
+<span class="material-symbols-outlined !text-[16px]" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</td>
+<td class="py-3 px-3">
+<div class="flex items-center gap-3">
+<img alt="Il tuo carattere e il mio cover" class="w-9 h-9 rounded object-cover border border-stone shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDeWbbD0LAS-2i-hO_qI1TTR53oKF7uwMXgUUJrJjNWFWAOt-y1k0MwMTzUGbZ49VpZU-jPLWHI_3Z0g_Eicz3QsgN76HFJfM96lSUPlCcRHYOb055PndLyeSTZ1KyzlswDQ_HPXj8Jpv3x_ch6J2iWW395ZBjJciNBlp38c_91UuAUyihYqDvgDwu7P-qlnEbbZ13zD14Ic9g85jgESQEriB5eXiL8Jq0O6BqC4nrqFS7sisu2tgZ1QSmL_GSW2yk"/>
+<span class="text-espresso leading-tight font-sans text-sm font-semibold">Il tuo carattere e il mio</span>
+</div>
+</td>
+<td class="py-3 px-3 text-espresso text-xs font-medium">Non voglio che Clara</td>
+<td class="py-3 px-3 font-mono text-xs text-espresso tabular-nums">DEBL60986815</td>
+<td class="py-3 px-3 font-mono text-xs text-taupe tabular-nums">3:45</td>
+<td class="py-3 px-3 text-xs text-taupe">Dischi Sotterranei</td>
+<td class="py-3 px-3 font-mono text-xs text-taupe tabular-nums">2010</td>
+<td class="py-3 pl-3 pr-4 text-right font-mono text-xs text-espresso tabular-nums">2</td>
+</tr>
+<!-- Row 4 -->
+<tr class="hover:bg-stone-hover/50 cursor-pointer transition-colors">
+<td class="py-3 pl-4 pr-2">
+<input aria-label="Select POST GENRE I" class="row-checkbox rounded border-stone text-terracotta focus:ring-terracotta/30 bg-alabaster" type="checkbox"/>
+</td>
+<td class="py-3 px-2">
+<button aria-label="Play POST GENRE I" class="w-7 h-7 rounded-full border border-stone bg-alabaster text-espresso flex items-center justify-center hover:border-terracotta hover:text-terracotta transition-colors" type="button">
+<span class="material-symbols-outlined !text-[16px]" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</td>
+<td class="py-3 px-3">
+<div class="flex items-center gap-3">
+<img alt="POST GENRE I cover" class="w-9 h-9 rounded object-cover border border-stone shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAVY1DaioGxMbI7H_89y8UB0nU6uXIVBKB-VBl6jVEr2Z7gog4vglJVH09qaWyZ0OffoqzZ1MpGhZqPZ_ATqPf6uxueN5iF6Tr6Bi6OeidKdH401BrSKb6V4eeVoYTscP2c7wyDsBcftpJJAMBlaXt3sDEKbJfFYqIy9qe1XzH3ytYKXoD6DlbXczJQ15xSCZEbOy3i73t8cWOqsPVdEp6gtrbPHFaim2i4SAfwctaapXjW7dzLH27FxFx38MmjxOw"/>
+<span class="text-espresso leading-tight font-sans text-sm font-semibold">POST GENRE I</span>
+</div>
+</td>
+<td class="py-3 px-3 text-espresso text-xs font-medium">Post Nebbia</td>
+<td class="py-3 px-3 font-mono text-xs text-espresso tabular-nums">ITYBK2300012</td>
+<td class="py-3 px-3 font-mono text-xs text-taupe tabular-nums">3:14</td>
+<td class="py-3 px-3 text-xs text-taupe">Dischi Sotterranei</td>
+<td class="py-3 px-3 font-mono text-xs text-taupe tabular-nums">2023</td>
+<td class="py-3 pl-3 pr-4 text-right font-mono text-xs text-espresso tabular-nums">1</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- Compact Floating Bottom Bulk Action Bar -->
+<div class="fixed bottom-5 left-6 lg:left-[calc(50%-210px)] lg:-translate-x-1/2 z-30 flex items-center gap-3 px-4 py-2 bg-espresso text-alabaster rounded-full shadow-lg border border-espresso text-xs" id="bulkActionBar">
+<span class="font-medium tabular-nums" id="bulkCount">2 selected</span>
+<span class="text-taupe">|</span>
+<button class="hover:text-terracotta-soft font-medium transition-colors" type="button">+ Add to Playlist (2)</button>
+<span class="text-taupe">|</span>
+<button class="hover:text-terracotta-soft font-medium transition-colors" type="button">Export CSV (2)</button>
+<span class="text-taupe">|</span>
+<button class="hover:text-terracotta-soft font-medium transition-colors" type="button">Copy IDs</button>
+</div>
+</main>
+<!-- Right-Side Slide-Over Inspector Drawer -->
+<aside aria-label="Recording Inspector" class="w-full lg:w-[420px] xl:w-[440px] shrink-0 bg-alabaster border-l border-stone flex flex-col">
+<!-- Drawer Top Header -->
+<div class="px-5 py-3.5 border-b border-stone flex items-center justify-between gap-2">
+<div class="min-w-0">
+<div class="font-mono text-[11px] text-taupe tracking-tight">R-DS-DEBL60986814</div>
+<h2 class="font-serif text-xl text-espresso truncate">La mareggiata del '66</h2>
+</div>
+<div class="flex items-center gap-1 shrink-0">
+<button aria-label="Previous recording" class="p-1.5 rounded hover:bg-stone-hover text-taupe hover:text-espresso transition-colors" type="button">
+<span class="material-symbols-outlined">arrow_upward</span>
+</button>
+<button aria-label="Next recording" class="p-1.5 rounded hover:bg-stone-hover text-taupe hover:text-espresso transition-colors" type="button">
+<span class="material-symbols-outlined">arrow_downward</span>
+</button>
+<button aria-label="Copy link" class="p-1.5 rounded hover:bg-stone-hover text-taupe hover:text-espresso transition-colors" type="button">
+<span class="material-symbols-outlined">link</span>
+</button>
+<button aria-label="Close inspector" class="p-1.5 rounded hover:bg-stone-hover text-taupe hover:text-espresso transition-colors" type="button">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+</div>
+<!-- Drawer Scrollable Body -->
+<div class="flex-1 overflow-y-auto p-5 space-y-6">
+<!-- Artwork & Master Audio Transport -->
+<section class="bg-paper border border-stone rounded-lg p-4">
+<div class="flex gap-4 items-center">
+<img alt="La mareggiata del '66 artwork" class="w-20 h-20 rounded-md object-cover border border-stone shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB7K_BfchwNciLXQI7Yknu44CpYjic8Z19RcJVQqvk9rhqVI0TgTpkcYuw94bP041hglLe3AKmmeoC-Cb7oz7Y1-4A1NWIYh-6q3dbYd_t_zxdJFA8EaxoCS5Z0mrWnjd4TNVK5Lt5Q7X_gtGlFignO5iwNSn_-mB0A-cWShHldWEgJCQ99ygfsXbQIbTbu3V1UgzO1Bu-Ofb0gkH5Nzv_UENFymFK3DGvFsPdT0-QOeQSOoWBLuXyDBkWc_m9nhSQ"/>
+<div class="flex-1 min-w-0">
+<div class="flex items-center gap-2.5 mb-2">
+<button aria-label="Play master audio" class="w-8 h-8 rounded-full bg-terracotta text-alabaster flex items-center justify-center hover:bg-terracotta-hover transition-colors shrink-0" type="button">
+<span class="material-symbols-outlined !text-[18px]" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+<!-- Waveform bars -->
+<div aria-hidden="true" class="flex-1 flex items-center gap-[2px] h-7">
+<span class="w-1 bg-terracotta h-3 rounded-full"></span>
+<span class="w-1 bg-terracotta h-5 rounded-full"></span>
+<span class="w-1 bg-terracotta h-4 rounded-full"></span>
+<span class="w-1 bg-terracotta h-6 rounded-full"></span>
+<span class="w-1 bg-terracotta h-3 rounded-full"></span>
+<span class="w-1 bg-stone h-5 rounded-full"></span>
+<span class="w-1 bg-stone h-7 rounded-full"></span>
+<span class="w-1 bg-stone h-4 rounded-full"></span>
+<span class="w-1 bg-stone h-6 rounded-full"></span>
+<span class="w-1 bg-stone h-3 rounded-full"></span>
+<span class="w-1 bg-stone h-5 rounded-full"></span>
+<span class="w-1 bg-stone h-4 rounded-full"></span>
+<span class="w-1 bg-stone h-6 rounded-full"></span>
+<span class="w-1 bg-stone h-3 rounded-full"></span>
+<span class="w-1 bg-stone h-4 rounded-full"></span>
+<span class="w-1 bg-stone h-2 rounded-full"></span>
+</div>
+<span class="font-mono text-[11px] text-taupe tabular-nums">2:58</span>
+</div>
+<div class="flex items-center justify-between gap-2 pt-1">
+<button class="px-2.5 py-1 rounded bg-alabaster border border-stone text-[11px] font-medium text-espresso hover:bg-stone-hover transition-colors" type="button">Spotify Preview</button>
+<a class="text-[11px] font-medium text-terracotta hover:underline flex items-center gap-1" href="#">
+<span>Open on Spotify</span>
+<span class="material-symbols-outlined !text-[13px]">open_in_new</span>
+</a>
+</div>
+</div>
+</div>
+</section>
+<!-- Level 1 · Core Track Metadata -->
+<section>
+<h3 class="text-[11px] font-semibold uppercase tracking-wider text-taupe mb-3">Level 1 · Core Track Metadata</h3>
+<dl class="grid grid-cols-2 gap-x-4 gap-y-3 text-xs border border-stone rounded-lg p-3.5 bg-paper/40">
+<div>
+<dt class="text-taupe text-[11px]">Track Title</dt>
+<dd class="font-medium text-espresso mt-0.5">La mareggiata del '66</dd>
+</div>
+<div>
+<dt class="text-taupe text-[11px]">Artist</dt>
+<dd class="font-medium text-espresso mt-0.5">Non voglio che Clara</dd>
+</div>
+<div>
+<dt class="text-taupe text-[11px]">Duration</dt>
+<dd class="font-mono text-espresso mt-0.5 tabular-nums">2:58</dd>
+</div>
+<div>
+<dt class="text-taupe text-[11px]">ISRC</dt>
+<dd class="font-mono text-espresso mt-0.5 tabular-nums">DEBL60986814</dd>
+</div>
+<div>
+<dt class="text-taupe text-[11px]">Version</dt>
+<dd class="text-espresso mt-0.5">Original</dd>
+</div>
+<div>
+<dt class="text-taupe text-[11px]">Label</dt>
+<dd class="text-espresso mt-0.5">Dischi Sotterranei</dd>
+</div>
+<div>
+<dt class="text-taupe text-[11px]">Release Year</dt>
+<dd class="font-mono text-espresso mt-0.5 tabular-nums">2010</dd>
+</div>
+<div>
+<dt class="text-taupe text-[11px]">Language</dt>
+<dd class="font-mono text-espresso mt-0.5">IT</dd>
+</div>
+<div class="col-span-2">
+<dt class="text-taupe text-[11px]">P-Line</dt>
+<dd class="text-espresso mt-0.5">Costellazioni, Gibiliterra Srl</dd>
+</div>
+</dl>
+<div class="flex items-center gap-2 mt-3">
+<button class="flex-1 h-8 px-3 rounded-md bg-alabaster border border-stone hover:bg-stone-hover text-xs font-medium text-espresso transition-colors" type="button">+ Add to Playlist</button>
+<button class="flex-1 h-8 px-3 rounded-md bg-alabaster border border-stone hover:bg-stone-hover text-xs font-medium text-espresso transition-colors" type="button">Export Track CSV</button>
+</div>
+</section>
+<!-- Level 2 · Publishing, Credits & Releases -->
+<section class="pt-4 border-t border-stone">
+<h3 class="text-[11px] font-semibold uppercase tracking-wider text-taupe mb-3">Level 2 · Publishing, Credits &amp; Releases</h3>
+<div class="space-y-4">
+<div>
+<div class="text-[11px] text-taupe mb-1.5">Recording Credits</div>
+<div class="flex flex-wrap gap-1.5">
+<span class="px-2.5 py-1 rounded bg-paper border border-stone text-xs text-espresso">Fabio De Min · <span class="text-taupe">Lyricist</span></span>
+<span class="px-2.5 py-1 rounded bg-paper border border-stone text-xs text-espresso">Fabio De Min · <span class="text-taupe">Composer</span></span>
+</div>
+</div>
+<div>
+<div class="text-[11px] text-taupe mb-1.5">Appears on Releases</div>
+<ul class="space-y-1.5">
+<li class="px-3 py-2 rounded bg-paper border border-stone flex items-center justify-between text-xs">
+<span class="font-medium text-espresso">Dei cani · <span class="font-mono text-taupe">2010</span></span>
+<span class="font-mono text-[11px] text-taupe tabular-nums">UPC 3661585546467</span>
+</li>
+<li class="px-3 py-2 rounded bg-paper border border-stone flex items-center justify-between text-xs">
+<span class="font-medium text-espresso">Dei Cani · <span class="font-mono text-taupe">2024</span></span>
+<span class="font-mono text-[11px] text-taupe">Reissue</span>
+</li>
+</ul>
+</div>
+</div>
+</section>
+<!-- Level 3 · Technical & Compliance (Collapsed Accordion Row) -->
+<section class="pt-4 border-t border-stone">
+<button aria-expanded="false" class="w-full flex items-center justify-between py-2.5 px-3 rounded-lg bg-paper border border-stone hover:bg-stone-hover transition-colors text-left" id="techAccordionBtn" type="button">
+<span class="text-[11px] font-semibold uppercase tracking-wider text-taupe">Level 3 · Technical &amp; Compliance</span>
+<span class="material-symbols-outlined text-taupe" id="techAccordionIcon">expand_more</span>
+</button>
+<div class="hidden mt-2 p-3 rounded-lg border border-stone bg-paper/40 text-xs text-taupe space-y-1.5" id="techAccordionPanel">
+<div class="flex justify-between"><span>Audio Format</span><span class="font-mono text-espresso">WAV 24-bit / 44.1 kHz</span></div>
+<div class="flex justify-between"><span>DDEX ERN</span><span class="font-mono text-espresso">4.3.2 Validated</span></div>
+<div class="flex justify-between"><span>CISAC CWR</span><span class="font-mono text-espresso">v2.2 Registered</span></div>
+</div>
+</section>
+</div>
+</aside>
+</div>
+<script>
+    // Accordion toggle for Level 3
+    const techBtn = document.getElementById('techAccordionBtn');
+    const techPanel = document.getElementById('techAccordionPanel');
+    const techIcon = document.getElementById('techAccordionIcon');
+    techBtn.addEventListener('click', () => {
+      const expanded = techBtn.getAttribute('aria-expanded') === 'true';
+      techBtn.setAttribute('aria-expanded', String(!expanded));
+      techPanel.classList.toggle('hidden');
+      techIcon.textContent = expanded ? 'expand_more' : 'expand_less';
+    });
+
+    // Bulk selection counter
+    const checkboxes = document.querySelectorAll('.row-checkbox');
+    const bulkCount = document.getElementById('bulkCount');
+    checkboxes.forEach(cb => {
+      cb.addEventListener('change', () => {
+        const count = document.querySelectorAll('.row-checkbox:checked').length;
+        bulkCount.textContent = `${count} selected`;
+      });
+    });
+  </script>
+</body></html>

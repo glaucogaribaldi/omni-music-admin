@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Catalog · Playlists — Omni Music Admin (OMA 2.0)</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0D0F12',
+            graphite: '#15181E',
+            'graphite-elevated': '#1C2028',
+            hairline: '#262B35',
+            ink: '#F1F5F9',
+            slate: '#94A3B8',
+            amber: '#F59E0B',
+            cyan: '#22D3EE',
+          },
+          fontFamily: {
+            display: ['"Space Grotesk"', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0D0F12;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #262B35;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #363D4B;
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-ink font-sans antialiased selection:bg-amber/25 selection:text-amber min-h-screen flex flex-col">
+<!-- Top Utility Bar -->
+<header class="sticky top-0 z-40 h-14 bg-graphite/95 backdrop-blur border-b border-hairline px-5 flex items-center justify-between gap-4">
+<!-- Left: Brand & Command Palette Trigger -->
+<div class="flex items-center gap-5 min-w-0">
+<div class="flex items-center gap-2.5 shrink-0">
+<div class="w-2.5 h-2.5 rounded-sm bg-amber"></div>
+<span class="font-display font-bold text-[15px] tracking-tight text-ink">Omni Music Admin</span>
+</div>
+<!-- Command Palette Search Trigger -->
+<button class="hidden md:flex items-center justify-between gap-6 h-8 px-3 bg-obsidian border border-hairline rounded-md text-xs text-slate hover:border-slate/40 hover:text-ink transition-colors w-72" type="button">
+<span class="flex items-center gap-2 truncate">
+<span class="material-symbols-outlined text-slate" style="font-size: 16px;">search</span>
+<span>Search catalog or jump…</span>
+</span>
+<kbd class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-graphite-elevated border border-hairline text-slate shrink-0">Cmd+K</kbd>
+</button>
+</div>
+<!-- Right: Active Catalog Pill, Theme Toggle, Account & Session -->
+<div class="flex items-center gap-2.5 shrink-0">
+<!-- Active Catalog Pill -->
+<button class="flex items-center gap-2 h-8 px-3 bg-graphite-elevated border border-hairline rounded-md text-xs text-ink hover:border-slate/40 transition-colors" type="button">
+<span class="w-1.5 h-1.5 rounded-full bg-cyan"></span>
+<span class="font-medium">Dischi Sotterranei</span>
+<span class="text-slate">·</span>
+<span class="font-mono text-[11px] text-slate">C-00007</span>
+<span class="material-symbols-outlined text-slate" style="font-size: 16px;">expand_more</span>
+</button>
+<!-- Theme Toggle (Light / Soft Dark) -->
+<div class="hidden sm:flex items-center h-8 p-0.5 bg-obsidian border border-hairline rounded-md text-[11px] font-medium">
+<button class="px-2 py-1 rounded text-slate hover:text-ink transition-colors" type="button">Light</button>
+<button class="px-2 py-1 rounded bg-graphite-elevated text-ink border border-hairline" type="button">Soft Dark</button>
+</div>
+<!-- Account Badge & Account & Session -->
+<div class="flex items-center gap-2 pl-2 border-l border-hairline">
+<div class="hidden lg:flex items-center gap-2 h-8 px-2.5 bg-obsidian border border-hairline rounded-md">
+<span class="w-5 h-5 rounded-full bg-amber/20 text-amber font-display font-semibold text-[11px] flex items-center justify-center">ER</span>
+<span class="text-xs text-ink font-medium">Elena Rossi</span>
+</div>
+<button class="h-8 px-2.5 bg-graphite-elevated border border-hairline rounded-md text-xs text-slate hover:text-ink hover:border-slate/40 transition-colors flex items-center gap-1.5" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">manage_accounts</span>
+<span class="hidden xl:inline">Account &amp; Session</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Primary Navigation: Compact Horizontal Pill Rail (8 Sections) -->
+<nav aria-label="Primary Navigation" class="bg-graphite border-b border-hairline px-5 py-2 flex items-center gap-1.5 overflow-x-auto">
+<a class="px-3 py-1.5 rounded-full text-xs font-medium text-slate hover:text-ink hover:bg-graphite-elevated transition-colors whitespace-nowrap" href="#">Overview</a>
+<a aria-current="page" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-amber/15 text-amber border border-amber/30 whitespace-nowrap" href="#">Catalog</a>
+<a class="px-3 py-1.5 rounded-full text-xs font-medium text-slate hover:text-ink hover:bg-graphite-elevated transition-colors whitespace-nowrap" href="#">Publishing</a>
+<a class="px-3 py-1.5 rounded-full text-xs font-medium text-slate hover:text-ink hover:bg-graphite-elevated transition-colors whitespace-nowrap" href="#">ZAV Packages</a>
+<a class="px-3 py-1.5 rounded-full text-xs font-medium text-slate hover:text-ink hover:bg-graphite-elevated transition-colors whitespace-nowrap" href="#">Agreements</a>
+<a class="px-3 py-1.5 rounded-full text-xs font-medium text-slate hover:text-ink hover:bg-graphite-elevated transition-colors whitespace-nowrap" href="#">Disputes</a>
+<a class="px-3 py-1.5 rounded-full text-xs font-medium text-slate hover:text-ink hover:bg-graphite-elevated transition-colors whitespace-nowrap" href="#">Royalties</a>
+<a class="px-3 py-1.5 rounded-full text-xs font-medium text-slate hover:text-ink hover:bg-graphite-elevated transition-colors whitespace-nowrap" href="#">Operations</a>
+</nav>
+<!-- Sub-Navigation & Contextual Actions Bar -->
+<div class="bg-obsidian border-b border-hairline px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
+<!-- Catalog Sub-Tabs -->
+<div aria-label="Catalog Sections" class="flex items-center gap-1" role="tablist">
+<button aria-selected="false" class="px-3 py-1.5 rounded-md text-xs font-medium text-slate hover:text-ink hover:bg-graphite transition-colors" role="tab" type="button">Recordings</button>
+<button aria-selected="false" class="px-3 py-1.5 rounded-md text-xs font-medium text-slate hover:text-ink hover:bg-graphite transition-colors" role="tab" type="button">Products</button>
+<button aria-selected="true" class="px-3 py-1.5 rounded-md text-xs font-semibold bg-graphite-elevated text-ink border border-hairline" role="tab" type="button">Playlists</button>
+<button aria-selected="false" class="px-3 py-1.5 rounded-md text-xs font-medium text-slate hover:text-ink hover:bg-graphite transition-colors" role="tab" type="button">Subjects</button>
+<button aria-selected="false" class="px-3 py-1.5 rounded-md text-xs font-medium text-slate hover:text-ink hover:bg-graphite transition-colors" role="tab" type="button">Reconciliation</button>
+</div>
+<!-- Contextual Actions -->
+<div class="flex items-center gap-2 flex-wrap">
+<button class="h-8 px-3 rounded-md bg-amber text-obsidian font-semibold text-xs hover:bg-amber/90 transition-colors whitespace-nowrap" type="button">+ New playlist</button>
+<button class="h-8 px-3 rounded-md bg-graphite-elevated border border-hairline text-ink text-xs font-medium hover:border-slate/40 transition-colors whitespace-nowrap" type="button">Browse recordings</button>
+</div>
+</div>
+<!-- Two-Column Master-Detail Playlists Workspace -->
+<div class="flex-1 flex flex-col md:flex-row min-h-0 overflow-hidden">
+<!-- Left Sidebar Panel: Playlists List -->
+<aside aria-label="Playlists" class="w-full md:w-[320px] lg:w-[340px] bg-graphite border-b md:border-b-0 md:border-r border-hairline flex flex-col shrink-0">
+<div class="px-4 py-3.5 border-b border-hairline flex items-center justify-between">
+<h1 class="font-display font-semibold text-sm text-ink tracking-tight">Playlists <span class="text-slate font-mono text-xs font-normal">(3)</span></h1>
+<button class="h-7 px-2.5 rounded bg-graphite-elevated border border-hairline text-xs font-medium text-ink hover:border-amber/50 hover:text-amber transition-colors" type="button">+ New</button>
+</div>
+<div class="divide-y divide-hairline overflow-y-auto">
+<!-- Active Playlist -->
+<button class="w-full text-left px-4 py-3.5 bg-graphite-elevated border-l-2 border-l-amber hover:bg-graphite-elevated transition-colors block" type="button">
+<div class="flex items-center justify-between gap-2 mb-1">
+<span class="font-display font-semibold text-[13px] text-ink truncate">Sync Pitch · Indie Italy 2026</span>
+<span class="w-1.5 h-1.5 rounded-full bg-amber shrink-0"></span>
+</div>
+<div class="text-xs text-slate font-mono tabular-nums">Pitching / Sync · 4 tracks · 11:45</div>
+</button>
+<!-- Playlist 2 -->
+<button class="w-full text-left px-4 py-3.5 hover:bg-graphite-elevated/60 transition-colors block" type="button">
+<div class="font-display font-medium text-[13px] text-ink truncate mb-1">Press Kit · Spring Releases</div>
+<div class="text-xs text-slate font-mono tabular-nums">Press / Promo · 6 tracks · 19:20</div>
+</button>
+<!-- Playlist 3 -->
+<button class="w-full text-left px-4 py-3.5 hover:bg-graphite-elevated/60 transition-colors block" type="button">
+<div class="font-display font-medium text-[13px] text-ink truncate mb-1">Partner Delivery · Sub-Publishing EU</div>
+<div class="text-xs text-slate font-mono tabular-nums">Partner Delivery · 12 tracks · 41:10</div>
+</button>
+</div>
+</aside>
+<!-- Right Detail Panel: Active Playlist -->
+<main class="flex-1 min-w-0 bg-obsidian flex flex-col overflow-y-auto">
+<!-- Playlist Header -->
+<div class="px-6 py-5 border-b border-hairline bg-graphite/40 flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
+<div class="space-y-1.5 min-w-0">
+<div class="flex flex-wrap items-center gap-2.5">
+<h2 class="font-display font-semibold text-lg text-ink tracking-tight">Sync Pitch · Indie Italy 2026</h2>
+<span class="font-mono text-xs text-cyan bg-cyan/10 border border-cyan/25 px-2 py-0.5 rounded">PL-8D2BAFDA8E</span>
+<span class="text-[11px] font-medium text-amber bg-amber/10 border border-amber/25 px-2 py-0.5 rounded-full">Pitching / Sync</span>
+</div>
+<p class="text-xs text-slate">Curated selection for TV &amp; cinema sync pitching</p>
+</div>
+<div class="flex items-center gap-2 flex-wrap shrink-0">
+<button class="h-8 px-3 rounded-md bg-graphite-elevated border border-hairline text-xs font-medium text-ink hover:border-slate/40 transition-colors whitespace-nowrap" type="button">Export CSV</button>
+<button class="h-8 px-3 rounded-md bg-amber text-obsidian font-semibold text-xs hover:bg-amber/90 transition-colors whitespace-nowrap" type="button">Export .zav / .zavlight</button>
+<button class="h-8 px-3 rounded-md bg-graphite border border-hairline text-xs font-medium text-slate hover:text-red-400 hover:border-red-400/40 transition-colors whitespace-nowrap" type="button">Delete</button>
+</div>
+</div>
+<!-- Inline Search Bar to Add Recordings -->
+<div class="px-6 py-3.5 border-b border-hairline bg-obsidian">
+<div class="relative max-w-2xl">
+<span class="material-symbols-outlined text-slate absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style="font-size: 16px;">search</span>
+<input class="w-full h-9 pl-9 pr-4 bg-graphite border border-hairline rounded-md text-xs text-ink placeholder:text-slate focus:outline-none focus:border-amber/60 focus:ring-1 focus:ring-amber/30 transition-colors" placeholder="Search catalog recordings by title, artist or ISRC to add…" type="text"/>
+</div>
+</div>
+<!-- Ordered Track List -->
+<div class="flex-1 overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-graphite border-b border-hairline text-[11px] font-medium text-slate uppercase tracking-wider">
+<th class="py-2.5 pl-6 pr-2 w-12">#</th>
+<th class="py-2.5 px-2 w-10"></th>
+<th class="py-2.5 px-3">Track</th>
+<th class="py-2.5 px-3">ISRC</th>
+<th class="py-2.5 px-3">Duration</th>
+<th class="py-2.5 px-3">Preview</th>
+<th class="py-2.5 pl-3 pr-6 text-right">Order / Remove</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-hairline text-[13px]">
+<!-- Track 01 -->
+<tr class="hover:bg-graphite/70 transition-colors group">
+<td class="py-3 pl-6 pr-2 font-mono text-xs text-slate tabular-nums">01</td>
+<td class="py-3 px-2">
+<button aria-label="Play La mareggiata del '66" class="w-7 h-7 rounded-full bg-amber text-obsidian flex items-center justify-center hover:bg-amber/90 transition-colors" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px; font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</td>
+<td class="py-3 px-3">
+<div class="flex items-center gap-3">
+<img alt="La mareggiata del '66 cover" class="w-9 h-9 rounded object-cover border border-hairline shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB7K_BfchwNciLXQI7Yknu44CpYjic8Z19RcJVQqvk9rhqVI0TgTpkcYuw94bP041hglLe3AKmmeoC-Cb7oz7Y1-4A1NWIYh-6q3dbYd_t_zxdJFA8EaxoCS5Z0mrWnjd4TNVK5Lt5Q7X_gtGlFignO5iwNSn_-mB0A-cWShHldWEgJCQ99ygfsXbQIbTbu3V1UgzO1Bu-Ofb0gkH5Nzv_UENFymFK3DGvFsPdT0-QOeQSOoWBLuXyDBkWc_m9nhSQ"/>
+<div class="min-w-0">
+<div class="font-medium text-ink truncate">La mareggiata del '66</div>
+<div class="text-xs text-slate truncate">Non voglio che Clara · Dischi Sotterranei</div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3 font-mono text-xs text-cyan tabular-nums">DEBL60986814</td>
+<td class="py-3 px-3 font-mono text-xs text-ink tabular-nums">2:58</td>
+<td class="py-3 px-3">
+<button class="h-7 px-2.5 rounded bg-graphite-elevated border border-hairline text-[11px] font-medium text-ink hover:border-cyan/40 hover:text-cyan transition-colors inline-flex items-center gap-1" type="button">
+<span class="material-symbols-outlined text-cyan" style="font-size: 14px;">graphic_eq</span>
+<span>Spotify</span>
+</button>
+</td>
+<td class="py-3 pl-3 pr-6 text-right">
+<div class="inline-flex items-center gap-1">
+<button aria-label="Move up" class="w-7 h-7 rounded bg-graphite-elevated border border-hairline text-slate hover:text-ink flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">keyboard_arrow_up</span>
+</button>
+<button aria-label="Move down" class="w-7 h-7 rounded bg-graphite-elevated border border-hairline text-slate hover:text-ink flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">keyboard_arrow_down</span>
+</button>
+<button aria-label="Remove from playlist" class="w-7 h-7 rounded bg-graphite-elevated border border-hairline text-slate hover:text-red-400 hover:border-red-400/40 flex items-center justify-center transition-colors ml-1" type="button">
+<span class="material-symbols-outlined" style="font-size: 15px;">close</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Track 02 -->
+<tr class="hover:bg-graphite/70 transition-colors group">
+<td class="py-3 pl-6 pr-2 font-mono text-xs text-slate tabular-nums">02</td>
+<td class="py-3 px-2">
+<button aria-label="Play AARON NON HA LA PATENTE" class="w-7 h-7 rounded-full bg-graphite-elevated border border-hairline text-slate hover:text-ink hover:border-slate/40 flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px; font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</td>
+<td class="py-3 px-3">
+<div class="flex items-center gap-3">
+<img alt="AARON NON HA LA PATENTE cover" class="w-9 h-9 rounded object-cover border border-hairline shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAovTOykioy_5Bt5xr6GllAs1xBNRSz6CRSwomS04S_qja3y-k5wOok4q2OAl89Zoe--x1MptsgqZNeofXpfABffT_wHacSVzBBEDAAN9gvO8koufXhg3s8GZcNivtVas3EIw7jGkVKgrrzFG-FM1kXcTnWPphknQfVPUnCzhu-oo0rYJMxeIQhIGwmwbI10Ndn_i0PSjp72Pv0o0QfFktfYiNCBgWA_77vkeWjtmLowA1XzsqOj-kwlsNgd-F-Tzc"/>
+<div class="min-w-0">
+<div class="font-medium text-ink truncate">AARON NON HA LA PATENTE</div>
+<div class="text-xs text-slate truncate">9DEN · Dischi Sotterranei</div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3 font-mono text-xs text-cyan tabular-nums">ITYBK2400048</td>
+<td class="py-3 px-3 font-mono text-xs text-ink tabular-nums">1:48</td>
+<td class="py-3 px-3">
+<button class="h-7 px-2.5 rounded bg-graphite-elevated border border-hairline text-[11px] font-medium text-ink hover:border-cyan/40 hover:text-cyan transition-colors inline-flex items-center gap-1" type="button">
+<span class="material-symbols-outlined text-cyan" style="font-size: 14px;">graphic_eq</span>
+<span>Spotify</span>
+</button>
+</td>
+<td class="py-3 pl-3 pr-6 text-right">
+<div class="inline-flex items-center gap-1">
+<button aria-label="Move up" class="w-7 h-7 rounded bg-graphite-elevated border border-hairline text-slate hover:text-ink flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">keyboard_arrow_up</span>
+</button>
+<button aria-label="Move down" class="w-7 h-7 rounded bg-graphite-elevated border border-hairline text-slate hover:text-ink flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">keyboard_arrow_down</span>
+</button>
+<button aria-label="Remove from playlist" class="w-7 h-7 rounded bg-graphite-elevated border border-hairline text-slate hover:text-red-400 hover:border-red-400/40 flex items-center justify-center transition-colors ml-1" type="button">
+<span class="material-symbols-outlined" style="font-size: 15px;">close</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Track 03 -->
+<tr class="hover:bg-graphite/70 transition-colors group">
+<td class="py-3 pl-6 pr-2 font-mono text-xs text-slate tabular-nums">03</td>
+<td class="py-3 px-2">
+<button aria-label="Play Il tuo carattere e il mio" class="w-7 h-7 rounded-full bg-graphite-elevated border border-hairline text-slate hover:text-ink hover:border-slate/40 flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px; font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</td>
+<td class="py-3 px-3">
+<div class="flex items-center gap-3">
+<img alt="Il tuo carattere e il mio cover" class="w-9 h-9 rounded object-cover border border-hairline shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDeWbbD0LAS-2i-hO_qI1TTR53oKF7uwMXgUUJrJjNWFWAOt-y1k0MwMTzUGbZ49VpZU-jPLWHI_3Z0g_Eicz3QsgN76HFJfM96lSUPlCcRHYOb055PndLyeSTZ1KyzlswDQ_HPXj8Jpv3x_ch6J2iWW395ZBjJciNBlp38c_91UuAUyihYqDvgDwu7P-qlnEbbZ13zD14Ic9g85jgESQEriB5eXiL8Jq0O6BqC4nrqFS7sisu2tgZ1QSmL_GSW2yk"/>
+<div class="min-w-0">
+<div class="font-medium text-ink truncate">Il tuo carattere e il mio</div>
+<div class="text-xs text-slate truncate">Non voglio che Clara · Dischi Sotterranei</div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3 font-mono text-xs text-cyan tabular-nums">DEBL60986815</td>
+<td class="py-3 px-3 font-mono text-xs text-ink tabular-nums">3:45</td>
+<td class="py-3 px-3">
+<button class="h-7 px-2.5 rounded bg-graphite-elevated border border-hairline text-[11px] font-medium text-ink hover:border-cyan/40 hover:text-cyan transition-colors inline-flex items-center gap-1" type="button">
+<span class="material-symbols-outlined text-cyan" style="font-size: 14px;">graphic_eq</span>
+<span>Spotify</span>
+</button>
+</td>
+<td class="py-3 pl-3 pr-6 text-right">
+<div class="inline-flex items-center gap-1">
+<button aria-label="Move up" class="w-7 h-7 rounded bg-graphite-elevated border border-hairline text-slate hover:text-ink flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">keyboard_arrow_up</span>
+</button>
+<button aria-label="Move down" class="w-7 h-7 rounded bg-graphite-elevated border border-hairline text-slate hover:text-ink flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">keyboard_arrow_down</span>
+</button>
+<button aria-label="Remove from playlist" class="w-7 h-7 rounded bg-graphite-elevated border border-hairline text-slate hover:text-red-400 hover:border-red-400/40 flex items-center justify-center transition-colors ml-1" type="button">
+<span class="material-symbols-outlined" style="font-size: 15px;">close</span>
+</button>
+</div>
+</td>
+</tr>
+<!-- Track 04 -->
+<tr class="hover:bg-graphite/70 transition-colors group">
+<td class="py-3 pl-6 pr-2 font-mono text-xs text-slate tabular-nums">04</td>
+<td class="py-3 px-2">
+<button aria-label="Play POST GENRE I" class="w-7 h-7 rounded-full bg-graphite-elevated border border-hairline text-slate hover:text-ink hover:border-slate/40 flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px; font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</td>
+<td class="py-3 px-3">
+<div class="flex items-center gap-3">
+<img alt="POST GENRE I cover" class="w-9 h-9 rounded object-cover border border-hairline shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAVY1DaioGxMbI7H_89y8UB0nU6uXIVBKB-VBl6jVEr2Z7gog4vglJVH09qaWyZ0OffoqzZ1MpGhZqPZ_ATqPf6uxueN5iF6Tr6Bi6OeidKdH401BrSKb6V4eeVoYTscP2c7wyDsBcftpJJAMBlaXt3sDEKbJfFYqIy9qe1XzH3ytYKXoD6DlbXczJQ15xSCZEbOy3i73t8cWOqsPVdEp6gtrbPHFaim2i4SAfwctaapXjW7dzLH27FxFx38MmjxOw"/>
+<div class="min-w-0">
+<div class="font-medium text-ink truncate">POST GENRE I</div>
+<div class="text-xs text-slate truncate">Post Nebbia · Dischi Sotterranei</div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3 font-mono text-xs text-cyan tabular-nums">ITYBK2300012</td>
+<td class="py-3 px-3 font-mono text-xs text-ink tabular-nums">3:14</td>
+<td class="py-3 px-3">
+<button class="h-7 px-2.5 rounded bg-graphite-elevated border border-hairline text-[11px] font-medium text-ink hover:border-cyan/40 hover:text-cyan transition-colors inline-flex items-center gap-1" type="button">
+<span class="material-symbols-outlined text-cyan" style="font-size: 14px;">graphic_eq</span>
+<span>Spotify</span>
+</button>
+</td>
+<td class="py-3 pl-3 pr-6 text-right">
+<div class="inline-flex items-center gap-1">
+<button aria-label="Move up" class="w-7 h-7 rounded bg-graphite-elevated border border-hairline text-slate hover:text-ink flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">keyboard_arrow_up</span>
+</button>
+<button aria-label="Move down" class="w-7 h-7 rounded bg-graphite-elevated border border-hairline text-slate hover:text-ink flex items-center justify-center transition-colors" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">keyboard_arrow_down</span>
+</button>
+<button aria-label="Remove from playlist" class="w-7 h-7 rounded bg-graphite-elevated border border-hairline text-slate hover:text-red-400 hover:border-red-400/40 flex items-center justify-center transition-colors ml-1" type="button">
+<span class="material-symbols-outlined" style="font-size: 15px;">close</span>
+</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</main>
+</div>
+</body></html>

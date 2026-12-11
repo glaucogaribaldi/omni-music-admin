@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Overview — Omni Music Admin (OMA 2.0)</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;family=Space+Grotesk:wght@500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            obsidian: '#0D0F12',
+            graphite: '#15181E',
+            'graphite-elevated': '#1C2028',
+            hairline: '#262B35',
+            ink: '#F1F5F9',
+            slate: '#94A3B8',
+            amber: '#F59E0B',
+            cyan: '#22D3EE',
+          },
+          fontFamily: {
+            display: ['"Space Grotesk"', 'sans-serif'],
+            sans: ['Inter', 'sans-serif'],
+            mono: ['"IBM Plex Mono"', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #0D0F12;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #262B35;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #363D4B;
+    }
+  </style>
+</head>
+<body class="bg-obsidian text-ink font-sans antialiased selection:bg-amber/25 selection:text-amber min-h-screen flex flex-col">
+<!-- Top Utility Bar -->
+<header class="sticky top-0 z-40 h-14 bg-graphite/95 backdrop-blur border-b border-hairline px-5 flex items-center justify-between gap-4">
+<!-- Left: Brand & Command Palette Trigger -->
+<div class="flex items-center gap-5 min-w-0">
+<div class="flex items-center gap-2.5 shrink-0">
+<div class="w-2.5 h-2.5 rounded-sm bg-amber"></div>
+<span class="font-display font-bold text-[15px] tracking-tight text-ink">Omni Music Admin</span>
+</div>
+<!-- Command Palette Search Trigger -->
+<button class="hidden md:flex items-center justify-between gap-6 h-8 px-3 bg-obsidian border border-hairline rounded-md text-xs text-slate hover:border-slate/40 hover:text-ink transition-colors w-72" type="button">
+<span class="flex items-center gap-2 truncate">
+<span class="material-symbols-outlined text-slate" style="font-size: 16px;">search</span>
+<span>Search catalog or jump…</span>
+</span>
+<kbd class="font-mono text-[10px] px-1.5 py-0.5 rounded bg-graphite-elevated border border-hairline text-slate shrink-0">Cmd+K</kbd>
+</button>
+</div>
+<!-- Right: Active Catalog Pill, Theme Toggle, Account & Session -->
+<div class="flex items-center gap-2.5 shrink-0">
+<!-- Active Catalog Pill -->
+<button class="flex items-center gap-2 h-8 px-3 bg-graphite-elevated border border-hairline rounded-md text-xs text-ink hover:border-slate/40 transition-colors" type="button">
+<span class="w-1.5 h-1.5 rounded-full bg-cyan"></span>
+<span class="font-medium">Dischi Sotterranei</span>
+<span class="text-slate">·</span>
+<span class="font-mono text-[11px] text-slate">C-00007</span>
+<span class="material-symbols-outlined text-slate" style="font-size: 16px;">expand_more</span>
+</button>
+<!-- Theme Toggle (Light / Soft Dark) -->
+<div class="hidden sm:flex items-center h-8 p-0.5 bg-obsidian border border-hairline rounded-md text-[11px] font-medium">
+<button class="px-2 py-1 rounded text-slate hover:text-ink transition-colors" type="button">Light</button>
+<button class="px-2 py-1 rounded bg-graphite-elevated text-ink border border-hairline" type="button">Soft Dark</button>
+</div>
+<!-- Account Badge & Account & Session -->
+<div class="flex items-center gap-2 pl-2 border-l border-hairline">
+<div class="hidden lg:flex items-center gap-2 h-8 px-2.5 bg-obsidian border border-hairline rounded-md">
+<span class="w-5 h-5 rounded-full bg-amber/20 text-amber font-display font-semibold text-[11px] flex items-center justify-center">ER</span>
+<span class="text-xs text-ink font-medium">Elena Rossi</span>
+</div>
+<button class="h-8 px-2.5 bg-graphite-elevated border border-hairline rounded-md text-xs text-slate hover:text-ink hover:border-slate/40 transition-colors flex items-center gap-1.5" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">manage_accounts</span>
+<span class="hidden xl:inline">Account &amp; Session</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Primary Navigation: Compact Horizontal Pill Rail (8 Sections) -->
+<nav aria-label="Primary Navigation" class="bg-graphite border-b border-hairline px-5 py-2 flex items-center gap-1.5 overflow-x-auto">
+<a aria-current="page" class="px-3 py-1.5 rounded-full text-xs font-semibold bg-amber/15 text-amber border border-amber/30 whitespace-nowrap" href="#">Overview</a>
+<a class="px-3 py-1.5 rounded-full text-xs font-medium text-slate hover:text-ink hover:bg-graphite-elevated transition-colors whitespace-nowrap" href="#">Catalog</a>
+<a class="px-3 py-1.5 rounded-full text-xs font-medium text-slate hover:text-ink hover:bg-graphite-elevated transition-colors whitespace-nowrap" href="#">Publishing</a>
+<a class="px-3 py-1.5 rounded-full text-xs font-medium text-slate hover:text-ink hover:bg-graphite-elevated transition-colors whitespace-nowrap" href="#">ZAV Packages</a>
+<a class="px-3 py-1.5 rounded-full text-xs font-medium text-slate hover:text-ink hover:bg-graphite-elevated transition-colors whitespace-nowrap" href="#">Agreements</a>
+<a class="px-3 py-1.5 rounded-full text-xs font-medium text-slate hover:text-ink hover:bg-graphite-elevated transition-colors whitespace-nowrap" href="#">Disputes</a>
+<a class="px-3 py-1.5 rounded-full text-xs font-medium text-slate hover:text-ink hover:bg-graphite-elevated transition-colors whitespace-nowrap" href="#">Royalties</a>
+<a class="px-3 py-1.5 rounded-full text-xs font-medium text-slate hover:text-ink hover:bg-graphite-elevated transition-colors whitespace-nowrap" href="#">Operations</a>
+</nav>
+<!-- Main Overview Workspace -->
+<main class="flex-1 w-full max-w-[1440px] mx-auto px-5 py-6 space-y-6">
+<!-- 1. Header Row -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+<div>
+<h1 class="font-display font-bold text-2xl text-ink tracking-tight">Overview</h1>
+<p class="text-xs text-slate mt-1">Catalog, masters, publishing splits, ZAV packages and reconciliation status at a glance.</p>
+</div>
+<div class="flex items-center gap-2 flex-wrap">
+<button class="h-8 px-3 rounded-md bg-amber text-obsidian font-semibold text-xs hover:bg-amber/90 transition-colors whitespace-nowrap" type="button">+ New recording</button>
+<button class="h-8 px-3 rounded-md bg-graphite-elevated border border-hairline text-ink text-xs font-medium hover:border-slate/40 transition-colors whitespace-nowrap" type="button">New release</button>
+<button class="h-8 px-3 rounded-md bg-graphite-elevated border border-hairline text-ink text-xs font-medium hover:border-slate/40 transition-colors whitespace-nowrap" type="button">New playlist</button>
+<button class="h-8 px-3 rounded-md bg-graphite border border-cyan/30 text-cyan hover:bg-cyan/10 text-xs font-mono font-medium transition-colors whitespace-nowrap" type="button">Emit .zav</button>
+</div>
+</div>
+<!-- 2. 4 Primary KPI Cards -->
+<section aria-label="Key Performance Indicators" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+<div class="bg-graphite border border-hairline rounded-lg p-4 flex flex-col justify-between gap-2">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium text-slate">Recordings (ISRC)</span>
+<span class="material-symbols-outlined text-slate" style="font-size: 16px;">music_note</span>
+</div>
+<div class="font-mono font-semibold text-2xl text-ink tabular-nums">1,083</div>
+<div class="text-[11px] text-cyan font-mono tabular-nums">1,046 linked on Spotify</div>
+</div>
+<div class="bg-graphite border border-hairline rounded-lg p-4 flex flex-col justify-between gap-2">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium text-slate">Releases (UPC)</span>
+<span class="material-symbols-outlined text-slate" style="font-size: 16px;">album</span>
+</div>
+<div class="font-mono font-semibold text-2xl text-ink tabular-nums">394</div>
+<div class="text-[11px] text-cyan font-mono tabular-nums">389 linked on Spotify</div>
+</div>
+<div class="bg-graphite border border-hairline rounded-lg p-4 flex flex-col justify-between gap-2">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium text-slate">Musical Works</span>
+<span class="material-symbols-outlined text-slate" style="font-size: 16px;">library_music</span>
+</div>
+<div class="font-mono font-semibold text-2xl text-ink tabular-nums">1,059</div>
+<div class="text-[11px] text-slate font-mono tabular-nums">100% CWR PR/MR balanced</div>
+</div>
+<div class="bg-graphite border border-hairline rounded-lg p-4 flex flex-col justify-between gap-2">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium text-slate">Reconciliation Queue</span>
+<span class="material-symbols-outlined text-amber" style="font-size: 16px;">fact_check</span>
+</div>
+<div class="font-mono font-semibold text-2xl text-amber tabular-nums">494</div>
+<div class="text-[11px] text-slate font-mono tabular-nums">0 / 494 decided</div>
+</div>
+</section>
+<!-- 3. Compact Single-Row Operations Status Strip -->
+<section aria-label="Operations Status" class="bg-graphite border border-hairline rounded-lg px-4 py-2.5 flex flex-wrap items-center gap-x-3 gap-y-1.5 text-xs">
+<span class="font-mono font-semibold text-[11px] tracking-wider text-amber uppercase">OPERATIONS</span>
+<span class="text-hairline">|</span>
+<div class="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-slate">
+<span>Pending Approvals <strong class="font-mono text-ink tabular-nums">0</strong></span>
+<span class="text-hairline">·</span>
+<span>ZAV Revisions <strong class="font-mono text-ink tabular-nums">0</strong></span>
+<span class="text-hairline">·</span>
+<span>Agreements <strong class="font-mono text-ink tabular-nums">0</strong></span>
+<span class="text-hairline">·</span>
+<span>Open Disputes <strong class="font-mono text-ink tabular-nums">0</strong></span>
+<span class="text-hairline">·</span>
+<span>ERC-5192 Attestations <strong class="font-mono text-ink tabular-nums">0</strong></span>
+</div>
+</section>
+<!-- 4. Catalog Intelligence & Reconciliation (BIG MAFF) -->
+<section class="space-y-4">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+<div class="flex flex-wrap items-center gap-3">
+<h2 class="font-display font-semibold text-base text-ink tracking-tight">Catalog Intelligence &amp; Reconciliation (BIG MAFF)</h2>
+<span class="px-2.5 py-0.5 rounded-full bg-graphite-elevated border border-hairline font-mono text-[11px] text-cyan tabular-nums">Spotify: 1,046 tracks · 389 albums</span>
+</div>
+<button class="h-8 px-3.5 rounded-md bg-amber text-obsidian font-semibold text-xs hover:bg-amber/90 transition-colors whitespace-nowrap self-start sm:self-auto" type="button">Review Queue (0/494) ↗</button>
+</div>
+<!-- 2x2 Grid of Horizontal Bar-Chart Cards -->
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+<!-- Card A: Publisher Share Distribution (BIG MAFF) -->
+<div class="bg-graphite border border-hairline rounded-lg p-4 space-y-3.5">
+<div class="flex items-center justify-between">
+<h3 class="font-display font-semibold text-sm text-ink">Publisher Share Distribution (BIG MAFF)</h3>
+<span class="font-mono text-[11px] text-slate">1,059 works</span>
+</div>
+<div class="space-y-2.5 text-xs">
+<div class="space-y-1">
+<div class="flex justify-between font-mono text-[11px]">
+<span class="text-ink">50.00%</span>
+<span class="text-slate tabular-nums">101</span>
+</div>
+<div class="h-1.5 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-amber rounded-full" style="width: 28%;"></div>
+</div>
+</div>
+<div class="space-y-1">
+<div class="flex justify-between font-mono text-[11px]">
+<span class="text-ink">33.33%</span>
+<span class="text-slate tabular-nums">22</span>
+</div>
+<div class="h-1.5 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-amber/75 rounded-full" style="width: 6%;"></div>
+</div>
+</div>
+<div class="space-y-1">
+<div class="flex justify-between font-mono text-[11px]">
+<span class="text-ink">25.00%</span>
+<span class="text-slate tabular-nums">363</span>
+</div>
+<div class="h-1.5 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-amber rounded-full" style="width: 100%;"></div>
+</div>
+</div>
+<div class="space-y-1">
+<div class="flex justify-between font-mono text-[11px]">
+<span class="text-ink">12.50%-20.84%</span>
+<span class="text-slate tabular-nums">192</span>
+</div>
+<div class="h-1.5 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-cyan rounded-full" style="width: 53%;"></div>
+</div>
+</div>
+<div class="space-y-1">
+<div class="flex justify-between font-mono text-[11px]">
+<span class="text-ink">8.33%</span>
+<span class="text-slate tabular-nums">267</span>
+</div>
+<div class="h-1.5 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-cyan/80 rounded-full" style="width: 74%;"></div>
+</div>
+</div>
+<div class="space-y-1">
+<div class="flex justify-between font-mono text-[11px]">
+<span class="text-slate">Other</span>
+<span class="text-slate tabular-nums">114</span>
+</div>
+<div class="h-1.5 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-slate/50 rounded-full" style="width: 31%;"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Card B: Masters <-> Musical Works Matching -->
+<div class="bg-graphite border border-hairline rounded-lg p-4 space-y-3.5">
+<div class="flex items-center justify-between">
+<h3 class="font-display font-semibold text-sm text-ink">Masters &lt;-&gt; Musical Works Matching</h3>
+<span class="font-mono text-[11px] text-slate">1,083 masters</span>
+</div>
+<div class="space-y-3.5 text-xs pt-1">
+<div class="space-y-1.5">
+<div class="flex justify-between">
+<span class="text-ink font-medium">Confirmed</span>
+<span class="font-mono text-cyan tabular-nums">776 <span class="text-slate">(71.7%)</span></span>
+</div>
+<div class="h-2 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-cyan rounded-full" style="width: 71.7%;"></div>
+</div>
+</div>
+<div class="space-y-1.5">
+<div class="flex justify-between">
+<span class="text-ink font-medium">Pending review</span>
+<span class="font-mono text-amber tabular-nums">31 <span class="text-slate">(2.9%)</span></span>
+</div>
+<div class="h-2 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-amber rounded-full" style="width: 2.9%;"></div>
+</div>
+</div>
+<div class="space-y-1.5">
+<div class="flex justify-between">
+<span class="text-ink font-medium">Master only</span>
+<span class="font-mono text-slate tabular-nums">276 (25.5%)</span>
+</div>
+<div class="h-2 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-slate/60 rounded-full" style="width: 25.5%;"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Card C: Top Co-Publishers in Catalog -->
+<div class="bg-graphite border border-hairline rounded-lg p-4 space-y-3.5">
+<div class="flex items-center justify-between">
+<h3 class="font-display font-semibold text-sm text-ink">Top Co-Publishers in Catalog</h3>
+<span class="font-mono text-[11px] text-slate">Works count</span>
+</div>
+<div class="space-y-2.5 text-xs">
+<div class="space-y-1">
+<div class="flex justify-between font-mono text-[11px]">
+<span class="text-ink">CRAMPS MUSIC</span>
+<span class="text-amber tabular-nums">566</span>
+</div>
+<div class="h-1.5 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-amber rounded-full" style="width: 100%;"></div>
+</div>
+</div>
+<div class="space-y-1">
+<div class="flex justify-between font-mono text-[11px]">
+<span class="text-ink">SONY MUSIC PUBLISHING</span>
+<span class="text-slate tabular-nums">61</span>
+</div>
+<div class="h-1.5 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-cyan rounded-full" style="width: 11%;"></div>
+</div>
+</div>
+<div class="space-y-1">
+<div class="flex justify-between font-mono text-[11px]">
+<span class="text-ink">LA TEMPESTA</span>
+<span class="text-slate tabular-nums">42</span>
+</div>
+<div class="h-1.5 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-cyan/80 rounded-full" style="width: 7.4%;"></div>
+</div>
+</div>
+<div class="space-y-1">
+<div class="flex justify-between font-mono text-[11px]">
+<span class="text-ink">TUTTOMOLTOBENEGRAZIE</span>
+<span class="text-slate tabular-nums">41</span>
+</div>
+<div class="h-1.5 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-cyan/70 rounded-full" style="width: 7.2%;"></div>
+</div>
+</div>
+<div class="space-y-1">
+<div class="flex justify-between font-mono text-[11px]">
+<span class="text-ink">PANICO CONCERTI</span>
+<span class="text-slate tabular-nums">34</span>
+</div>
+<div class="h-1.5 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-slate/60 rounded-full" style="width: 6%;"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Card D: Repertoire & CWR Compliance Health -->
+<div class="bg-graphite border border-hairline rounded-lg p-4 space-y-3.5">
+<div class="flex items-center justify-between">
+<h3 class="font-display font-semibold text-sm text-ink">Repertoire &amp; CWR Compliance Health</h3>
+<span class="font-mono text-[11px] text-slate">1,059 works</span>
+</div>
+<div class="space-y-3 text-xs">
+<div class="space-y-1">
+<div class="flex justify-between">
+<span class="text-ink font-medium">Regular</span>
+<span class="font-mono text-cyan tabular-nums">1,051 <span class="text-slate">(99.2%)</span></span>
+</div>
+<div class="h-1.5 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-cyan rounded-full" style="width: 99.2%;"></div>
+</div>
+</div>
+<div class="space-y-1">
+<div class="flex justify-between">
+<span class="text-ink font-medium">Assigned ISWC</span>
+<span class="font-mono text-ink tabular-nums">808 <span class="text-slate">(76.3%)</span></span>
+</div>
+<div class="h-1.5 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-amber rounded-full" style="width: 76.3%;"></div>
+</div>
+</div>
+<div class="space-y-1">
+<div class="flex justify-between">
+<span class="text-ink font-medium">Unadministered/Missing IPI</span>
+<span class="font-mono text-amber tabular-nums">214 <span class="text-slate">(20.2%)</span></span>
+</div>
+<div class="h-1.5 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-amber/70 rounded-full" style="width: 20.2%;"></div>
+</div>
+</div>
+<div class="space-y-1">
+<div class="flex justify-between">
+<span class="text-ink font-medium">Irregular</span>
+<span class="font-mono text-slate tabular-nums">8 (0.8%)</span>
+</div>
+<div class="h-1.5 w-full bg-obsidian rounded-full overflow-hidden">
+<div class="h-full bg-slate/50 rounded-full" style="width: 1.5%;"></div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 5. Latest Releases 4-Card Row -->
+<section class="space-y-3">
+<div class="flex items-center justify-between">
+<h2 class="font-display font-semibold text-base text-ink tracking-tight">Latest releases</h2>
+<a class="text-xs font-medium text-cyan hover:underline" href="#">View all releases</a>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+<!-- Release 1 -->
+<article class="bg-graphite border border-hairline rounded-lg p-3 hover:border-slate/40 transition-colors flex items-center gap-3.5">
+<img alt="Dei cani cover" class="w-16 h-16 rounded object-cover border border-hairline shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuB7K_BfchwNciLXQI7Yknu44CpYjic8Z19RcJVQqvk9rhqVI0TgTpkcYuw94bP041hglLe3AKmmeoC-Cb7oz7Y1-4A1NWIYh-6q3dbYd_t_zxdJFA8EaxoCS5Z0mrWnjd4TNVK5Lt5Q7X_gtGlFignO5iwNSn_-mB0A-cWShHldWEgJCQ99ygfsXbQIbTbu3V1UgzO1Bu-Ofb0gkH5Nzv_UENFymFK3DGvFsPdT0-QOeQSOoWBLuXyDBkWc_m9nhSQ"/>
+<div class="min-w-0">
+<h3 class="font-display font-semibold text-sm text-ink truncate">Dei cani</h3>
+<p class="text-xs text-slate truncate">Non voglio che Clara</p>
+<p class="font-mono text-[11px] text-cyan mt-1 tabular-nums">3661585546467 · 2010</p>
+</div>
+</article>
+<!-- Release 2 -->
+<article class="bg-graphite border border-hairline rounded-lg p-3 hover:border-slate/40 transition-colors flex items-center gap-3.5">
+<img alt="POST GENRE I cover" class="w-16 h-16 rounded object-cover border border-hairline shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAVY1DaioGxMbI7H_89y8UB0nU6uXIVBKB-VBl6jVEr2Z7gog4vglJVH09qaWyZ0OffoqzZ1MpGhZqPZ_ATqPf6uxueN5iF6Tr6Bi6OeidKdH401BrSKb6V4eeVoYTscP2c7wyDsBcftpJJAMBlaXt3sDEKbJfFYqIy9qe1XzH3ytYKXoD6DlbXczJQ15xSCZEbOy3i73t8cWOqsPVdEp6gtrbPHFaim2i4SAfwctaapXjW7dzLH27FxFx38MmjxOw"/>
+<div class="min-w-0">
+<h3 class="font-display font-semibold text-sm text-ink truncate">POST GENRE I</h3>
+<p class="text-xs text-slate truncate">Post Nebbia</p>
+<p class="font-mono text-[11px] text-cyan mt-1 tabular-nums">8054759301124 · 2023</p>
+</div>
+</article>
+<!-- Release 3 -->
+<article class="bg-graphite border border-hairline rounded-lg p-3 hover:border-slate/40 transition-colors flex items-center gap-3.5">
+<img alt="POST GENRE II cover" class="w-16 h-16 rounded object-cover border border-hairline shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAovTOykioy_5Bt5xr6GllAs1xBNRSz6CRSwomS04S_qja3y-k5wOok4q2OAl89Zoe--x1MptsgqZNeofXpfABffT_wHacSVzBBEDAAN9gvO8koufXhg3s8GZcNivtVas3EIw7jGkVKgrrzFG-FM1kXcTnWPphknQfVPUnCzhu-oo0rYJMxeIQhIGwmwbI10Ndn_i0PSjp72Pv0o0QfFktfYiNCBgWA_77vkeWjtmLowA1XzsqOj-kwlsNgd-F-Tzc"/>
+<div class="min-w-0">
+<h3 class="font-display font-semibold text-sm text-ink truncate">POST GENRE II</h3>
+<p class="text-xs text-slate truncate">Post Nebbia</p>
+<p class="font-mono text-[11px] text-cyan mt-1 tabular-nums">8054759301483 · 2024</p>
+</div>
+</article>
+<!-- Release 4 -->
+<article class="bg-graphite border border-hairline rounded-lg p-3 hover:border-slate/40 transition-colors flex items-center gap-3.5">
+<img alt="Ruvido, toccare cover" class="w-16 h-16 rounded object-cover border border-hairline shrink-0" src="https://lh3.googleusercontent.com/aida-public/AB6AXuDeWbbD0LAS-2i-hO_qI1TTR53oKF7uwMXgUUJrJjNWFWAOt-y1k0MwMTzUGbZ49VpZU-jPLWHI_3Z0g_Eicz3QsgN76HFJfM96lSUPlCcRHYOb055PndLyeSTZ1KyzlswDQ_HPXj8Jpv3x_ch6J2iWW395ZBjJciNBlp38c_91UuAUyihYqDvgDwu7P-qlnEbbZ13zD14Ic9g85jgESQEriB5eXiL8Jq0O6BqC4nrqFS7sisu2tgZ1QSmL_GSW2yk"/>
+<div class="min-w-0">
+<h3 class="font-display font-semibold text-sm text-ink truncate">Ruvido, toccare</h3>
+<p class="text-xs text-slate truncate">9DEN</p>
+<p class="font-mono text-[11px] text-cyan mt-1 tabular-nums">8054759301896 · 2024</p>
+</div>
+</article>
+</div>
+</section>
+</main>
+</body></html>
