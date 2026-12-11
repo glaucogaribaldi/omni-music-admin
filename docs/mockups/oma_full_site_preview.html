@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OMA · Anteprima Sito Completo Navigabile (Light &amp; Soft Dark)</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bar: #111417;
+      --surface: #1b2026;
+      --border: #2a313a;
+      --ink: #e6eaef;
+      --muted: #98a2b0;
+      --coral: #ff7950;
+      --mint: #4ade9a;
+      --cobalt: #3b73e0;
+      --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: #161a1e;
+      color: var(--ink);
+      font-family: var(--font-sans);
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+    }
+    .proto-bar {
+      height: 44px;
+      flex: 0 0 44px;
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+      padding: 0 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+      z-index: 20;
+    }
+    .proto-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+      overflow-x: auto;
+      scrollbar-width: none;
+    }
+    .proto-left::-webkit-scrollbar { display: none; }
+    .badge-live {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 600;
+      white-space: nowrap;
+      padding-right: 10px;
+      border-right: 1px solid var(--border);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--mint);
+    }
+    .quick-nav {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .qbtn {
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 4px 8px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .qbtn:hover { color: var(--ink); background: rgba(255,255,255,0.05); }
+    .qbtn.active {
+      color: var(--ink);
+      background: var(--surface);
+      border-color: var(--border);
+    }
+    .qbtn.session-btn { color: #93c5fd; }
+    .qbtn.session-btn.active { border-color: var(--cobalt); background: #172338; color: #dbeafe; }
+    .proto-right {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex: 0 0 auto;
+    }
+    .theme-seg {
+      display: inline-flex;
+      background: #0d1013;
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+    }
+    .theme-seg button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 600;
+      padding: 3px 9px;
+      border-radius: 5px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .theme-seg button.active {
+      background: var(--surface);
+      color: var(--ink);
+    }
+    .pbtn {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      text-decoration: none;
+      font-family: var(--font-sans);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 4px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .pbtn:hover { border-color: var(--coral); }
+    .frame-wrap {
+      flex: 1 1 auto;
+      min-height: 0;
+      position: relative;
+      background: #f6f7f9;
+    }
+    .frame-wrap.dark { background: #161a1e; }
+    iframe#siteFrame {
+      width: 100%;
+      height: 100%;
+      border: 0;
+      display: block;
+    }
+    .toast {
+      position: fixed;
+      right: 16px;
+      bottom: 16px;
+      background: #111417;
+      color: #e6eaef;
+      border: 1px solid #2a313a;
+      border-radius: 8px;
+      padding: 8px 12px;
+      font-size: 12px;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      z-index: 30;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="proto-bar">
+    <div class="proto-left">
+      <span class="badge-live"><span class="dot"></span> OMA Full-Site Preview</span>
+      <nav class="quick-nav" id="quickNav" aria-label="OMA Sections">
+        <button type="button" class="qbtn" data-sec="overview">Overview</button>
+        <button type="button" class="qbtn active" data-sec="catalog">Catalog</button>
+        <button type="button" class="qbtn" data-sec="publishing">Publishing</button>
+        <button type="button" class="qbtn" data-sec="zav">ZAV Packages</button>
+        <button type="button" class="qbtn" data-sec="agreements">Agreements</button>
+        <button type="button" class="qbtn" data-sec="rights">Rights &amp; Splits</button>
+        <button type="button" class="qbtn" data-sec="disputes">Disputes</button>
+        <button type="button" class="qbtn" data-sec="royalties">Royalties</button>
+        <button type="button" class="qbtn" data-sec="operations">Operations</button>
+        <button type="button" class="qbtn session-btn" data-sec="session">Sessione &amp; Login</button>
+        <button type="button" class="qbtn" data-sec="player">ZAV Player</button>
+      </nav>
+    </div>
+    <div class="proto-right">
+      <div class="theme-seg" role="group" aria-label="Theme">
+        <button id="btnLight" class="active" type="button">☀ Light</button>
+        <button id="btnDark" type="button">☾ Soft Dark</button>
+      </div>
+      <a class="pbtn" href="zav_gui_mockup_proposal.html">Gallery 26 Schermate</a>
+      <a class="pbtn" href="https://stitch.google.com/projects/14129450989082307720" target="_blank" rel="noopener">Stitch ↗</a>
+    </div>
+  </div>
+
+  <div id="frameWrap" class="frame-wrap">
+    <iframe id="siteFrame" title="OMA Full Site Interactive Preview" src="stitch/01_oma_catalog_delivery.html"></iframe>
+  </div>
+  <div id="toast" class="toast" role="status"></div>
+
+  <script>
+    const ROUTES = {
+      overview:   { label: "Overview",          light: "stitch/s02_light_overview.html",               dark: "stitch/s03_dark_overview.html" },
+      catalog:    { label: "Catalog & Delivery",light: "stitch/01_oma_catalog_delivery.html",          dark: "stitch/s01_dark_catalog_delivery.html" },
+      publishing: { label: "Publishing & CWR",  light: "stitch/s04_light_publishing_works.html",       dark: "stitch/s09_dark_publishing_works.html" },
+      zav:        { label: "ZAV Packages",      light: "stitch/02_oma_zav_inspector_gateway.html",     dark: "stitch/s08_dark_zav_inspector.html" },
+      agreements: { label: "Agreements",        light: "stitch/s05_light_agreements_territories.html", dark: "stitch/s10_dark_agreements_territories.html" },
+      rights:     { label: "Rights & Splits",   light: "stitch/03_oma_rights_chain_splits.html",       dark: "stitch/s14_dark_rights_splits.html" },
+      disputes:   { label: "Disputes Room",     light: "stitch/s13_light_disputes_escrow.html",        dark: "stitch/s06_dark_disputes_escrow.html" },
+      royalties:  { label: "Royalties",         light: "stitch/04_oma_royalties_statements.html",      dark: "stitch/s11_dark_royalties_statements.html" },
+      operations: { label: "Operations",        light: "stitch/s07_light_operations_sessions.html",    dark: "stitch/s12_dark_operations_sessions.html" },
+      session:    { label: "Sessione & Login",  light: "stitch/s15_light_auth_session_portal.html",    dark: "stitch/s16_dark_auth_session_portal.html" },
+      player:     { label: "ZAV Player",        light: "stitch/05_zav_player_authorized_vault.html",   dark: "stitch/06_zav_player_guest_artwork_revoked.html" }
+    };
+
+    const params = new URLSearchParams(location.search);
+    let currentSec = ROUTES[params.get("sec")] ? params.get("sec") : "catalog";
+    let currentTheme = params.get("theme") === "dark" ? "dark" : "light";
+
+    const frame = document.getElementById("siteFrame");
+    const frameWrap = document.getElementById("frameWrap");
+    const btnLight = document.getElementById("btnLight");
+    const btnDark = document.getElementById("btnDark");
+    const toastEl = document.getElementById("toast");
+    let toastTimer = null;
+
+    function showToast(msg) {
+      toastEl.textContent = msg;
+      toastEl.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => toastEl.classList.remove("show"), 2000);
+    }
+
+    function resolveSectionFromText(raw) {
+      const t = (raw || "").trim().toLowerCase();
+      if (!t) return null;
+      if (t.includes("overview")) return "overview";
+      if (t.includes("catalog")) return "catalog";
+      if (t.includes("publish") || t.includes("works")) return "publishing";
+      if (t.includes("zav package") || t.includes("zav inspector") || t.includes("inspect")) return "zav";
+      if (t.includes("agreement") || t.includes("contract") || t.includes("territor")) return "agreements";
+      if (t.includes("rights") || t.includes("split")) return "rights";
+      if (t.includes("dispute") || t.includes("escrow")) return "disputes";
+      if (t.includes("royalt") || t.includes("statement")) return "royalties";
+      if (t.includes("operation") || t.includes("approval")) return "operations";
+      if (t.includes("sign in") || t.includes("sign out") || t.includes("session") || t.includes("elena rossi") || t.includes("marco valeri") || t.includes("operator")) return "session";
+      if (t.includes("zav player") || t.includes("guest mode")) return "player";
+      return null;
+    }
+
+    function navigate(sec, theme, announce) {
+      if (ROUTES[sec]) currentSec = sec;
+      if (theme === "light" || theme === "dark") currentTheme = theme;
+      const targetSrc = ROUTES[currentSec][currentTheme];
+
+      document.querySelectorAll("#quickNav button").forEach((b) => {
+        b.classList.toggle("active", b.dataset.sec === currentSec);
+      });
+      btnLight.classList.toggle("active", currentTheme === "light");
+      btnDark.classList.toggle("active", currentTheme === "dark");
+      frameWrap.classList.toggle("dark", currentTheme === "dark" || currentSec === "player");
+
+      if (frame.getAttribute("src") !== targetSrc) {
+        frame.setAttribute("src", targetSrc);
+      }
+      if (announce) {
+        const modeLabel = currentSec === "player" ? (currentTheme === "light" ? "Authorized R6" : "Guest Revoked") : (currentTheme === "dark" ? "Soft Dark" : "Light");
+        showToast(`${ROUTES[currentSec].label} · ${modeLabel}`);
+      }
+    }
+
+    // Wire clicks directly inside the Stitch screen (sidebar items, theme toggle, user pill, ZAV Player links)
+    frame.addEventListener("load", () => {
+      try {
+        const doc = frame.contentDocument;
+        if (!doc) return;
+        doc.addEventListener("click", (ev) => {
+          const el = ev.target.closest("a, button, nav li, aside div, header button, header div");
+          if (!el) return;
+          const txt = (el.textContent || "").trim();
+          const low = txt.toLowerCase();
+
+          // Live Light <-> Soft Dark toggle inside Stitch topbar/footer
+          if (low === "soft dark" || low === "light" || low === "dark" || low.includes("reading mode") || low.includes("light / soft")) {
+            ev.preventDefault();
+            navigate(currentSec, currentTheme === "light" ? "dark" : "light", true);
+            return;
+          }
+
+          // Sidebar navigation & interactive top-bar clicks
+          const inAside = !!el.closest("aside, nav");
+          const inHeader = !!el.closest("header");
+          if (inAside || inHeader || el.tagName === "A" || (el.tagName === "BUTTON" && (low.includes("sign in") || low.includes("sign out") || low.includes("inspect") || low.includes("zav player")))) {
+            const mapped = resolveSectionFromText(txt);
+            if (mapped) {
+              ev.preventDefault();
+              if (mapped === "session" && currentSec === "session" && low.includes("sign in to sovereign")) {
+                navigate("overview", currentTheme, true);
+              } else {
+                navigate(mapped, currentTheme, true);
+              }
+            }
+          }
+        }, true);
+      } catch (_e) {
+        // Ignore cross-origin if opened via file://
+      }
+    });
+
+    document.querySelectorAll("#quickNav button").forEach((b) => {
+      b.addEventListener("click", () => navigate(b.dataset.sec, currentTheme, true));
+    });
+    btnLight.addEventListener("click", () => navigate(currentSec, "light", true));
+    btnDark.addEventListener("click", () => navigate(currentSec, "dark", true));
+
+    navigate(currentSec, currentTheme, false);
+  </script>
+</body>
+</html>

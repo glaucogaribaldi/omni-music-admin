@@ -1,0 +1,77 @@
+{
+  "project_id": "14129450989082307720",
+  "screens": [
+    {
+      "slug": "s09_dark_publishing_works",
+      "screen_id": "3358f5e98141406fb68083632d99ccca",
+      "stitch_title": "Publishing & Works (Repertoire & CWR v2.2) \u2014 Soft Dark \u2014 Omni Music Admin",
+      "html_file": "s09_dark_publishing_works.html",
+      "shot_file": "s09_dark_publishing_works.png",
+      "html_bytes": 29884,
+      "shot_bytes": 493358
+    },
+    {
+      "slug": "s10_dark_agreements_territories",
+      "screen_id": "ea4a687dbe7a4aaeb52ce546c0770113",
+      "stitch_title": "Agreements, Territorial Grants & ERC-5192 Attestations (Soft Dark) \u2014 Omni Music Admin",
+      "html_file": "s10_dark_agreements_territories.html",
+      "shot_file": "s10_dark_agreements_territories.png",
+      "html_bytes": 27292,
+      "shot_bytes": 473312
+    },
+    {
+      "slug": "s11_dark_royalties_statements",
+      "screen_id": "b9f474858c0349ec823483d2d854c663",
+      "stitch_title": "Royalties, Accounting & Beneficiary Statements (Soft Dark) \u2014 Omni Music Admin",
+      "html_file": "s11_dark_royalties_statements.html",
+      "shot_file": "s11_dark_royalties_statements.png",
+      "html_bytes": 28191,
+      "shot_bytes": 546757
+    },
+    {
+      "slug": "s12_dark_operations_sessions",
+      "screen_id": "f6ebc9e03d514112b6fd76751ee337b5",
+      "stitch_title": "Operations, Governance & Active Sessions (Soft Dark) \u2014 Omni Music Admin",
+      "html_file": "s12_dark_operations_sessions.html",
+      "shot_file": "s12_dark_operations_sessions.png",
+      "html_bytes": 28675,
+      "shot_bytes": 460159
+    },
+    {
+      "slug": "s13_light_disputes_escrow",
+      "screen_id": "6e6bbb93c0424f878a842c28d226d3ec",
+      "stitch_title": "Disputes \u00b7 Neutral Resolution Room & Ledger Adjustments (Light) \u2014 Omni Music Admin",
+      "html_file": "s13_light_disputes_escrow.html",
+      "shot_file": "s13_light_disputes_escrow.png",
+      "html_bytes": 29779,
+      "shot_bytes": 571414
+    },
+    {
+      "slug": "s14_dark_rights_splits",
+      "screen_id": "6dc135d6866e4c6c87326e39f277fba0",
+      "stitch_title": "Rights Chain, Publishing Splits & Delegations (Soft Dark) \u2014 OMA Workstation",
+      "html_file": "s14_dark_rights_splits.html",
+      "shot_file": "s14_dark_rights_splits.png",
+      "html_bytes": 24217,
+      "shot_bytes": 516569
+    },
+    {
+      "slug": "s15_light_auth_session_portal",
+      "screen_id": "ee21f00569b444eeac6e57432dbad08a",
+      "stitch_title": "OMA Workspace Session, Sign-In & 4-Stage Identity Onboarding \u2014 Omni Music Admin",
+      "html_file": "s15_light_auth_session_portal.html",
+      "shot_file": "s15_light_auth_session_portal.png",
+      "html_bytes": 19449,
+      "shot_bytes": 337301
+    },
+    {
+      "slug": "s16_dark_auth_session_portal",
+      "screen_id": "a7d53d2cf23b44f6b651dd69605dfa4d",
+      "stitch_title": "OMA Workspace Session, Sign-In & 4-Stage Identity Onboarding (Soft Dark) \u2014 Omni Music Admin",
+      "html_file": "s16_dark_auth_session_portal.html",
+      "shot_file": "s16_dark_auth_session_portal.png",
+      "html_bytes": 20750,
+      "shot_bytes": 368503
+    }
+  ]
+}

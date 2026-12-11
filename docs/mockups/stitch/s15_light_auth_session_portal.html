@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>OMA · Workspace Session, Sign-In &amp; 4-Stage Identity Onboarding</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "surface-container": "#ecefeb",
+            "on-secondary-fixed": "#002114",
+            "on-primary-fixed": "#001551",
+            "surface-container-high": "#e6e9e5",
+            "tertiary-container": "#a43713",
+            "secondary-fixed-dim": "#68dba9",
+            "on-primary-container": "#cad3ff",
+            "tertiary": "#822200",
+            "on-secondary": "#ffffff",
+            "on-tertiary-fixed-variant": "#862300",
+            "surface-container-low": "#f1f4f0",
+            "primary-fixed": "#dce1ff",
+            "on-tertiary": "#ffffff",
+            "surface-variant": "#e0e3df",
+            "surface-tint": "#2151da",
+            "secondary-container": "#82f5c1",
+            "on-error-container": "#93000a",
+            "on-surface": "#181c1a",
+            "tertiary-fixed": "#ffdbd1",
+            "primary-container": "#1d4ed8",
+            "on-secondary-container": "#00714e",
+            "outline-variant": "#c4c5d7",
+            "error": "#ba1a1a",
+            "primary-fixed-dim": "#b7c4ff",
+            "inverse-surface": "#2d312f",
+            "error-container": "#ffdad6",
+            "on-primary-fixed-variant": "#0039b5",
+            "primary": "#0037b0",
+            "inverse-on-surface": "#eef2ee",
+            "on-error": "#ffffff",
+            "on-tertiary-container": "#ffc9b9",
+            "on-tertiary-fixed": "#3a0a00",
+            "on-background": "#181c1a",
+            "tertiary-fixed-dim": "#ffb59f",
+            "on-surface-variant": "#434655",
+            "surface-bright": "#f7faf6",
+            "surface-container-lowest": "#ffffff",
+            "background": "#f7faf6",
+            "on-secondary-fixed-variant": "#005137",
+            "surface": "#f7faf6",
+            "inverse-primary": "#b7c4ff",
+            "outline": "#747686",
+            "surface-dim": "#d8dbd7",
+            "secondary": "#006c4a",
+            "surface-container-highest": "#e0e3df",
+            "on-primary": "#ffffff",
+            "secondary-fixed": "#85f8c4"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "space-lg": "1.5rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "gutter": "1.25rem",
+            "margin": "2rem",
+            "space-xl": "2rem"
+          },
+          "fontFamily": {
+            "headline-lg": ["DM Sans"],
+            "label-md": ["Inter"],
+            "headline-md": ["DM Sans"],
+            "headline-lg-mobile": ["DM Sans"],
+            "body-lg": ["Inter"],
+            "headline-sm": ["DM Sans"],
+            "body-md": ["Inter"],
+            "mono-sm": ["IBM Plex Mono"],
+            "label-sm": ["Inter"],
+            "title-md": ["DM Sans"],
+            "mono-md": ["IBM Plex Mono"],
+            "body-sm": ["Inter"]
+          },
+          "fontSize": {
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "headline-sm": ["18px", { "lineHeight": "26px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "title-md": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+<style>table button, header button { white-space: nowrap; }</style>
+</head>
+<body class="bg-background text-on-surface antialiased min-h-screen">
+<div class="min-h-screen w-full grid grid-cols-1 lg:grid-cols-12">
+<!-- Left Editorial Brand Panel (5 cols / ~40% width) -->
+<aside class="lg:col-span-5 bg-on-surface text-inverse-on-surface flex flex-col justify-between p-8 lg:p-12 min-h-[420px] lg:min-h-screen">
+<!-- Top: Brand Wordmark & Subtitle -->
+<div>
+<div class="flex items-center gap-2.5">
+<span class="font-headline-md text-headline-md text-inverse-on-surface tracking-tight">OMA</span>
+<span aria-hidden="true" class="w-2.5 h-2.5 bg-tertiary-fixed-dim rounded-sm inline-block"></span>
+</div>
+<p class="mt-2 font-body-sm text-body-sm text-outline-variant">
+          Omni Music Admin · Sovereign Music Rights Workstation
+        </p>
+</div>
+<!-- Middle: Institutional Value Summary & Trust Architecture Checklist -->
+<div class="my-10 lg:my-0 space-y-8 max-w-md">
+<p class="font-headline-sm text-headline-sm text-inverse-on-surface leading-relaxed">
+          One cryptographic workstation for DDEX ERN 4.3.2, CISAC CWR v2.2, signed ZAV master containers, and cent-exact rightsholder accounting.
+        </p>
+<ul class="space-y-3.5 border-t border-inverse-surface pt-6">
+<li class="flex items-start gap-3">
+<span aria-hidden="true" class="w-2 h-2 rounded-full bg-secondary-fixed-dim mt-1.5 shrink-0"></span>
+<span class="font-body-md text-body-md text-inverse-on-surface">PBKDF2 + HMAC Session Security (Zero Exposed Tokens)</span>
+</li>
+<li class="flex items-start gap-3">
+<span aria-hidden="true" class="w-2 h-2 rounded-full bg-secondary-fixed-dim mt-1.5 shrink-0"></span>
+<span class="font-body-md text-body-md text-inverse-on-surface">4-Stage Independent Identity Verification (Free · €0)</span>
+</li>
+<li class="flex items-start gap-3">
+<span aria-hidden="true" class="w-2 h-2 rounded-full bg-secondary-fixed-dim mt-1.5 shrink-0"></span>
+<span class="font-body-md text-body-md text-inverse-on-surface">Multi-Tenant &amp; Multi-Representation Isolation</span>
+</li>
+<li class="flex items-start gap-3">
+<span aria-hidden="true" class="w-2 h-2 rounded-full bg-secondary-fixed-dim mt-1.5 shrink-0"></span>
+<span class="font-body-md text-body-md text-inverse-on-surface">Strict Sovereign Key Vault (ZavKeyService KEK)</span>
+</li>
+</ul>
+</div>
+<!-- Bottom: Guest Mode Link & Compact Theme Switcher Pill -->
+<div class="flex items-center justify-between pt-6 border-t border-inverse-surface">
+<a class="inline-flex items-center gap-1.5 font-label-md text-label-md text-outline-variant hover:text-inverse-on-surface transition-colors duration-150" href="#">
+<span>Open Free ZAV Player (Guest Mode)</span>
+<span class="material-symbols-outlined text-[16px]">open_in_new</span>
+</a>
+<div class="inline-flex items-center bg-inverse-surface rounded-full p-0.5 border border-outline">
+<button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-surface-container-lowest text-on-surface font-label-sm text-label-sm transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[14px]">light_mode</span>
+<span>Light</span>
+</button>
+<button class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-outline-variant hover:text-inverse-on-surface font-label-sm text-label-sm transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[14px]">dark_mode</span>
+<span>Soft Dark</span>
+</button>
+</div>
+</div>
+</aside>
+<!-- Right Interactive Session Card Area (7 cols / ~60% width) -->
+<main class="lg:col-span-7 bg-background flex items-center justify-center p-6 sm:p-10 lg:p-12">
+<div class="w-full max-w-xl space-y-6">
+<!-- Clean Tab Bar -->
+<nav aria-label="Session and Onboarding Tabs" class="border-b border-outline-variant">
+<div class="flex items-center gap-6 overflow-x-auto">
+<button class="tab-btn pb-3 border-b-2 border-primary-container text-primary-container font-label-md text-label-md whitespace-nowrap transition-colors duration-150" data-tab="signin" type="button">
+              Sign In &amp; Active Session
+            </button>
+<button class="tab-btn pb-3 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-label-md text-label-md whitespace-nowrap transition-colors duration-150" data-tab="switch" type="button">
+              Switch Representation
+            </button>
+<button class="tab-btn pb-3 border-b-2 border-transparent text-on-surface-variant hover:text-on-surface font-label-md text-label-md whitespace-nowrap transition-colors duration-150" data-tab="verification" type="button">
+              4-Stage Identity Verification
+            </button>
+</div>
+</nav>
+<!-- Main White Card: Workspace Sign In · Sovereign Session -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-6 sm:p-8">
+<div class="mb-6">
+<h1 class="font-headline-sm text-headline-sm text-on-surface">
+              Workspace Sign In · Sovereign Session
+            </h1>
+<p class="mt-1 font-body-sm text-body-sm text-on-surface-variant">
+              Authenticate with your label operator or rightsholder delegate credentials.
+            </p>
+</div>
+<form class="space-y-4" onsubmit="event.preventDefault();">
+<!-- Work Email / User ID -->
+<div>
+<label class="block font-label-md text-label-md text-on-surface mb-1.5" for="work-email">
+                Work Email / User ID
+              </label>
+<input class="w-full h-9 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 transition-colors duration-150" id="work-email" type="email" value="elena.rossi@dischisotterranei.it"/>
+</div>
+<!-- Password / Credential Proof -->
+<div>
+<label class="block font-label-md text-label-md text-on-surface mb-1.5" for="credential-proof">
+                Password / Credential Proof
+              </label>
+<div class="relative">
+<input class="w-full h-9 pl-3 pr-10 bg-surface-container-lowest border border-outline-variant rounded-lg font-mono-md text-mono-md text-on-surface focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 transition-colors duration-150" id="credential-proof" type="password" value="••••••••••••••••••••••••"/>
+<button aria-label="Toggle password visibility" class="absolute inset-y-0 right-0 px-3 flex items-center text-on-surface-variant hover:text-on-surface transition-colors duration-150" id="toggle-password" type="button">
+<span class="material-symbols-outlined text-[18px]" id="toggle-password-icon">visibility</span>
+</button>
+</div>
+</div>
+<!-- Default Tenant / Representation -->
+<div>
+<label class="block font-label-md text-label-md text-on-surface mb-1.5" for="tenant-selector">
+                Default Tenant / Representation
+              </label>
+<div class="relative">
+<select class="w-full h-9 pl-3 pr-9 appearance-none bg-surface-container-lowest border border-outline-variant rounded-lg font-body-md text-body-md text-on-surface focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 transition-colors duration-150" id="tenant-selector">
+<option selected="">Dischi Sotterranei · C-00007 · Catalog Operator</option>
+<option>Marco Valeri · A-00412 · Author Delegate IT/DE</option>
+<option>Sovereign Demo Sandbox · T-00001 · Read-Only</option>
+</select>
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2">expand_more</span>
+</div>
+</div>
+<!-- Primary CTA Button -->
+<div class="pt-2">
+<button class="w-full h-10 bg-primary-container hover:bg-primary text-on-primary rounded-lg font-label-md text-label-md flex items-center justify-center gap-2 transition-colors duration-150" type="submit">
+<span class="material-symbols-outlined text-[18px]">lock</span>
+<span>Sign In to Sovereign Session</span>
+</button>
+</div>
+</form>
+</section>
+<!-- Clean Horizontal Divider -->
+<div class="flex items-center gap-3">
+<div class="h-px bg-outline-variant flex-1"></div>
+<span class="font-label-sm text-label-sm text-on-surface-variant uppercase tracking-wider">Active Verified Session Summary</span>
+<div class="h-px bg-outline-variant flex-1"></div>
+</div>
+<!-- Compact Active Verified Session Summary Card -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-5 sm:p-6 space-y-5">
+<!-- Status Row -->
+<div class="flex flex-wrap items-center justify-between gap-2">
+<div class="inline-flex items-center gap-2">
+<span aria-hidden="true" class="w-2 h-2 rounded-full bg-secondary inline-block"></span>
+<span class="font-label-md text-label-md text-on-surface">HMAC Session Token active</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant bg-surface-container-low px-2.5 py-1 rounded-lg border border-outline-variant">
+              RAM-safe, expires in 6h
+            </span>
+</div>
+<!-- Acting Subject Selector -->
+<div>
+<p class="font-label-sm text-label-sm text-on-surface-variant mb-2">Acting Subject</p>
+<div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+<button class="subject-pill flex items-center justify-between px-3 py-2 rounded-lg border border-primary-container bg-primary-fixed/40 text-on-surface font-label-md text-label-md transition-colors duration-150" type="button">
+<span>Elena Rossi · Operator</span>
+<span class="material-symbols-outlined text-[16px] text-primary-container">check_circle</span>
+</button>
+<button class="subject-pill flex items-center justify-between px-3 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface-variant font-label-md text-label-md transition-colors duration-150" type="button">
+<span>Marco Valeri · Author Delegate IT/DE</span>
+</button>
+</div>
+</div>
+<!-- 4-Stage Identity Progress Bar -->
+<div>
+<div class="flex items-center justify-between mb-2">
+<span class="font-label-sm text-label-sm text-on-surface-variant">4-Stage Identity Verification</span>
+<span class="font-label-sm text-label-sm text-secondary">All 4 Stages Verified</span>
+</div>
+<div class="grid grid-cols-2 gap-2">
+<div class="px-2.5 py-2 rounded-lg bg-secondary-fixed/35 border border-secondary/20 text-on-secondary-fixed font-label-sm text-label-sm flex items-center justify-between gap-1">
+<span>1. Free Application (€0)</span>
+<span class="shrink-0 text-secondary">✓</span>
+</div>
+<div class="px-2.5 py-2 rounded-lg bg-secondary-fixed/35 border border-secondary/20 text-on-secondary-fixed font-label-sm text-label-sm flex items-center justify-between gap-1">
+<span>2. Independent Review</span>
+<span class="shrink-0 text-secondary">✓</span>
+</div>
+<div class="px-2.5 py-2 rounded-lg bg-secondary-fixed/35 border border-secondary/20 text-on-secondary-fixed font-label-sm text-label-sm flex items-center justify-between gap-1">
+<span>3. Decision Approved</span>
+<span class="shrink-0 text-secondary">✓</span>
+</div>
+<div class="px-2.5 py-2 rounded-lg bg-secondary-fixed/35 border border-secondary/20 text-on-secondary-fixed font-label-sm text-label-sm flex items-center justify-between gap-1">
+<span>4. Rights Enabled</span>
+<span class="shrink-0 text-secondary">✓</span>
+</div>
+</div>
+</div>
+<!-- Sign Out & Purge Session Button -->
+<div class="pt-1 flex justify-end">
+<button class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low text-on-surface font-label-md text-label-md transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">logout</span>
+<span>Sign Out &amp; Purge Session</span>
+</button>
+</div>
+</section>
+</div>
+</main>
+</div>
+<script>
+    (function () {
+      const toggleBtn = document.getElementById('toggle-password');
+      const passwordInput = document.getElementById('credential-proof');
+      const toggleIcon = document.getElementById('toggle-password-icon');
+
+      if (toggleBtn && passwordInput && toggleIcon) {
+        toggleBtn.addEventListener('click', function () {
+          const isPassword = passwordInput.getAttribute('type') === 'password';
+          passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
+          toggleIcon.textContent = isPassword ? 'visibility_off' : 'visibility';
+        });
+      }
+
+      const tabButtons = document.querySelectorAll('.tab-btn');
+      tabButtons.forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          tabButtons.forEach(function (b) {
+            b.classList.remove('border-primary-container', 'text-primary-container');
+            b.classList.add('border-transparent', 'text-on-surface-variant');
+          });
+          btn.classList.remove('border-transparent', 'text-on-surface-variant');
+          btn.classList.add('border-primary-container', 'text-primary-container');
+        });
+      });
+
+      const subjectPills = document.querySelectorAll('.subject-pill');
+      subjectPills.forEach(function (pill) {
+        pill.addEventListener('click', function () {
+          subjectPills.forEach(function (p) {
+            p.classList.remove('border-primary-container', 'bg-primary-fixed/40', 'text-on-surface');
+            p.classList.add('border-outline-variant', 'bg-surface-container-lowest', 'text-on-surface-variant');
+            const icon = p.querySelector('.material-symbols-outlined');
+            if (icon) icon.remove();
+          });
+          pill.classList.remove('border-outline-variant', 'bg-surface-container-lowest', 'text-on-surface-variant');
+          pill.classList.add('border-primary-container', 'bg-primary-fixed/40', 'text-on-surface');
+          const check = document.createElement('span');
+          check.className = 'material-symbols-outlined text-[16px] text-primary-container';
+          check.textContent = 'check_circle';
+          pill.appendChild(check);
+        });
+      });
+    })();
+  </script>
+</body></html>

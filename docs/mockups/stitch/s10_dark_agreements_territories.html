@@ -1,0 +1,562 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>OMA Workstation — Agreements, Territorial Grants &amp; ERC-5192 Attestations</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#3B73E0",
+            "background-light": "#f6f6f8",
+            "background-dark": "#121720",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+        },
+      },
+    }
+  </script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<style>
+    :root {
+      --oma-sidebar: #111417;
+      --oma-topbar: #191E23;
+      --oma-canvas: #161A1E;
+      --oma-card: #1D2228;
+      --oma-card-elevated: #232931;
+      --oma-border: #2A313A;
+      --oma-ink: #E6EAEF;
+      --oma-muted: #A1ACB8;
+      --oma-coral: #FF7950;
+      --oma-emerald: #4ADE9A;
+      --oma-emerald-bg: #142B22;
+      --oma-emerald-border: #1E4435;
+      --oma-amber: #F0B44A;
+      --oma-amber-bg: #2C2314;
+      --oma-amber-border: #4A381D;
+    }
+
+    body {
+      background-color: var(--oma-canvas);
+      color: var(--oma-ink);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, .font-heading {
+      font-family: 'DM Sans', 'Public Sans', sans-serif;
+    }
+
+    .font-mono-tabular {
+      font-family: 'IBM Plex Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .oma-sidebar {
+      background-color: var(--oma-sidebar);
+      border-right: 1px solid var(--oma-border);
+    }
+
+    .oma-topbar {
+      background-color: var(--oma-topbar);
+      border-bottom: 1px solid var(--oma-border);
+    }
+
+    .oma-card {
+      background-color: var(--oma-card);
+      border: 1px solid var(--oma-border);
+    }
+
+    .oma-inset {
+      background-color: var(--oma-canvas);
+      border: 1px solid var(--oma-border);
+    }
+
+    .oma-table-head {
+      background-color: var(--oma-card-elevated);
+      border-bottom: 1px solid var(--oma-border);
+    }
+
+    .oma-border-b {
+      border-bottom: 1px solid var(--oma-border);
+    }
+
+    .oma-border-t {
+      border-top: 1px solid var(--oma-border);
+    }
+
+    .oma-border {
+      border: 1px solid var(--oma-border);
+    }
+
+    .badge-emerald {
+      color: var(--oma-emerald);
+      background-color: var(--oma-emerald-bg);
+      border: 1px solid var(--oma-emerald-border);
+    }
+
+    .badge-amber {
+      color: var(--oma-amber);
+      background-color: var(--oma-amber-bg);
+      border: 1px solid var(--oma-amber-border);
+    }
+
+    .badge-neutral {
+      color: var(--oma-muted);
+      background-color: var(--oma-card-elevated);
+      border: 1px solid var(--oma-border);
+    }
+
+    .material-symbols-outlined {
+      font-size: 18px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+
+    /* Subtle custom scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--oma-canvas);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: var(--oma-border);
+      border-radius: 3px;
+    }
+  </style>
+<style>table button, header button { white-space: nowrap; }</style>
+</head>
+<body class="min-h-screen flex selection:bg-primary/30 selection:text-white">
+<!-- Left Sidebar (#111417) -->
+<aside class="oma-sidebar fixed left-0 top-0 z-50 flex flex-col w-60 h-screen py-5 px-3.5 justify-between">
+<div>
+<!-- Brand Wordmark -->
+<div class="px-2.5 pb-6 mb-2 oma-border-b">
+<div class="flex items-center gap-2">
+<span class="font-heading text-xl font-bold tracking-tight text-[#E6EAEF]">OMA</span>
+<span aria-hidden="true" class="w-1.5 h-1.5 rounded-[1px] bg-[#FF7950] inline-block mt-0.5"></span>
+</div>
+<p class="text-xs text-[#A1ACB8] mt-0.5 font-medium">Omni Music Admin</p>
+</div>
+<!-- 8 Navigation Items -->
+<nav aria-label="Primary Sidebar Navigation" class="space-y-1 mt-3">
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">album</span>
+<span>Catalog</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">library_music</span>
+<span>Publishing</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">inventory_2</span>
+<span>ZAV Packages</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm font-semibold text-[#E6EAEF] bg-[#1D2228] oma-border transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-primary">gavel</span>
+<span>Agreements</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">report_problem</span>
+<span>Disputes</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">payments</span>
+<span>Royalties</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span>Operations</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Node Indicator -->
+<div class="px-2.5 pt-4 oma-border-t">
+<div class="flex items-center justify-between text-xs text-[#A1ACB8]">
+<span class="font-mono-tabular">ZAV Registry · v4.2</span>
+<span class="w-2 h-2 rounded-full bg-[#4ADE9A]" title="Node Online"></span>
+</div>
+</div>
+</aside>
+<!-- Main Workspace Wrapper -->
+<div class="flex-1 pl-60 flex flex-col min-h-screen">
+<!-- Sticky Top Bar (#191E23) -->
+<header class="oma-topbar sticky top-0 z-40 h-16 px-8 flex items-center justify-between gap-6">
+<!-- Spacious Search Input -->
+<div class="relative flex-1 max-w-xl">
+<span class="material-symbols-outlined absolute left-3.5 top-1/2 -translate-y-1/2 text-[#A1ACB8]">search</span>
+<input class="w-full h-10 pl-10 pr-4 rounded-lg bg-[#161A1E] oma-border text-sm text-[#E6EAEF] placeholder-[#A1ACB8]/70 focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors" id="globalSearch" placeholder="Search agreement, ISRC, partner..." type="text"/>
+</div>
+<!-- Right Controls -->
+<div class="flex items-center gap-3">
+<!-- Label / Imprint Selector Pill -->
+<button class="flex items-center gap-2 h-9 px-3 rounded-lg bg-[#1D2228] oma-border text-xs font-medium text-[#E6EAEF] hover:border-[#3B73E0]/50 transition-colors" type="button">
+<span class="w-2 h-2 rounded-full bg-[#4ADE9A]"></span>
+<span>Dischi Sotterranei · C-00007</span>
+<span class="material-symbols-outlined text-[#A1ACB8] !text-[16px]">expand_more</span>
+</button>
+<!-- Compact Soft Dark Toggle Pill -->
+<button class="flex items-center gap-1.5 h-9 px-3 rounded-lg bg-[#1D2228] oma-border text-xs font-medium text-[#A1ACB8] hover:text-[#E6EAEF] transition-colors" title="Theme: Soft Dark (Low-Fatigue Reading)" type="button">
+<span class="material-symbols-outlined !text-[15px] text-[#F0B44A]">dark_mode</span>
+<span>Soft Dark</span>
+</button>
+<!-- + New Agreement Cobalt CTA -->
+<button class="flex items-center gap-1.5 h-9 px-4 rounded-lg bg-primary hover:bg-[#2F66D6] text-[#F4F7FC] text-xs font-semibold transition-colors" type="button">
+<span>+ New Agreement</span>
+</button>
+<!-- Notification Bell & User Profile -->
+<div class="flex items-center gap-1 pl-2 oma-border-l border-l border-[#2A313A]">
+<button aria-label="Notifications" class="p-2 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228] transition-colors relative" type="button">
+<span class="material-symbols-outlined">notifications</span>
+<span class="w-1.5 h-1.5 rounded-full bg-[#FF7950] absolute top-2 right-2"></span>
+</button>
+<button aria-label="Account" class="p-2 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228] transition-colors" type="button">
+<span class="material-symbols-outlined">account_circle</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Content Canvas (#161A1E) -->
+<main class="flex-1 px-8 py-7 max-w-[1440px] w-full mx-auto space-y-6">
+<!-- 1. Header & Sub-tabs -->
+<section>
+<div class="flex flex-wrap items-center justify-between gap-4">
+<h1 class="font-heading text-2xl font-bold tracking-tight text-[#E6EAEF]">
+            Agreements &amp; Territorial Mandates
+          </h1>
+<div class="flex items-center gap-2 px-3 py-1.5 rounded-full badge-emerald text-xs font-medium">
+<span class="w-1.5 h-1.5 rounded-full bg-[#4ADE9A]"></span>
+<span class="font-mono-tabular">Mandate Ledger Synced · 14 Active</span>
+</div>
+</div>
+<!-- Sub-tabs -->
+<div class="flex items-center gap-6 mt-5 oma-border-b" role="tablist">
+<button aria-selected="true" class="pb-3 text-sm font-semibold text-[#E6EAEF] border-b-2 border-primary -mb-px transition-colors" role="tab" type="button">
+            Contracts · 7 Forms (Active)
+          </button>
+<button aria-selected="false" class="pb-3 text-sm font-medium text-[#A1ACB8] hover:text-[#E6EAEF] border-b-2 border-transparent -mb-px transition-colors" role="tab" type="button">
+            Territorial Grants
+          </button>
+<button aria-selected="false" class="pb-3 text-sm font-medium text-[#A1ACB8] hover:text-[#E6EAEF] border-b-2 border-transparent -mb-px transition-colors" role="tab" type="button">
+            Territorial Map
+          </button>
+<button aria-selected="false" class="pb-3 text-sm font-medium text-[#A1ACB8] hover:text-[#E6EAEF] border-b-2 border-transparent -mb-px transition-colors" role="tab" type="button">
+            ERC-5192 Attestations
+          </button>
+</div>
+</section>
+<!-- 2. Filter Chips for 7 Canonical ZAV Forms -->
+<section aria-label="Filter by ZAV Form" class="flex flex-wrap items-center gap-2" id="zavFilterBar">
+<button class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-semibold bg-primary text-[#F4F7FC] transition-colors" data-filter="ALL" type="button">
+          All (14)
+        </button>
+<button class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#1D2228] oma-border text-[#A1ACB8] hover:text-[#E6EAEF] hover:border-[#3B73E0]/50 transition-colors" data-filter="ROY" type="button">
+          ROY Recording
+        </button>
+<button class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#1D2228] oma-border text-[#A1ACB8] hover:text-[#E6EAEF] hover:border-[#3B73E0]/50 transition-colors" data-filter="DST" type="button">
+          DST Distribution
+        </button>
+<button class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#1D2228] oma-border text-[#A1ACB8] hover:text-[#E6EAEF] hover:border-[#3B73E0]/50 transition-colors" data-filter="LIC" type="button">
+          LIC License
+        </button>
+<button class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#1D2228] oma-border text-[#A1ACB8] hover:text-[#E6EAEF] hover:border-[#3B73E0]/50 transition-colors" data-filter="OWN" type="button">
+          OWN Assignment
+        </button>
+<button class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#1D2228] oma-border text-[#A1ACB8] hover:text-[#E6EAEF] hover:border-[#3B73E0]/50 transition-colors" data-filter="PUB" type="button">
+          PUB Publishing
+        </button>
+<button class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#1D2228] oma-border text-[#A1ACB8] hover:text-[#E6EAEF] hover:border-[#3B73E0]/50 transition-colors" data-filter="SUB" type="button">
+          SUB Sub-Publishing
+        </button>
+<button class="filter-chip px-3.5 py-1.5 rounded-full text-xs font-medium bg-[#1D2228] oma-border text-[#A1ACB8] hover:text-[#E6EAEF] hover:border-[#3B73E0]/50 transition-colors" data-filter="NR" type="button">
+          NR Neighboring
+        </button>
+</section>
+<!-- 3. 2-Column Grid (7 cols left / 5 cols right) -->
+<section class="grid grid-cols-12 gap-6 items-start">
+<!-- Left Card: Active Contracts Registry (7 cols) -->
+<div class="col-span-12 lg:col-span-7 oma-card rounded-xl overflow-hidden">
+<div class="px-5 py-4 flex items-start justify-between gap-4 oma-border-b">
+<div>
+<h2 class="font-heading text-base font-semibold text-[#E6EAEF]">Active Contracts Registry</h2>
+<p class="text-xs text-[#A1ACB8] mt-0.5">Canonical ZAV mandate instruments with AES-256-GCM encrypted vault storage</p>
+</div>
+<span class="px-2.5 py-1 rounded-md badge-neutral text-xs font-mono-tabular shrink-0" id="contractsCount">4 shown</span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="oma-table-head text-[11px] font-semibold uppercase tracking-wider text-[#A1ACB8]">
+<th class="py-2.5 px-4">AGREEMENT ID</th>
+<th class="py-2.5 px-3">FORM</th>
+<th class="py-2.5 px-3">VERSION</th>
+<th class="py-2.5 px-3">PARTIES</th>
+<th class="py-2.5 px-3">PERIOD</th>
+<th class="py-2.5 px-3">VAULT</th>
+<th class="py-2.5 px-4 text-right">ACTION</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-[#2A313A] text-xs" id="contractsTableBody">
+<tr class="contract-row hover:bg-[#232931]/60 transition-colors" data-form="PUB">
+<td class="py-3.5 px-4 font-mono-tabular font-medium text-[#E6EAEF] whitespace-nowrap">AGR-2024-019</td>
+<td class="py-3.5 px-3">
+<span class="px-2 py-0.5 rounded badge-neutral font-mono-tabular text-[11px] font-semibold">PUB</span>
+</td>
+<td class="py-3.5 px-3 text-[#A1ACB8] whitespace-nowrap">v2 · Active</td>
+<td class="py-3.5 px-3 text-[#E6EAEF]">Dischi Sotterranei ↔ Edizioni Nord</td>
+<td class="py-3.5 px-3 font-mono-tabular text-[#A1ACB8] whitespace-nowrap">2024–2029</td>
+<td class="py-3.5 px-3">
+<span class="px-2 py-0.5 rounded badge-emerald font-mono-tabular text-[11px] font-medium whitespace-nowrap">AES-256-GCM</span>
+</td>
+<td class="py-3.5 px-4 text-right">
+<button class="px-2.5 py-1 rounded-md bg-[#232931] oma-border text-xs font-medium text-[#E6EAEF] hover:border-primary hover:text-primary transition-colors whitespace-nowrap" onclick="openVaultModal('AGR-2024-019', 'PUB', 'Dischi Sotterranei ↔ Edizioni Nord')" type="button">
+                      Open Vault
+                    </button>
+</td>
+</tr>
+<tr class="contract-row hover:bg-[#232931]/60 transition-colors" data-form="SUB">
+<td class="py-3.5 px-4 font-mono-tabular font-medium text-[#E6EAEF] whitespace-nowrap">AGR-2024-042</td>
+<td class="py-3.5 px-3">
+<span class="px-2 py-0.5 rounded badge-neutral font-mono-tabular text-[11px] font-semibold">SUB</span>
+</td>
+<td class="py-3.5 px-3 text-[#A1ACB8] whitespace-nowrap">v1 · Active</td>
+<td class="py-3.5 px-3 text-[#E6EAEF]">Dischi Sotterranei ↔ Lumière Éditions</td>
+<td class="py-3.5 px-3 font-mono-tabular text-[#A1ACB8] whitespace-nowrap">2024–2027</td>
+<td class="py-3.5 px-3">
+<span class="px-2 py-0.5 rounded badge-emerald font-mono-tabular text-[11px] font-medium whitespace-nowrap">AES-256-GCM</span>
+</td>
+<td class="py-3.5 px-4 text-right">
+<button class="px-2.5 py-1 rounded-md bg-[#232931] oma-border text-xs font-medium text-[#E6EAEF] hover:border-primary hover:text-primary transition-colors whitespace-nowrap" onclick="openVaultModal('AGR-2024-042', 'SUB', 'Dischi Sotterranei ↔ Lumière Éditions')" type="button">
+                      Open Vault
+                    </button>
+</td>
+</tr>
+<tr class="contract-row hover:bg-[#232931]/60 transition-colors" data-form="ROY">
+<td class="py-3.5 px-4 font-mono-tabular font-medium text-[#E6EAEF] whitespace-nowrap">AGR-2023-108</td>
+<td class="py-3.5 px-3">
+<span class="px-2 py-0.5 rounded badge-neutral font-mono-tabular text-[11px] font-semibold">ROY</span>
+</td>
+<td class="py-3.5 px-3 text-[#A1ACB8] whitespace-nowrap">v3 · Active</td>
+<td class="py-3.5 px-3 text-[#E6EAEF]">Dischi Sotterranei ↔ M. Bellini</td>
+<td class="py-3.5 px-3 font-mono-tabular text-[#A1ACB8] whitespace-nowrap">2023–2028</td>
+<td class="py-3.5 px-3">
+<span class="px-2 py-0.5 rounded badge-emerald font-mono-tabular text-[11px] font-medium whitespace-nowrap">AES-256-GCM</span>
+</td>
+<td class="py-3.5 px-4 text-right">
+<button class="px-2.5 py-1 rounded-md bg-[#232931] oma-border text-xs font-medium text-[#E6EAEF] hover:border-primary hover:text-primary transition-colors whitespace-nowrap" onclick="openVaultModal('AGR-2023-108', 'ROY', 'Dischi Sotterranei ↔ M. Bellini')" type="button">
+                      Open Vault
+                    </button>
+</td>
+</tr>
+<tr class="contract-row hover:bg-[#232931]/60 transition-colors" data-form="DST">
+<td class="py-3.5 px-4 font-mono-tabular font-medium text-[#E6EAEF] whitespace-nowrap">AGR-2024-007</td>
+<td class="py-3.5 px-3">
+<span class="px-2 py-0.5 rounded badge-neutral font-mono-tabular text-[11px] font-semibold">DST</span>
+</td>
+<td class="py-3.5 px-3 text-[#A1ACB8] whitespace-nowrap">v2 · Active</td>
+<td class="py-3.5 px-3 text-[#E6EAEF]">Dischi Sotterranei ↔ Kontor New Media</td>
+<td class="py-3.5 px-3 font-mono-tabular text-[#A1ACB8] whitespace-nowrap">2024–2026</td>
+<td class="py-3.5 px-3">
+<span class="px-2 py-0.5 rounded badge-emerald font-mono-tabular text-[11px] font-medium whitespace-nowrap">AES-256-GCM</span>
+</td>
+<td class="py-3.5 px-4 text-right">
+<button class="px-2.5 py-1 rounded-md bg-[#232931] oma-border text-xs font-medium text-[#E6EAEF] hover:border-primary hover:text-primary transition-colors whitespace-nowrap" onclick="openVaultModal('AGR-2024-007', 'DST', 'Dischi Sotterranei ↔ Kontor New Media')" type="button">
+                      Open Vault
+                    </button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- Right Card: Territorial Mandate Projection (5 cols) -->
+<div class="col-span-12 lg:col-span-5 oma-card rounded-xl flex flex-col justify-between">
+<div class="px-5 py-4 flex items-start justify-between gap-4 oma-border-b">
+<div>
+<h2 class="font-heading text-base font-semibold text-[#E6EAEF]">Territorial Mandate Projection</h2>
+<p class="text-xs text-[#A1ACB8] mt-0.5">Active collecting society &amp; sub-publisher coverage</p>
+</div>
+<span class="px-2.5 py-1 rounded-md badge-neutral text-xs font-mono-tabular shrink-0">5 Zones</span>
+</div>
+<div class="divide-y divide-[#2A313A] px-5">
+<!-- Row 1: IT -->
+<div class="py-3.5 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<span class="w-16 font-mono-tabular text-xs font-semibold text-[#E6EAEF] shrink-0">IT</span>
+<span class="text-xs text-[#A1ACB8] truncate">SIAE · Dischi Sotterranei 100%</span>
+</div>
+<span class="px-2.5 py-0.5 rounded-full badge-emerald text-[11px] font-medium shrink-0">Verified</span>
+</div>
+<!-- Row 2: FR -->
+<div class="py-3.5 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<span class="w-16 font-mono-tabular text-xs font-semibold text-[#E6EAEF] shrink-0">FR</span>
+<span class="text-xs text-[#A1ACB8] truncate">SACEM · Sub-Publisher · 15% Disputed</span>
+</div>
+<span class="px-2.5 py-0.5 rounded-full badge-amber text-[11px] font-medium shrink-0">Disputed</span>
+</div>
+<!-- Row 3: DE/AT/CH -->
+<div class="py-3.5 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<span class="w-16 font-mono-tabular text-xs font-semibold text-[#E6EAEF] shrink-0">DE/AT/CH</span>
+<span class="text-xs text-[#A1ACB8] truncate">GEMA · Active Delegate</span>
+</div>
+<span class="px-2.5 py-0.5 rounded-full badge-emerald text-[11px] font-medium shrink-0">Active</span>
+</div>
+<!-- Row 4: BE/LU -->
+<div class="py-3.5 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<span class="w-16 font-mono-tabular text-xs font-semibold text-[#E6EAEF] shrink-0">BE/LU</span>
+<span class="text-xs text-[#A1ACB8] truncate">SABAM · Direct Mandate</span>
+</div>
+<span class="px-2.5 py-0.5 rounded-full badge-neutral text-[11px] font-medium shrink-0">Direct</span>
+</div>
+<!-- Row 5: World ex. EU -->
+<div class="py-3.5 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<span class="w-16 font-mono-tabular text-xs font-semibold text-[#E6EAEF] shrink-0">World ex. EU</span>
+<span class="text-xs text-[#A1ACB8] truncate">Kontor New Media · DST-007</span>
+</div>
+<span class="px-2.5 py-0.5 rounded-full badge-neutral text-[11px] font-medium shrink-0">Scoped</span>
+</div>
+</div>
+<!-- Sub-Delegation Ceiling Progress Bar -->
+<div class="px-5 py-4 oma-border-t bg-[#191E23]/50 rounded-b-xl">
+<div class="flex items-center justify-between text-xs mb-2">
+<span class="text-[#A1ACB8] font-medium">Sub-Delegation Ceiling</span>
+<span class="font-mono-tabular text-[#E6EAEF] font-semibold">15% / 25% Max Cap</span>
+</div>
+<div class="w-full h-2 rounded-full bg-[#161A1E] oma-border overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 60%;"></div>
+</div>
+</div>
+</div>
+</section>
+<!-- 4. Lower Full-Width Card: ERC-5192 Soulbound Mandate Attestations -->
+<section class="oma-card rounded-xl p-5 space-y-4">
+<div class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-primary">verified_user</span>
+<h2 class="font-heading text-base font-semibold text-[#E6EAEF]">
+              ERC-5192 Soulbound Mandate Attestations (Optional Proof Layer)
+            </h2>
+</div>
+<div class="flex items-center gap-2">
+<span class="px-2.5 py-1 rounded-md badge-neutral font-mono-tabular text-xs">Testnet / Local</span>
+<span class="px-2.5 py-1 rounded-md badge-emerald font-mono-tabular text-xs font-medium">locked=true</span>
+</div>
+</div>
+<!-- Two Inset Boxes -->
+<div class="grid grid-cols-1 md:grid-cols-12 gap-4">
+<div class="md:col-span-4 oma-inset rounded-lg p-3.5">
+<p class="text-[11px] font-semibold uppercase tracking-wider text-[#A1ACB8]">TOKEN STANDARD</p>
+<p class="font-mono-tabular text-xs text-[#E6EAEF] mt-1 font-medium">ERC-5192 Non-Transferable (SBT)</p>
+</div>
+<div class="md:col-span-8 oma-inset rounded-lg p-3.5">
+<p class="text-[11px] font-semibold uppercase tracking-wider text-[#A1ACB8]">SALTED SHA-256 COMMITMENT HASH</p>
+<p class="font-mono-tabular text-xs text-[#E6EAEF] mt-1 break-all">0x9f4b8c2a1d7e6054b3c8a1f9e2d4c7b0a5e8f1d3c6b9a2e4f7d0c3b6a9e1f4d2</p>
+</div>
+</div>
+<!-- Institutional Note -->
+<div class="flex items-start gap-2.5 text-xs text-[#A1ACB8] pt-1">
+<span class="material-symbols-outlined !text-[16px] text-[#A1ACB8] mt-0.5 shrink-0">info</span>
+<p>
+            On-chain attestation proves confirmed mandate integrity only — catalog access and master downloads remain strictly governed by OMA authorization.
+          </p>
+</div>
+</section>
+</main>
+</div>
+<!-- Lightweight Vault Inspection Modal -->
+<div class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 backdrop-blur-[2px] p-4" id="vaultModal">
+<div class="oma-card rounded-xl max-w-md w-full p-5 space-y-4">
+<div class="flex items-center justify-between oma-border-b pb-3">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[#4ADE9A]">lock</span>
+<h3 class="font-heading text-base font-semibold text-[#E6EAEF]" id="vaultModalTitle">Encrypted Vault</h3>
+</div>
+<button class="text-[#A1ACB8] hover:text-[#E6EAEF]" onclick="closeVaultModal()" type="button">
+<span class="material-symbols-outlined">close</span>
+</button>
+</div>
+<div class="space-y-2 text-xs">
+<div class="oma-inset rounded-lg p-3 space-y-1">
+<p class="text-[#A1ACB8]">Parties</p>
+<p class="text-[#E6EAEF] font-medium" id="vaultModalParties"></p>
+</div>
+<div class="oma-inset rounded-lg p-3 flex items-center justify-between">
+<span class="text-[#A1ACB8]">Cipher Suite</span>
+<span class="badge-emerald px-2 py-0.5 rounded font-mono-tabular">AES-256-GCM</span>
+</div>
+</div>
+<div class="flex justify-end gap-2 pt-2">
+<button class="px-3.5 py-1.5 rounded-lg bg-[#232931] oma-border text-xs font-medium text-[#E6EAEF] hover:bg-[#2A313A]" onclick="closeVaultModal()" type="button">Close</button>
+</div>
+</div>
+</div>
+<script>
+    // Filter chips interaction
+    const filterChips = document.querySelectorAll('.filter-chip');
+    const contractRows = document.querySelectorAll('.contract-row');
+    const contractsCount = document.getElementById('contractsCount');
+
+    filterChips.forEach(chip => {
+      chip.addEventListener('click', () => {
+        const selected = chip.getAttribute('data-filter');
+
+        filterChips.forEach(c => {
+          c.classList.remove('bg-primary', 'text-[#F4F7FC]', 'font-semibold');
+          c.classList.add('bg-[#1D2228]', 'oma-border', 'text-[#A1ACB8]', 'font-medium');
+        });
+        chip.classList.remove('bg-[#1D2228]', 'oma-border', 'text-[#A1ACB8]', 'font-medium');
+        chip.classList.add('bg-primary', 'text-[#F4F7FC]', 'font-semibold');
+
+        let visible = 0;
+        contractRows.forEach(row => {
+          const form = row.getAttribute('data-form');
+          if (selected === 'ALL' || form === selected) {
+            row.classList.remove('hidden');
+            visible++;
+          } else {
+            row.classList.add('hidden');
+          }
+        });
+        contractsCount.textContent = `${visible} shown`;
+      });
+    });
+
+    // Vault Modal
+    function openVaultModal(id, form, parties) {
+      document.getElementById('vaultModalTitle').textContent = `${id} · ${form} Vault`;
+      document.getElementById('vaultModalParties').textContent = parties;
+      const modal = document.getElementById('vaultModal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeVaultModal() {
+      const modal = document.getElementById('vaultModal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+  </script>
+</body></html>

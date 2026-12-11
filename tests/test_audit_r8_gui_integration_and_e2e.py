@@ -879,12 +879,21 @@ class AuditR8GuiIntegrationAndE2ETests(unittest.TestCase):
             # 4. Verify interactive ZAV GUI Visual Mockup Proposal renders all 6 states with 0 JS errors
             mockup_url = (ROOT / "docs" / "mockups" / "zav_gui_mockup_proposal.html").resolve().as_uri()
             browser.navigate(mockup_url)
-            browser.wait_for("document.querySelectorAll('#tabs button').length === 18")
-            for idx in range(18):
+            browser.wait_for("document.querySelectorAll('#tabs button').length === 26")
+            for idx in range(26):
                 browser.eval_js(f"document.querySelectorAll('#tabs button')[{idx}].click();")
                 src = browser.eval_js("document.getElementById('liveFrame').getAttribute('src')")
                 self.assertTrue(src and src.startswith("stitch/") and src.endswith(".html"), f"Unexpected mockup iframe src: {src}")
                 self.assertTrue((ROOT / "docs" / "mockups" / src).is_file(), f"Missing Stitch HTML asset: {src}")
+            full_site_url = (ROOT / "docs" / "mockups" / "oma_full_site_preview.html").resolve().as_uri()
+            browser.navigate(full_site_url)
+            browser.wait_for("document.querySelectorAll('#quickNav button').length === 11")
+            browser.eval_js("document.getElementById('btnDark').click();")
+            dark_src = browser.eval_js("document.getElementById('siteFrame').getAttribute('src')")
+            self.assertEqual(dark_src, "stitch/s01_dark_catalog_delivery.html")
+            browser.eval_js("document.querySelector('#quickNav button[data-sec=\"session\"]').click();")
+            sess_src = browser.eval_js("document.getElementById('siteFrame').getAttribute('src')")
+            self.assertEqual(sess_src, "stitch/s16_dark_auth_session_portal.html")
             self.assertEqual(browser.console_errors, [])
         finally:
             browser.close()

@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>OMA Workstation — Royalties, Accounting &amp; Beneficiary Statements</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#3B73E0",
+            "background-light": "#f6f6f8",
+            "background-dark": "#121720",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+        },
+      },
+    }
+  </script>
+<style>
+    :root {
+      --oma-sidebar: #111417;
+      --oma-topbar: #191E23;
+      --oma-canvas: #161A1E;
+      --oma-card: #1D2228;
+      --oma-table-head: #232931;
+      --oma-border: #2A313A;
+      --oma-ink: #E6EAEF;
+      --oma-muted: #A1ACB8;
+      --oma-cobalt: #2F66D6;
+      --oma-cobalt-hover: #3B73E0;
+      --oma-emerald-ink: #4ADE9A;
+      --oma-emerald-bg: #142B22;
+      --oma-emerald-border: #1E4435;
+      --oma-amber-ink: #F0B44A;
+      --oma-amber-bg: #2C2314;
+      --oma-amber-border: #4A381D;
+      --oma-coral: #FF7950;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--oma-canvas);
+      color: var(--oma-ink);
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, .font-heading {
+      font-family: 'DM Sans', sans-serif;
+    }
+
+    .font-mono-tabular {
+      font-family: 'IBM Plex Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .oma-sidebar {
+      background-color: var(--oma-sidebar);
+      border-right: 1px solid var(--oma-border);
+    }
+
+    .oma-topbar {
+      background-color: var(--oma-topbar);
+      border-bottom: 1px solid var(--oma-border);
+    }
+
+    .oma-card {
+      background-color: var(--oma-card);
+      border: 1px solid var(--oma-border);
+    }
+
+    .oma-table-head {
+      background-color: var(--oma-table-head);
+      border-bottom: 1px solid var(--oma-border);
+    }
+
+    .oma-border-b {
+      border-bottom: 1px solid var(--oma-border);
+    }
+
+    .oma-pill-emerald {
+      color: var(--oma-emerald-ink);
+      background-color: var(--oma-emerald-bg);
+      border: 1px solid var(--oma-emerald-border);
+    }
+
+    .oma-pill-amber {
+      color: var(--oma-amber-ink);
+      background-color: var(--oma-amber-bg);
+      border: 1px solid var(--oma-amber-border);
+    }
+
+    .oma-btn-primary {
+      background-color: var(--oma-cobalt);
+      color: #F4F7FC;
+    }
+    .oma-btn-primary:hover {
+      background-color: var(--oma-cobalt-hover);
+    }
+
+    /* Subtle custom scrollbar for dark mode */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--oma-canvas);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2A313A;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3A434F;
+    }
+  </style>
+<style>table button, header button { white-space: nowrap; }</style>
+</head>
+<body class="min-h-screen flex overflow-x-hidden">
+<!-- Left Sidebar (#111417, 220px) -->
+<aside class="oma-sidebar fixed left-0 top-0 z-50 w-[220px] h-screen flex flex-col justify-between py-5 px-3.5 select-none">
+<div>
+<!-- Brand Mark -->
+<div class="px-2.5 pb-6 mb-2 flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-heading text-lg font-bold tracking-tight text-[#E6EAEF]">OMA</span>
+<span aria-hidden="true" class="w-1.5 h-1.5 rounded-[1px] bg-[#FF7950] inline-block"></span>
+</div>
+<span class="text-[11px] font-medium text-[#A1ACB8] tracking-wide mt-0.5">Omni Music Admin</span>
+</div>
+<!-- 8 Navigation Items -->
+<nav aria-label="Primary Navigation" class="space-y-0.5">
+<a class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228]/60 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228]/60 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">album</span>
+<span>Catalog</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228]/60 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">library_music</span>
+<span>Publishing</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228]/60 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">inventory_2</span>
+<span>ZAV Packages</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228]/60 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">gavel</span>
+<span>Agreements</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228]/60 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">report_problem</span>
+<span>Disputes</span>
+</a>
+<!-- Active: Royalties -->
+<a aria-current="page" class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-semibold text-[#E6EAEF] bg-[#1D2228] border border-[#2A313A] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-primary" style="font-variation-settings: 'FILL' 1;">payments</span>
+<span>Royalties</span>
+</a>
+<a class="flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-[13px] font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228]/60 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span>Operations</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Workstation Status -->
+<div class="px-2.5 pt-4 border-t border-[#2A313A]">
+<div class="flex items-center justify-between text-[11px] text-[#A1ACB8]">
+<span>Ledger Sync</span>
+<span class="font-mono-tabular text-[#4ADE9A] flex items-center gap-1">
+<span class="w-1.5 h-1.5 rounded-full bg-[#4ADE9A]"></span>
+          99.98%
+        </span>
+</div>
+<div class="text-[11px] text-[#6B7684] mt-1 font-mono-tabular">Node EU-Central-1</div>
+</div>
+</aside>
+<!-- Main Shell -->
+<div class="flex-1 ml-[220px] flex flex-col min-h-screen">
+<!-- Top Bar (#191E23) -->
+<header class="oma-topbar sticky top-0 z-40 h-16 px-6 flex items-center justify-between gap-4 whitespace-nowrap">
+<!-- Left: Search Input -->
+<div class="relative w-72 max-w-full">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#A1ACB8] pointer-events-none">search</span>
+<input class="w-full h-9 pl-9 pr-3 rounded-lg bg-[#161A1E] border border-[#2A313A] text-[13px] text-[#E6EAEF] placeholder-[#6B7684] focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors" placeholder="Search ISRC, IPI, statement..." type="text"/>
+</div>
+<!-- Right: Period, Currency, Soft Dark Toggle, Export PDF -->
+<div class="flex items-center gap-2.5 shrink-0">
+<!-- Period Selector -->
+<button class="h-9 px-3 rounded-lg bg-[#161A1E] border border-[#2A313A] text-[13px] font-medium text-[#E6EAEF] hover:border-[#3A434F] flex items-center gap-2 whitespace-nowrap transition-colors" type="button">
+<span class="w-1.5 h-1.5 rounded-full bg-[#4ADE9A]"></span>
+<span>Q3 2026 · Closed &amp; Locked</span>
+<span class="material-symbols-outlined text-[#A1ACB8]">expand_more</span>
+</button>
+<!-- Currency Selector -->
+<button class="h-9 px-3 rounded-lg bg-[#161A1E] border border-[#2A313A] text-[13px] font-mono-tabular font-medium text-[#E6EAEF] hover:border-[#3A434F] flex items-center gap-1.5 whitespace-nowrap transition-colors" type="button">
+<span>EUR</span>
+<span class="material-symbols-outlined text-[#A1ACB8]">expand_more</span>
+</button>
+<!-- Compact Soft Dark Toggle -->
+<button class="h-9 px-3 rounded-lg bg-[#1D2228] border border-[#2A313A] text-[12px] font-medium text-[#A1ACB8] hover:text-[#E6EAEF] flex items-center gap-1.5 whitespace-nowrap transition-colors" id="softDarkToggle" title="Ergonomic Soft Dark Mode Active" type="button">
+<span class="material-symbols-outlined text-[#F0B44A]" style="font-size: 16px;">dark_mode</span>
+<span>Soft Dark</span>
+</button>
+<!-- Primary CTA: Export PDF -->
+<button class="oma-btn-primary h-9 px-3.5 rounded-lg text-[13px] font-medium flex items-center gap-1.5 whitespace-nowrap transition-colors" onclick="triggerToast('Exporting Q3 2026 Master &amp; Beneficiary PDF Bundle...')" type="button">
+<span class="material-symbols-outlined" style="font-size: 17px;">picture_as_pdf</span>
+<span>Export PDF</span>
+</button>
+</div>
+</header>
+<!-- Main Content Canvas (#161A1E) -->
+<main class="flex-1 p-6 max-w-[1440px] w-full mx-auto space-y-6">
+<!-- Page Header -->
+<div class="flex flex-wrap items-end justify-between gap-4">
+<div>
+<div class="flex items-center gap-2 text-[12px] text-[#A1ACB8] mb-1">
+<span>Financials</span>
+<span>/</span>
+<span class="text-[#E6EAEF]">Royalties &amp; Accounting</span>
+</div>
+<h1 class="font-heading text-[22px] font-semibold tracking-tight text-[#E6EAEF]">
+            Royalties, Accounting &amp; Beneficiary Statements
+          </h1>
+</div>
+<div class="text-[12px] text-[#A1ACB8] font-mono-tabular">
+          Settlement Cycle: <span class="text-[#E6EAEF]">2026-07-01 — 2026-09-30</span>
+</div>
+</div>
+<!-- 1. 4 Aligned Stacked KPI Cards -->
+<section aria-label="Key Financial Metrics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+<!-- KPI 1 -->
+<div class="oma-card rounded-xl p-5 flex flex-col justify-between min-h-[124px]">
+<div class="flex items-center justify-between">
+<span class="text-[12px] font-medium text-[#A1ACB8] tracking-wide">Gross Revenue</span>
+<span class="material-symbols-outlined text-[#6B7684]">account_balance</span>
+</div>
+<div class="mt-3 flex items-baseline justify-between gap-2">
+<span class="font-mono-tabular text-[26px] font-semibold tracking-tight text-[#E6EAEF] leading-none">€64,180.00</span>
+<span class="text-[11px] font-mono-tabular text-[#4ADE9A]">+6.4% QoQ</span>
+</div>
+</div>
+<!-- KPI 2 -->
+<div class="oma-card rounded-xl p-5 flex flex-col justify-between min-h-[124px]">
+<div class="flex items-center justify-between">
+<span class="text-[12px] font-medium text-[#A1ACB8] tracking-wide">Net Distributable</span>
+<span class="material-symbols-outlined text-[#6B7684]">payments</span>
+</div>
+<div class="mt-3 flex items-baseline justify-between gap-2">
+<span class="font-mono-tabular text-[26px] font-semibold tracking-tight text-[#E6EAEF] leading-none">€48,920.40</span>
+<span class="text-[11px] font-mono-tabular text-[#A1ACB8]">76.2% net</span>
+</div>
+</div>
+<!-- KPI 3 -->
+<div class="oma-card rounded-xl p-5 flex flex-col justify-between min-h-[124px]">
+<div class="flex items-center justify-between">
+<span class="text-[12px] font-medium text-[#A1ACB8] tracking-wide">Escrow Hold FR</span>
+<span class="material-symbols-outlined text-[#6B7684]">lock_clock</span>
+</div>
+<div class="mt-3 flex items-baseline justify-between gap-2">
+<span class="font-mono-tabular text-[26px] font-semibold tracking-tight text-[#E6EAEF] leading-none">€2,250.00</span>
+<span class="oma-pill-amber px-2 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap">2 Claims</span>
+</div>
+</div>
+<!-- KPI 4 -->
+<div class="oma-card rounded-xl p-5 flex flex-col justify-between min-h-[124px]">
+<div class="flex items-center justify-between">
+<span class="text-[12px] font-medium text-[#A1ACB8] tracking-wide">Reconciliation Variance</span>
+<span class="material-symbols-outlined text-[#4ADE9A]">verified</span>
+</div>
+<div class="mt-3 flex items-baseline justify-between gap-2">
+<span class="font-mono-tabular text-[26px] font-semibold tracking-tight text-[#E6EAEF] leading-none">€0.00</span>
+<span class="oma-pill-emerald px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap">Cent-Exact</span>
+</div>
+</div>
+</section>
+<!-- 2. Two-Column Analytics Row -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+<!-- Left Card: Revenue by DSP & Collecting Society (7 cols) -->
+<div class="oma-card rounded-xl p-5 lg:col-span-7 flex flex-col justify-between">
+<div class="flex items-center justify-between mb-5">
+<div>
+<h2 class="font-heading text-[15px] font-semibold text-[#E6EAEF]">Revenue by DSP &amp; Collecting Society</h2>
+<p class="text-[12px] text-[#A1ACB8] mt-0.5">Net distributable breakdown across top 5 reporting sources</p>
+</div>
+<span class="text-[11px] font-mono-tabular text-[#A1ACB8] bg-[#161A1E] border border-[#2A313A] px-2.5 py-1 rounded-md">Top 5 · 88.4%</span>
+</div>
+<div class="space-y-4">
+<!-- Spotify -->
+<div>
+<div class="flex items-center justify-between text-[13px] mb-1.5">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-[#3B73E0]"></span>
+<span class="font-medium text-[#E6EAEF]">Spotify</span>
+<span class="text-[11px] text-[#6B7684]">DSP · Streaming</span>
+</div>
+<div class="font-mono-tabular text-[#E6EAEF]">
+                  €18,589.75 <span class="text-[#A1ACB8] text-[12px] ml-1.5">38.0%</span>
+</div>
+</div>
+<div class="w-full h-2 rounded-full bg-[#161A1E] overflow-hidden">
+<div class="h-full rounded-full bg-[#3B73E0]" style="width: 38%;"></div>
+</div>
+</div>
+<!-- Apple Music -->
+<div>
+<div class="flex items-center justify-between text-[13px] mb-1.5">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-[#5B8DEF]"></span>
+<span class="font-medium text-[#E6EAEF]">Apple Music</span>
+<span class="text-[11px] text-[#6B7684]">DSP · Streaming</span>
+</div>
+<div class="font-mono-tabular text-[#E6EAEF]">
+                  €10,273.28 <span class="text-[#A1ACB8] text-[12px] ml-1.5">21.0%</span>
+</div>
+</div>
+<div class="w-full h-2 rounded-full bg-[#161A1E] overflow-hidden">
+<div class="h-full rounded-full bg-[#5B8DEF]" style="width: 21%;"></div>
+</div>
+</div>
+<!-- SIAE -->
+<div>
+<div class="flex items-center justify-between text-[13px] mb-1.5">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-[#4ADE9A]"></span>
+<span class="font-medium text-[#E6EAEF]">SIAE</span>
+<span class="text-[11px] text-[#6B7684]">PRO · Italy</span>
+</div>
+<div class="font-mono-tabular text-[#E6EAEF]">
+                  €6,848.86 <span class="text-[#A1ACB8] text-[12px] ml-1.5">14.0%</span>
+</div>
+</div>
+<div class="w-full h-2 rounded-full bg-[#161A1E] overflow-hidden">
+<div class="h-full rounded-full bg-[#4ADE9A]" style="width: 14%;"></div>
+</div>
+</div>
+<!-- GEMA -->
+<div>
+<div class="flex items-center justify-between text-[13px] mb-1.5">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-[#F0B44A]"></span>
+<span class="font-medium text-[#E6EAEF]">GEMA</span>
+<span class="text-[11px] text-[#6B7684]">PRO · Germany</span>
+</div>
+<div class="font-mono-tabular text-[#E6EAEF]">
+                  €4,402.84 <span class="text-[#A1ACB8] text-[12px] ml-1.5">9.0%</span>
+</div>
+</div>
+<div class="w-full h-2 rounded-full bg-[#161A1E] overflow-hidden">
+<div class="h-full rounded-full bg-[#F0B44A]" style="width: 9%;"></div>
+</div>
+</div>
+<!-- YouTube Content ID -->
+<div>
+<div class="flex items-center justify-between text-[13px] mb-1.5">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-[#A1ACB8]"></span>
+<span class="font-medium text-[#E6EAEF]">YouTube Content ID</span>
+<span class="text-[11px] text-[#6B7684]">UGC · Monetization</span>
+</div>
+<div class="font-mono-tabular text-[#E6EAEF]">
+                  €3,130.91 <span class="text-[#A1ACB8] text-[12px] ml-1.5">6.4%</span>
+</div>
+</div>
+<div class="w-full h-2 rounded-full bg-[#161A1E] overflow-hidden">
+<div class="h-full rounded-full bg-[#A1ACB8]" style="width: 6.4%;"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Card: Revenue by Rights Domain (5 cols) -->
+<div class="oma-card rounded-xl p-5 lg:col-span-5 flex flex-col justify-between">
+<div>
+<h2 class="font-heading text-[15px] font-semibold text-[#E6EAEF]">Revenue by Rights Domain</h2>
+<p class="text-[12px] text-[#A1ACB8] mt-0.5">Net distributable allocation by legal right</p>
+</div>
+<div class="my-5 flex flex-col sm:flex-row items-center justify-center gap-6">
+<!-- True Circular SVG Donut Chart -->
+<!-- Circumference for r=54 is 2 * pi * 54 = 339.292 -->
+<div class="relative w-44 h-44 shrink-0 flex items-center justify-center">
+<svg aria-label="Revenue by Rights Domain Donut Chart" class="w-full h-full -rotate-90" role="img" viewbox="0 0 140 140">
+<!-- Background Track -->
+<circle cx="70" cy="70" fill="none" r="54" stroke="#161A1E" stroke-width="16"></circle>
+<!-- Master: 48% -> 162.86 -->
+<circle cx="70" cy="70" fill="none" r="54" stroke="#3B73E0" stroke-dasharray="162.86 339.29" stroke-dashoffset="0" stroke-width="16"></circle>
+<!-- Publishing Performing: 24% -> 81.43 (offset -162.86) -->
+<circle cx="70" cy="70" fill="none" r="54" stroke="#4ADE9A" stroke-dasharray="81.43 339.29" stroke-dashoffset="-162.86" stroke-width="16"></circle>
+<!-- Mechanical: 14% -> 47.50 (offset -244.29) -->
+<circle cx="70" cy="70" fill="none" r="54" stroke="#F0B44A" stroke-dasharray="47.50 339.29" stroke-dashoffset="-244.29" stroke-width="16"></circle>
+<!-- SCF/Nuovo IMAIE: 14% -> 47.50 (offset -291.79) -->
+<circle cx="70" cy="70" fill="none" r="54" stroke="#8B96A5" stroke-dasharray="47.50 339.29" stroke-dashoffset="-291.79" stroke-width="16"></circle>
+</svg>
+<div class="absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+<span class="font-mono-tabular text-[19px] font-semibold text-[#E6EAEF] leading-tight">€48.92k</span>
+<span class="text-[11px] text-[#A1ACB8]">Net Total</span>
+</div>
+</div>
+<!-- Clean Legend -->
+<div class="w-full space-y-3">
+<div class="flex items-center justify-between text-[13px]">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm bg-[#3B73E0] shrink-0"></span>
+<span class="text-[#E6EAEF]">Master</span>
+</div>
+<span class="font-mono-tabular text-[#A1ACB8]">48%</span>
+</div>
+<div class="flex items-center justify-between text-[13px]">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm bg-[#4ADE9A] shrink-0"></span>
+<span class="text-[#E6EAEF]">Publishing Performing</span>
+</div>
+<span class="font-mono-tabular text-[#A1ACB8]">24%</span>
+</div>
+<div class="flex items-center justify-between text-[13px]">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm bg-[#F0B44A] shrink-0"></span>
+<span class="text-[#E6EAEF]">Mechanical</span>
+</div>
+<span class="font-mono-tabular text-[#A1ACB8]">14%</span>
+</div>
+<div class="flex items-center justify-between text-[13px]">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm bg-[#8B96A5] shrink-0"></span>
+<span class="text-[#E6EAEF]">SCF/Nuovo IMAIE</span>
+</div>
+<span class="font-mono-tabular text-[#A1ACB8]">14%</span>
+</div>
+</div>
+</div>
+<div class="pt-3 border-t border-[#2A313A] flex items-center justify-between text-[11px] text-[#A1ACB8]">
+<span>ISWC / ISRC Cross-Matched</span>
+<span class="font-mono-tabular text-[#E6EAEF]">100.0%</span>
+</div>
+</div>
+</section>
+<!-- 3. Bottom Card/Table: Isolated Beneficiary Statements (Private Vault) -->
+<section class="oma-card rounded-xl overflow-hidden">
+<div class="px-5 py-4 oma-border-b flex flex-wrap items-center justify-between gap-3">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-primary">shield_lock</span>
+<div>
+<h2 class="font-heading text-[15px] font-semibold text-[#E6EAEF]">Isolated Beneficiary Statements (Private Vault)</h2>
+<p class="text-[12px] text-[#A1ACB8]">Cryptographically sealed rightsholder extracts with zero cross-tenant leakage</p>
+</div>
+</div>
+<span class="oma-pill-emerald px-2.5 py-1 rounded-full text-[11px] font-medium flex items-center gap-1.5">
+<span class="material-symbols-outlined" style="font-size: 14px;">verified_user</span>
+<span>SHA-256 Vault Sealed</span>
+</span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="oma-table-head text-[11px] font-semibold uppercase tracking-wider text-[#A1ACB8]">
+<th class="py-3 px-5">Rightsholder / Beneficiary</th>
+<th class="py-3 px-4">IPI / Account ID</th>
+<th class="py-3 px-4">SHA-256 Verification</th>
+<th class="py-3 px-4 text-right">Net Payable</th>
+<th class="py-3 px-4">Payout Status</th>
+<th class="py-3 px-5 text-right">Extract Action</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-[#2A313A] text-[13px]">
+<!-- Row 1 -->
+<tr class="hover:bg-[#232931]/50 transition-colors">
+<td class="py-3.5 px-5">
+<div class="font-medium text-[#E6EAEF]">Matteo Bellini (Artist / Producer)</div>
+<div class="text-[11px] text-[#A1ACB8]">Master 50% · Publishing 25%</div>
+</td>
+<td class="py-3.5 px-4 font-mono-tabular text-[12px] text-[#A1ACB8]">IPI 00841920411</td>
+<td class="py-3.5 px-4">
+<span class="oma-pill-emerald inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-mono-tabular text-[11px]">
+<span class="material-symbols-outlined" style="font-size: 13px;">check_circle</span>
+                    9f86d081...4a2c
+                  </span>
+</td>
+<td class="py-3.5 px-4 text-right font-mono-tabular font-medium text-[#E6EAEF]">€18,420.15</td>
+<td class="py-3.5 px-4">
+<span class="oma-pill-emerald px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap">Settled · SEPA</span>
+</td>
+<td class="py-3.5 px-5 text-right">
+<button class="h-8 px-3 rounded-lg bg-[#161A1E] border border-[#2A313A] hover:border-primary text-[12px] font-medium text-[#E6EAEF] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors" onclick="triggerToast('Verified SHA-256 (9f86d081...4a2c) — Downloading Matteo Bellini Extract')" type="button">
+<span class="material-symbols-outlined text-primary" style="font-size: 15px;">download</span>
+<span>Verify &amp; Download</span>
+</button>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="hover:bg-[#232931]/50 transition-colors">
+<td class="py-3.5 px-5">
+<div class="font-medium text-[#E6EAEF]">Nordlicht Editions GmbH</div>
+<div class="text-[11px] text-[#A1ACB8]">Sub-Publisher · GSA Territory</div>
+</td>
+<td class="py-3.5 px-4 font-mono-tabular text-[12px] text-[#A1ACB8]">IPI 00512983402</td>
+<td class="py-3.5 px-4">
+<span class="oma-pill-emerald inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-mono-tabular text-[11px]">
+<span class="material-symbols-outlined" style="font-size: 13px;">check_circle</span>
+                    4b227777...d8e1
+                  </span>
+</td>
+<td class="py-3.5 px-4 text-right font-mono-tabular font-medium text-[#E6EAEF]">€14,110.80</td>
+<td class="py-3.5 px-4">
+<span class="oma-pill-emerald px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap">Settled · SEPA</span>
+</td>
+<td class="py-3.5 px-5 text-right">
+<button class="h-8 px-3 rounded-lg bg-[#161A1E] border border-[#2A313A] hover:border-primary text-[12px] font-medium text-[#E6EAEF] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors" onclick="triggerToast('Verified SHA-256 (4b227777...d8e1) — Downloading Nordlicht Editions Extract')" type="button">
+<span class="material-symbols-outlined text-primary" style="font-size: 15px;">download</span>
+<span>Verify &amp; Download</span>
+</button>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="hover:bg-[#232931]/50 transition-colors">
+<td class="py-3.5 px-5">
+<div class="font-medium text-[#E6EAEF]">Clara Moreau (Songwriter)</div>
+<div class="text-[11px] text-[#A1ACB8]">Publishing Performing &amp; Mechanical</div>
+</td>
+<td class="py-3.5 px-4 font-mono-tabular text-[12px] text-[#A1ACB8]">IPI 00938471209</td>
+<td class="py-3.5 px-4">
+<span class="oma-pill-emerald inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-mono-tabular text-[11px]">
+<span class="material-symbols-outlined" style="font-size: 13px;">check_circle</span>
+                    e3b0c442...98fc
+                  </span>
+</td>
+<td class="py-3.5 px-4 text-right font-mono-tabular font-medium text-[#E6EAEF]">€9,639.45</td>
+<td class="py-3.5 px-4">
+<span class="oma-pill-amber px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap">Escrow Hold FR</span>
+</td>
+<td class="py-3.5 px-5 text-right">
+<button class="h-8 px-3 rounded-lg bg-[#161A1E] border border-[#2A313A] hover:border-primary text-[12px] font-medium text-[#E6EAEF] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors" onclick="triggerToast('Verified SHA-256 (e3b0c442...98fc) — Downloading Clara Moreau Extract')" type="button">
+<span class="material-symbols-outlined text-primary" style="font-size: 15px;">download</span>
+<span>Verify &amp; Download</span>
+</button>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="hover:bg-[#232931]/50 transition-colors">
+<td class="py-3.5 px-5">
+<div class="font-medium text-[#E6EAEF]">Milano Soundworks S.r.l.</div>
+<div class="text-[11px] text-[#A1ACB8]">Label Imprint · Neighbouring Rights</div>
+</td>
+<td class="py-3.5 px-4 font-mono-tabular text-[12px] text-[#A1ACB8]">IPI 00419028374</td>
+<td class="py-3.5 px-4">
+<span class="oma-pill-emerald inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md font-mono-tabular text-[11px]">
+<span class="material-symbols-outlined" style="font-size: 13px;">check_circle</span>
+                    7c4a8d09...b8f2
+                  </span>
+</td>
+<td class="py-3.5 px-4 text-right font-mono-tabular font-medium text-[#E6EAEF]">€6,750.00</td>
+<td class="py-3.5 px-4">
+<span class="oma-pill-emerald px-2.5 py-0.5 rounded-full text-[11px] font-medium whitespace-nowrap">Settled · SEPA</span>
+</td>
+<td class="py-3.5 px-5 text-right">
+<button class="h-8 px-3 rounded-lg bg-[#161A1E] border border-[#2A313A] hover:border-primary text-[12px] font-medium text-[#E6EAEF] inline-flex items-center gap-1.5 whitespace-nowrap transition-colors" onclick="triggerToast('Verified SHA-256 (7c4a8d09...b8f2) — Downloading Milano Soundworks Extract')" type="button">
+<span class="material-symbols-outlined text-primary" style="font-size: 15px;">download</span>
+<span>Verify &amp; Download</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+<!-- Subtle Verification Toast -->
+<div class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-3 rounded-xl bg-[#1D2228] border border-[#2A313A] text-[13px] text-[#E6EAEF]" id="omaToast">
+<span class="material-symbols-outlined text-[#4ADE9A]">verified</span>
+<span id="omaToastText"></span>
+</div>
+<script>
+    let toastTimer;
+    function triggerToast(message) {
+      const toast = document.getElementById('omaToast');
+      const text = document.getElementById('omaToastText');
+      text.textContent = message;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 3200);
+    }
+  </script>
+</body></html>

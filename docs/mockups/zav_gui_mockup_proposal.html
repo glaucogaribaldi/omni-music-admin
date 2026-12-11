@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OMA &amp; ZAV — Google Stitch Complete Design System (Light · Soft Dark · Agent Proposals)</title>
+  <title>OMA &amp; ZAV — Google Stitch Complete Suite (26 Screens · Light · Soft Dark · Session · Agent)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
@@ -122,14 +122,19 @@
       white-space: nowrap;
     }
     .btn:hover { border-color: var(--coral); }
+    .btn.site-cta {
+      background: #143026;
+      border-color: #2f7d5b;
+      color: #c6f6dc;
+      font-weight: 600;
+    }
+    .btn.site-cta:hover { background: #1a4032; border-color: var(--mint); }
     .btn.pair-btn {
       border-color: var(--cobalt);
       color: #dbeafe;
       background: #172338;
     }
-    .btn.pair-btn:hover {
-      background: #1f3252;
-    }
+    .btn.pair-btn:hover { background: #1f3252; }
     .btn.primary {
       background: var(--ink);
       color: #111513;
@@ -305,9 +310,10 @@
   <header>
     <div class="brand">
       <span class="wordmark">OMA <span class="wordmark-dot"></span> ZAV</span>
-      <span class="subtitle">Google Stitch · Light + Soft Dark + Agent Improvements</span>
+      <span class="subtitle">100% Parità Light &amp; Soft Dark · Sessione/Login · Agent Stitch</span>
     </div>
     <div class="controls">
+      <a class="btn site-cta" href="oma_full_site_preview.html">▶ Prova come Sito Completo Navigabile</a>
       <button id="pairToggleBtn" class="btn pair-btn" type="button" hidden>Switch to Soft Dark</button>
       <div class="seg" role="group" aria-label="View mode">
         <button id="modeHtml" class="active" type="button">Interactive HTML</button>
@@ -320,9 +326,9 @@
 
   <div class="filter-bar">
     <div class="cat-pills" id="categoryPills" role="tablist" aria-label="Filter design groups">
-      <button type="button" class="cat-pill active" data-cat="all">Tutte <span class="cnt">18</span></button>
-      <button type="button" class="cat-pill" data-cat="light">OMA Light · 8 Sezioni <span class="cnt">8</span></button>
-      <button type="button" class="cat-pill" data-cat="dark">OMA Soft Dark · Lettura Riposante <span class="cnt">4</span></button>
+      <button type="button" class="cat-pill active" data-cat="all">Tutte <span class="cnt">26</span></button>
+      <button type="button" class="cat-pill" data-cat="light">OMA Light · Completo <span class="cnt">10</span></button>
+      <button type="button" class="cat-pill" data-cat="dark">OMA Soft Dark · Completo <span class="cnt">10</span></button>
       <button type="button" class="cat-pill" data-cat="agent">Miglioramenti Agent Stitch <span class="cnt">3</span></button>
       <button type="button" class="cat-pill" data-cat="player">ZAV Desktop Player <span class="cnt">3</span></button>
     </div>
@@ -353,263 +359,240 @@
   <script>
     const PROJECT_URL = "https://stitch.google.com/projects/14129450989082307720";
     const SCREENS = [
-      // === OMA LIGHT (ALL 8 SECTIONS) ===
+      // === OMA LIGHT (10 COMPLETE SCREENS: 8 SECTIONS + RIGHTS CHAIN + SESSION/LOGIN PORTAL) ===
       {
-        id: "oma_light_catalog",
-        pairId: "oma_dark_catalog",
-        pairLabel: "Confronta in Soft Dark ☾",
-        num: "01",
-        group: "light",
-        label: "Catalog & Delivery (Base ★)",
-        title: "OMA Light · Catalog & ZAV Delivery (Base di Partenza Approvata)",
-        bench: "Precision Catalog · Light · Believe / FUGA / Orchard",
-        desc: "Base approvata (node e733552a): catalogo release con copertine 48×48, stato DDEX ERN 4.3.2 & CISAC CWR v2.2, lineage ZAV e switcher tenant/ruolo.",
-        html: "stitch/01_oma_catalog_delivery.html",
-        png: "stitch/01_oma_catalog_delivery.png",
-        stitchNode: "5a50688e086e41c78c8b6f37e2cc6f49",
-        stitchDirect: "https://stitch.google.com/projects/14129450989082307720?node-id=e733552a96da4a00a381e11dd6e3fdfe",
-        dark: false
+        id: "oma_light_catalog", pairId: "oma_dark_catalog", pairLabel: "Vedi in Soft Dark ☾",
+        num: "L1", group: "light", label: "Catalog & Delivery (Base ★)",
+        title: "OMA Light · Catalog & ZAV Delivery (Base Approvata)",
+        bench: "Precision Catalog · Light",
+        desc: "Base approvata (node e733552a): catalogo release, ERN 4.3.2 & CWR v2.2, lineage ZAV e switcher tenant/ruolo.",
+        html: "stitch/01_oma_catalog_delivery.html", png: "stitch/01_oma_catalog_delivery.png",
+        stitchDirect: "https://stitch.google.com/projects/14129450989082307720?node-id=e733552a96da4a00a381e11dd6e3fdfe", dark: false
       },
       {
-        id: "oma_light_overview",
-        pairId: "oma_dark_overview",
-        pairLabel: "Confronta in Soft Dark ☾",
-        num: "02",
-        group: "light",
-        label: "Overview Dashboard",
+        id: "oma_light_session", pairId: "oma_dark_session", pairLabel: "Vedi in Soft Dark ☾",
+        num: "L0", group: "light", label: "Sessione, Login & Identità",
+        title: "OMA Light · Workspace Sign-In, Active Session & 4-Stage Identity Portal",
+        bench: "Precision Catalog · Light · Sessione & Onboarding",
+        desc: "Portale dedicato di accesso PBKDF2/HMAC, switcher Multi-Representation e onboarding identità 4-stage gratuita (€0) con stato sessione live.",
+        html: "stitch/s15_light_auth_session_portal.html", png: "stitch/s15_light_auth_session_portal.png",
+        stitchNode: "ee21f00569b444eeac6e57432dbad08a", dark: false
+      },
+      {
+        id: "oma_light_overview", pairId: "oma_dark_overview", pairLabel: "Vedi in Soft Dark ☾",
+        num: "L2", group: "light", label: "Overview Dashboard",
         title: "OMA Light · Overview (Executive Dashboard)",
-        bench: "Precision Catalog · Light · Sezione 1/8",
-        desc: "Dashboard esecutiva: KPI catalogo/ZAV/royalties, griglia Latest Releases con copertine quadrate, feed conformità ERN/CWR e coda azioni pendenti.",
-        html: "stitch/s02_light_overview.html",
-        png: "stitch/s02_light_overview.png",
-        stitchNode: "80f3260c7fd646ac880403c6ac57df3f",
-        dark: false
+        bench: "Precision Catalog · Light",
+        desc: "Dashboard esecutiva: KPI catalogo/ZAV/royalties, Latest Releases con copertine quadrate e coda approvazioni/azioni.",
+        html: "stitch/s02_light_overview.html", png: "stitch/s02_light_overview.png",
+        stitchNode: "80f3260c7fd646ac880403c6ac57df3f", dark: false
       },
       {
-        id: "oma_light_publishing",
-        num: "03",
-        group: "light",
-        label: "Publishing & CWR v2.2",
+        id: "oma_light_publishing", pairId: "oma_dark_publishing", pairLabel: "Vedi in Soft Dark ☾",
+        num: "L3", group: "light", label: "Publishing & CWR v2.2",
         title: "OMA Light · Publishing Repertoire & CISAC CWR v2.2",
         bench: "Precision Catalog · Light · SIAE / GEMA",
-        desc: "Repertorio opere (10.059), ISWC, codici IPI, mini-barre split Performing/Mechanical, monitor batch CWR v2.2 e quarantena ACK a zero mutazioni.",
-        html: "stitch/s04_light_publishing_works.html",
-        png: "stitch/s04_light_publishing_works.png",
-        stitchNode: "4c815bd8d100496e8a6d42fd86d8ca01",
-        dark: false
+        desc: "Repertorio opere (10.059), ISWC/IPI, mini-barre split Performing/Mechanical, monitor batch CWR v2.2 e quarantena ACK.",
+        html: "stitch/s04_light_publishing_works.html", png: "stitch/s04_light_publishing_works.png",
+        stitchNode: "4c815bd8d100496e8a6d42fd86d8ca01", dark: false
       },
       {
-        id: "oma_light_zav",
-        pairId: "oma_dark_zav",
-        pairLabel: "Confronta in Soft Dark ☾",
-        num: "04",
-        group: "light",
-        label: "ZAV Inspector & Vault",
+        id: "oma_light_zav", pairId: "oma_dark_zav", pairLabel: "Vedi in Soft Dark ☾",
+        num: "L4", group: "light", label: "ZAV Inspector & Vault",
         title: "OMA Light · ZAV Package Inspector & Private Vault Gateway",
-        bench: "Precision Catalog · Light · The Orchard / FUGA",
-        desc: "Distinzione chiara Artwork Withdrawn vs pacchetto autentico (Full R3 + Delta R4), Emit Replacement Full, ?archive_access=1 operatore e Private Gateway SHA-256.",
-        html: "stitch/02_oma_zav_inspector_gateway.html",
-        png: "stitch/02_oma_zav_inspector_gateway.png",
-        stitchNode: "83d2aa8de470",
-        dark: false
+        bench: "Precision Catalog · Light · Orchard / FUGA",
+        desc: "Distinzione Artwork Withdrawn vs pacchetto autentico (Full R3 + Delta R4), Emit Replacement Full, ?archive_access=1 e SHA-256 guard.",
+        html: "stitch/02_oma_zav_inspector_gateway.html", png: "stitch/02_oma_zav_inspector_gateway.png",
+        stitchNode: "83d2aa8de470", dark: false
       },
       {
-        id: "oma_light_agreements",
-        num: "05",
-        group: "light",
-        label: "Agreements & Territories",
+        id: "oma_light_agreements", pairId: "oma_dark_agreements", pairLabel: "Vedi in Soft Dark ☾",
+        num: "L5", group: "light", label: "Agreements & Territories",
         title: "OMA Light · Agreements (7 Forms), Territorial Map & ERC-5192",
-        bench: "Precision Catalog · Light · Sezione 5/8",
-        desc: "Registro 7 forme contrattuali ZAV (ROY/DST/LIC/OWN/PUB/SUB/NR), PDF cifrati AES-256-GCM, proiezione mandati territoriali EU/Global e registro ERC-5192 Soulbound.",
-        html: "stitch/s05_light_agreements_territories.html",
-        png: "stitch/s05_light_agreements_territories.png",
-        stitchNode: "4c11a2fabebb4ec7b59e58af9ca2ac5d",
-        dark: false
+        bench: "Precision Catalog · Light",
+        desc: "Registro 7 forme contrattuali ZAV, PDF cifrati AES-256-GCM, proiezione mandati territoriali EU/Global e ERC-5192 Soulbound.",
+        html: "stitch/s05_light_agreements_territories.html", png: "stitch/s05_light_agreements_territories.png",
+        stitchNode: "4c11a2fabebb4ec7b59e58af9ca2ac5d", dark: false
       },
       {
-        id: "oma_light_rights_splits",
-        pairId: "oma_dark_disputes",
-        pairLabel: "Apri Dispute Room (Soft Dark) ☾",
-        num: "06",
-        group: "light",
-        label: "Rights Chain & Splits",
-        title: "OMA Light · Catena del Diritto, Split 100% & Surgical Escrow",
+        id: "oma_light_rights", pairId: "oma_dark_rights", pairLabel: "Vedi in Soft Dark ☾",
+        num: "L6", group: "light", label: "Rights Chain & Splits",
+        title: "OMA Light · Catena del Diritto, Split 100% & Deleghe",
         bench: "Precision Catalog · Light · SIAE / GEMA",
-        desc: "Barre 100% stacked per Master, Publishing (Performing/Mechanical), SCF e Nuovo IMAIE, matrice deleghe digitali e quarantena chirurgica 15% FR.",
-        html: "stitch/03_oma_rights_chain_splits.html",
-        png: "stitch/03_oma_rights_chain_splits.png",
-        stitchNode: "81e46097ad9c",
-        dark: false
+        desc: "4 barre 100% stacked per Master, Performing, Mechanical, SCF/Nuovo IMAIE, deleghe digitali IPI e quarantena chirurgica 15% FR.",
+        html: "stitch/03_oma_rights_chain_splits.html", png: "stitch/03_oma_rights_chain_splits.png",
+        stitchNode: "81e46097ad9c", dark: false
       },
       {
-        id: "oma_light_royalties",
-        num: "07",
-        group: "light",
-        label: "Royalties & Statements",
+        id: "oma_light_disputes", pairId: "oma_dark_disputes", pairLabel: "Vedi in Soft Dark ☾",
+        num: "L7", group: "light", label: "Disputes Room",
+        title: "OMA Light · Neutral Dispute Room & Ledger Adjustments",
+        bench: "Precision Catalog · Light",
+        desc: "Sala trattative neutrale: isolamento chirurgico 15% FR, diff split 10.000 bps, consenso unanime 2/3 e rettifica retroattiva €0.00 variance.",
+        html: "stitch/s13_light_disputes_escrow.html", png: "stitch/s13_light_disputes_escrow.png",
+        stitchNode: "6e6bbb93c0424f878a842c28d226d3ec", dark: false
+      },
+      {
+        id: "oma_light_royalties", pairId: "oma_dark_royalties", pairLabel: "Vedi in Soft Dark ☾",
+        num: "L8", group: "light", label: "Royalties & Statements",
         title: "OMA Light · Royalties, Accounting & Beneficiary Extracts",
-        bench: "Precision Catalog · Light · Believe / GEMA / SIAE",
-        desc: "Riconciliazione cent-exact (€0.00 variance), grafici per canale/territorio e dominio diritti, estratti conto isolati per singolo avente diritto.",
-        html: "stitch/04_oma_royalties_statements.html",
-        png: "stitch/04_oma_royalties_statements.png",
-        stitchNode: "b0b6864ca6cc",
-        dark: false
+        bench: "Precision Catalog · Light · Believe / GEMA",
+        desc: "Riconciliazione cent-exact (€0.00 variance), canali/territori, donut circolare domini diritti ed estratti conto isolati.",
+        html: "stitch/04_oma_royalties_statements.html", png: "stitch/04_oma_royalties_statements.png",
+        stitchNode: "b0b6864ca6cc", dark: false
       },
       {
-        id: "oma_light_operations",
-        num: "08",
-        group: "light",
-        label: "Operations & Sessions",
+        id: "oma_light_operations", pairId: "oma_dark_operations", pairLabel: "Vedi in Soft Dark ☾",
+        num: "L9", group: "light", label: "Operations & Sessions",
         title: "OMA Light · Operations, Admin Hash Approvals & Active Sessions",
-        bench: "Precision Catalog · Light · Sezione 8/8 + Sessioni",
-        desc: "Coda approvazioni crittografiche SHA-256 fail-closed, gestione sessioni HMAC attive, switcher Multi-Representation, 4-stage Identity e salute Key Vault KEK.",
-        html: "stitch/s07_light_operations_sessions.html",
-        png: "stitch/s07_light_operations_sessions.png",
-        stitchNode: "617db1c4e0874504aab7b17325178016",
-        dark: false
+        bench: "Precision Catalog · Light",
+        desc: "Coda approvazioni SHA-256 fail-closed, sessioni HMAC attive, switcher Multi-Representation, 4-stage Identity e salute Key Vault KEK.",
+        html: "stitch/s07_light_operations_sessions.html", png: "stitch/s07_light_operations_sessions.png",
+        stitchNode: "617db1c4e0874504aab7b17325178016", dark: false
       },
 
-      // === OMA SOFT DARK (LOW-FATIGUE READING) ===
+      // === OMA SOFT DARK (100% PARITY — ALL 10 SCREENS IN LOW-FATIGUE MATTE GRAPHITE) ===
       {
-        id: "oma_dark_catalog",
-        pairId: "oma_light_catalog",
-        pairLabel: "Confronta in Light ☀",
-        num: "D1",
-        group: "dark",
-        label: "Catalog · Soft Dark",
-        title: "OMA Soft Dark · Catalog & ZAV Delivery (Versione Scura Riposante)",
+        id: "oma_dark_catalog", pairId: "oma_light_catalog", pairLabel: "Vedi in Light ☀",
+        num: "D1", group: "dark", label: "Catalog · Soft Dark",
+        title: "OMA Soft Dark · Catalog & ZAV Delivery",
         bench: "Precision Catalog · Soft Dark (#161A1E / #1D2228)",
-        desc: "Controparte scura della base approvata: grafite opaca senza nero puro, testo avorio morbido #E6EAEF, zero neon, badge semantici desaturati per lunghe sessioni.",
-        html: "stitch/s01_dark_catalog_delivery.html",
-        png: "stitch/s01_dark_catalog_delivery.png",
-        stitchNode: "69ea12586a024fc18d378e8bc8983060",
-        dark: true
+        desc: "Controparte scura della base e733552a: grafite opaca senza nero puro, testo avorio #E6EAEF, zero neon per lettura prolungata.",
+        html: "stitch/s01_dark_catalog_delivery.html", png: "stitch/s01_dark_catalog_delivery.png",
+        stitchNode: "69ea12586a024fc18d378e8bc8983060", dark: true
       },
       {
-        id: "oma_dark_overview",
-        pairId: "oma_light_overview",
-        pairLabel: "Confronta in Light ☀",
-        num: "D2",
-        group: "dark",
-        label: "Overview · Soft Dark",
+        id: "oma_dark_session", pairId: "oma_light_session", pairLabel: "Vedi in Light ☀",
+        num: "D0", group: "dark", label: "Sessione & Login · Soft Dark",
+        title: "OMA Soft Dark · Workspace Sign-In, Active Session & 4-Stage Identity Portal",
+        bench: "Precision Catalog · Soft Dark · Sessione & Onboarding",
+        desc: "Accesso sicuro PBKDF2/HMAC, switcher Multi-Representation e verifica identità 4-stage in modalità scura riposante.",
+        html: "stitch/s16_dark_auth_session_portal.html", png: "stitch/s16_dark_auth_session_portal.png",
+        stitchNode: "a7d53d2cf23b44f6b651dd69605dfa4d", dark: true
+      },
+      {
+        id: "oma_dark_overview", pairId: "oma_light_overview", pairLabel: "Vedi in Light ☀",
+        num: "D2", group: "dark", label: "Overview · Soft Dark",
         title: "OMA Soft Dark · Overview Dashboard",
         bench: "Precision Catalog · Soft Dark",
-        desc: "Dashboard esecutiva in modalità scura ad alta leggibilità: KPI impilati con ritmo calmo, copertine release valorizzate su sfondo grafite e feed attività leggibile.",
-        html: "stitch/s03_dark_overview.html",
-        png: "stitch/s03_dark_overview.png",
-        stitchNode: "e9e9aa016599469fbfbe58417161ceb1",
-        dark: true
+        desc: "Dashboard esecutiva riposante con KPI impilati, copertine release valorizzate su grafite opaca e feed attività leggibile.",
+        html: "stitch/s03_dark_overview.html", png: "stitch/s03_dark_overview.png",
+        stitchNode: "e9e9aa016599469fbfbe58417161ceb1", dark: true
       },
       {
-        id: "oma_dark_zav",
-        pairId: "oma_light_zav",
-        pairLabel: "Confronta in Light ☀",
-        num: "D3",
-        group: "dark",
-        label: "ZAV Inspector · Soft Dark",
+        id: "oma_dark_publishing", pairId: "oma_light_publishing", pairLabel: "Vedi in Light ☀",
+        num: "D3", group: "dark", label: "Publishing · Soft Dark",
+        title: "OMA Soft Dark · Publishing Repertoire & CWR v2.2",
+        bench: "Precision Catalog · Soft Dark",
+        desc: "Repertorio opere, ISWC/IPI monospazio, split bar Performing/Mechanical e monitor batch CISAC CWR v2.2 senza affaticamento visivo.",
+        html: "stitch/s09_dark_publishing_works.html", png: "stitch/s09_dark_publishing_works.png",
+        stitchNode: "3358f5e98141406fb68083632d99ccca", dark: true
+      },
+      {
+        id: "oma_dark_zav", pairId: "oma_light_zav", pairLabel: "Vedi in Light ☀",
+        num: "D4", group: "dark", label: "ZAV Inspector · Soft Dark",
         title: "OMA Soft Dark · ZAV Package Inspector & Private Vault Gateway",
         bench: "Precision Catalog · Soft Dark",
-        desc: "Inspector pacchetti ZAV e Private Online Read Gateway in Soft Dark: banner ambra calibrato per revoca copertina, timeline R1→R4 e tabella vault priva di abbagliamento.",
-        html: "stitch/s08_dark_zav_inspector.html",
-        png: "stitch/s08_dark_zav_inspector.png",
-        stitchNode: "48158c25332749238a5e4976757b7e8e",
-        dark: true
+        desc: "Inspector ZAV e Private Online Read Gateway in grafite opaca: banner ambra calibrato per copertina revocata e tabella vault pulita.",
+        html: "stitch/s08_dark_zav_inspector.html", png: "stitch/s08_dark_zav_inspector.png",
+        stitchNode: "48158c25332749238a5e4976757b7e8e", dark: true
       },
       {
-        id: "oma_dark_disputes",
-        pairId: "oma_light_rights_splits",
-        pairLabel: "Apri Rights Chain (Light) ☀",
-        num: "D4",
-        group: "dark",
-        label: "Disputes Room · Soft Dark",
-        title: "OMA Soft Dark · Neutral Dispute Room & Retroactive Ledger Adjustments",
-        bench: "Precision Catalog · Soft Dark · Sezione 6/8",
-        desc: "Sala trattative neutrale in Soft Dark: isolamento chirurgico 15% FR, diff split in basis points (10.000 bps), consenso unanime co-claimant e rettifica €0.00 variance.",
-        html: "stitch/s06_dark_disputes_escrow.html",
-        png: "stitch/s06_dark_disputes_escrow.png",
-        stitchNode: "0aafcd642bbe4da1846052d5fef1bf7a",
-        dark: true
+        id: "oma_dark_agreements", pairId: "oma_light_agreements", pairLabel: "Vedi in Light ☀",
+        num: "D5", group: "dark", label: "Agreements · Soft Dark",
+        title: "OMA Soft Dark · Agreements (7 Forms), Territories & ERC-5192",
+        bench: "Precision Catalog · Soft Dark",
+        desc: "Registro 7 forme contrattuali ZAV cifrate AES-256-GCM, proiezione territoriale EU/Global e registro attestazioni ERC-5192.",
+        html: "stitch/s10_dark_agreements_territories.html", png: "stitch/s10_dark_agreements_territories.png",
+        stitchNode: "ea4a687dbe7a4aaeb52ce546c0770113", dark: true
+      },
+      {
+        id: "oma_dark_rights", pairId: "oma_light_rights", pairLabel: "Vedi in Light ☀",
+        num: "D6", group: "dark", label: "Rights & Splits · Soft Dark",
+        title: "OMA Soft Dark · Rights Chain, 100% Splits & Delegations",
+        bench: "Precision Catalog · Soft Dark",
+        desc: "Catena del diritto completa (Master, Performing, Mechanical, SCF/Nuovo IMAIE) e matrice deleghe IPI in Soft Dark.",
+        html: "stitch/s14_dark_rights_splits.html", png: "stitch/s14_dark_rights_splits.png",
+        stitchNode: "6dc135d6866e4c6c87326e39f277fba0", dark: true
+      },
+      {
+        id: "oma_dark_disputes", pairId: "oma_light_disputes", pairLabel: "Vedi in Light ☀",
+        num: "D7", group: "dark", label: "Disputes Room · Soft Dark",
+        title: "OMA Soft Dark · Neutral Dispute Room & Ledger Adjustments",
+        bench: "Precision Catalog · Soft Dark",
+        desc: "Sala trattative neutrale: quarantena chirurgica 15% FR, diff split 10.000 bps, consenso unanime e rettifica retroattiva €0.00 variance.",
+        html: "stitch/s06_dark_disputes_escrow.html", png: "stitch/s06_dark_disputes_escrow.png",
+        stitchNode: "0aafcd642bbe4da1846052d5fef1bf7a", dark: true
+      },
+      {
+        id: "oma_dark_royalties", pairId: "oma_light_royalties", pairLabel: "Vedi in Light ☀",
+        num: "D8", group: "dark", label: "Royalties · Soft Dark",
+        title: "OMA Soft Dark · Royalties, Accounting & Beneficiary Extracts",
+        bench: "Precision Catalog · Soft Dark",
+        desc: "Contabilità cent-exact (€0.00 variance), canali/collecting, donut domini ed estratti conto privati isolati in modalità scura riposante.",
+        html: "stitch/s11_dark_royalties_statements.html", png: "stitch/s11_dark_royalties_statements.png",
+        stitchNode: "b9f474858c0349ec823483d2d854c663", dark: true
+      },
+      {
+        id: "oma_dark_operations", pairId: "oma_light_operations", pairLabel: "Vedi in Light ☀",
+        num: "D9", group: "dark", label: "Operations & Sessions · Soft Dark",
+        title: "OMA Soft Dark · Operations, Approvals & Active Sessions",
+        bench: "Precision Catalog · Soft Dark",
+        desc: "Coda approvazioni crittografiche SHA-256, gestione sessioni HMAC attive, Multi-Representation e salute Key Vault KEK.",
+        html: "stitch/s12_dark_operations_sessions.html", png: "stitch/s12_dark_operations_sessions.png",
+        stitchNode: "f6ebc9e03d514112b6fd76751ee337b5", dark: true
       },
 
-      // === STITCH AGENT IMPROVEMENTS (VARIANTS ON BASELINE) ===
+      // === STITCH AGENT IMPROVEMENTS ===
       {
-        id: "agent_v1",
-        num: "A1",
-        group: "agent",
-        label: "Agent V1 · Quick-Inspector Drawer",
+        id: "agent_v1", num: "A1", group: "agent", label: "Agent V1 · Quick-Inspector Drawer",
         title: "Stitch Agent Proposal 1 · Split-View Release Quick-Inspector (Light)",
         bench: "Stitch Agent Variant · EXPLORE on e733552a",
-        desc: "Miglioramento proposto dall'Agent Stitch: drawer laterale di ispezione rapida (copertina, catena R1→R4, check ERN/CWR) per operare senza abbandonare la tabella catalogo.",
-        html: "stitch/v01_stitch_agent_improvement.html",
-        png: "stitch/v01_stitch_agent_improvement.png",
-        stitchNode: "5e8cba791c44417bbcb4a20a8727a9f5",
-        dark: false
+        desc: "Drawer laterale di ispezione rapida (copertina, catena R1→R4, check ERN/CWR) per operare senza uscire dalla tabella catalogo.",
+        html: "stitch/v01_stitch_agent_improvement.html", png: "stitch/v01_stitch_agent_improvement.png",
+        stitchNode: "5e8cba791c44417bbcb4a20a8727a9f5", dark: false
       },
       {
-        id: "agent_v2",
-        num: "A2",
-        group: "agent",
-        label: "Agent V2 · Soft Dark Reading",
+        id: "agent_v2", num: "A2", group: "agent", label: "Agent V2 · Soft Dark Reading",
         title: "Stitch Agent Proposal 2 · Soft Dark Low-Fatigue Catalog Edition",
         bench: "Stitch Agent Variant · EXPLORE on e733552a",
-        desc: "Miglioramento proposto dall'Agent Stitch: traduzione diretta della base e733552a in tema scuro riposante a basso contrasto con pillole semantiche morbide.",
-        html: "stitch/v02_stitch_agent_improvement.html",
-        png: "stitch/v02_stitch_agent_improvement.png",
-        stitchNode: "625f43b8abf348bf9cdd60811b6e94d9",
-        dark: true
+        desc: "Traduzione diretta della base e733552a in tema scuro riposante a basso contrasto con badge semantici morbidi.",
+        html: "stitch/v02_stitch_agent_improvement.html", png: "stitch/v02_stitch_agent_improvement.png",
+        stitchNode: "625f43b8abf348bf9cdd60811b6e94d9", dark: true
       },
       {
-        id: "agent_v3",
-        num: "A3",
-        group: "agent",
-        label: "Agent V3 · Compact Telemetry & Batch",
+        id: "agent_v3", num: "A3", group: "agent", label: "Agent V3 · Compact Telemetry & Batch",
         title: "Stitch Agent Proposal 3 · Executive Telemetry Strip & Batch Delivery",
         bench: "Stitch Agent Variant · EXPLORE on e733552a",
-        desc: "Miglioramento proposto dall'Agent Stitch: striscia KPI compatta (+100px verticali per il catalogo), selezione multipla con barra batch e barre inline conformità ERN/CWR.",
-        html: "stitch/v03_stitch_agent_improvement.html",
-        png: "stitch/v03_stitch_agent_improvement.png",
-        stitchNode: "ca05b5428c0247988a8c6f31e79f0f39",
-        dark: false
+        desc: "Striscia KPI compatta (+100px verticali per il catalogo), selezione multipla con barra batch e barre inline conformità ERN/CWR.",
+        html: "stitch/v03_stitch_agent_improvement.html", png: "stitch/v03_stitch_agent_improvement.png",
+        stitchNode: "ca05b5428c0247988a8c6f31e79f0f39", dark: false
       },
 
       // === ZAV FREE DESKTOP PLAYER ===
       {
-        id: "zav_public",
-        num: "P1",
-        group: "player",
-        label: "ZAV Player · Public Release",
+        id: "zav_public", num: "P1", group: "player", label: "ZAV Player · Public Release",
         title: "ZAV Player · Editorial Record-Sleeve (Public Release)",
         bench: "Editorial Record-Sleeve · Dark",
         desc: "Schermata base del tuo progetto Stitch originale: copertina quadrata tattile, verifica OMA mint e barra transport persistente.",
-        html: "stitch/00_zav_player_public_release.html",
-        png: null,
-        stitchDirect: "https://stitch.google.com/projects/9032893708216558038",
-        dark: true
+        html: "stitch/00_zav_player_public_release.html", png: null,
+        stitchDirect: "https://stitch.google.com/projects/9032893708216558038", dark: true
       },
       {
-        id: "zav_auth",
-        num: "P2",
-        group: "player",
-        label: "ZAV Player · Authorized Vault R6",
+        id: "zav_auth", num: "P2", group: "player", label: "ZAV Player · Authorized Vault R6",
         title: "ZAV Player · Authorized Rightsholder & Private Vault (R6 Replacement)",
         bench: "Editorial Record-Sleeve · Dark",
-        desc: "Destinatario autenticato (sessione RAM-only): Full R3 + R6 convergenti, riproduzione Master 44.1 kHz, rollback r6→r3→r1 e Private Vault pulito.",
-        html: "stitch/05_zav_player_authorized_vault.html",
-        png: "stitch/05_zav_player_authorized_vault.png",
-        stitchNode: "720e64b77bb8",
-        dark: true
+        desc: "Destinatario autenticato (sessione RAM-only): Full R3 + R6 convergenti, Master 44.1 kHz, rollback r6→r3→r1 e Private Vault pulito.",
+        html: "stitch/05_zav_player_authorized_vault.html", png: "stitch/05_zav_player_authorized_vault.png",
+        stitchNode: "720e64b77bb8", dark: true
       },
       {
-        id: "zav_guest_revoked",
-        num: "P3",
-        group: "player",
-        label: "ZAV Player · Guest & Cover Withdrawn",
+        id: "zav_guest_revoked", num: "P3", group: "player", label: "ZAV Player · Guest & Cover Withdrawn",
         title: "ZAV Player · Guest Auth-Required & Artwork Withdrawn",
         bench: "Editorial Record-Sleeve · Dark",
-        desc: "Ospite su Delta R4 con copertina revocata soppressa localmente (cached_from_oma) e invito pulito a effettuare il login OMA per sbloccare il Master Full R3.",
-        html: "stitch/06_zav_player_guest_artwork_revoked.html",
-        png: "stitch/06_zav_player_guest_artwork_revoked.png",
-        stitchNode: "67d260a362c7",
-        dark: true
+        desc: "Ospite su Delta R4 con copertina revocata soppressa localmente (cached_from_oma) e invito pulito a effettuare il login OMA.",
+        html: "stitch/06_zav_player_guest_artwork_revoked.html", png: "stitch/06_zav_player_guest_artwork_revoked.png",
+        stitchNode: "67d260a362c7", dark: true
       }
     ];
 

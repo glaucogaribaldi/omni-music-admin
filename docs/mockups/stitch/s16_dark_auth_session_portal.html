@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>OMA Omni Music Admin — Workspace Session, Sign-In &amp; 4-Stage Identity Onboarding</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#3B73E0",
+            "background-light": "#f6f6f8",
+            "background-dark": "#121720",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background-color: #161A1E;
+      color: #E6EAEF;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-headline {
+      font-family: 'DM Sans', system-ui, sans-serif;
+    }
+    .font-mono-tabular {
+      font-family: 'IBM Plex Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    /* Custom subtle scrollbar for low-glare reading */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #161A1E;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2A313A;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3A434F;
+    }
+  </style>
+<style>table button, header button { white-space: nowrap; }</style>
+</head>
+<body class="min-h-screen bg-[#161A1E] text-[#E6EAEF] flex flex-col lg:flex-row">
+<!-- Left Brand Panel (#111417, 1px #2A313A right border) -->
+<aside class="w-full lg:w-[320px] xl:w-[340px] shrink-0 bg-[#111417] border-b lg:border-b-0 lg:border-r border-[#2A313A] flex flex-col justify-between p-6 lg:p-7">
+<div class="space-y-7">
+<!-- Top Brand Header -->
+<div>
+<div class="flex items-center gap-2">
+<span class="font-headline text-2xl font-bold tracking-tight text-[#E6EAEF]">OMA</span>
+<span aria-hidden="true" class="w-1.5 h-1.5 bg-[#FF7950] inline-block rounded-[1px]"></span>
+</div>
+<p class="text-xs font-medium text-[#A1ACB8] mt-1 tracking-wide">Omni Music Admin</p>
+</div>
+<!-- Institutional Overview -->
+<div class="space-y-2.5 pt-2 border-t border-[#2A313A]">
+<p class="text-[11px] font-mono-tabular uppercase tracking-wider text-[#A1ACB8]">Sovereign Rights Portal</p>
+<p class="text-[13px] text-[#A1ACB8] leading-relaxed">
+          Institutional music rights, catalog administration, and royalty settlement workspace. Engineered for <span class="text-[#E6EAEF] font-medium">DDEX ERN 4.3.2</span> &amp; <span class="text-[#E6EAEF] font-medium">CISAC CWR v2.2</span> compliance with a zero-trust cryptographic vault.
+        </p>
+</div>
+<!-- 4 Cryptographic Trust Pillars -->
+<div class="space-y-3 pt-2">
+<p class="text-[11px] font-mono-tabular uppercase tracking-wider text-[#A1ACB8]">Cryptographic Trust Pillars</p>
+<ul class="space-y-3">
+<li class="flex items-start gap-2.5 text-[13px] text-[#E6EAEF]">
+<span class="material-symbols-outlined text-[#4ADE9A] text-[18px] shrink-0 mt-0.5" data-icon="check_circle">check_circle</span>
+<span>Zero-Leakage Tenant Isolation <span class="block text-[11px] font-mono-tabular text-[#A1ACB8]">HMAC-SHA256</span></span>
+</li>
+<li class="flex items-start gap-2.5 text-[13px] text-[#E6EAEF]">
+<span class="material-symbols-outlined text-[#4ADE9A] text-[18px] shrink-0 mt-0.5" data-icon="check_circle">check_circle</span>
+<span>Ed25519 Signed ZAV Packages &amp; Private Vault</span>
+</li>
+<li class="flex items-start gap-2.5 text-[13px] text-[#E6EAEF]">
+<span class="material-symbols-outlined text-[#4ADE9A] text-[18px] shrink-0 mt-0.5" data-icon="check_circle">check_circle</span>
+<span>4-Stage Independent Istruttoria Identity</span>
+</li>
+<li class="flex items-start gap-2.5 text-[13px] text-[#E6EAEF]">
+<span class="material-symbols-outlined text-[#4ADE9A] text-[18px] shrink-0 mt-0.5" data-icon="check_circle">check_circle</span>
+<span>Fail-Closed Approval Gates &amp; Audit Ledger</span>
+</li>
+</ul>
+</div>
+</div>
+<!-- Bottom Controls -->
+<div class="pt-8 mt-8 border-t border-[#2A313A] space-y-3">
+<a class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg bg-[#1D2228] hover:bg-[#232931] border border-[#2A313A] text-[13px] font-medium text-[#E6EAEF] transition-colors" href="#guest-zav" onclick="showToast('Launching Free ZAV Player in isolated Guest Mode...')">
+<span class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-[#A1ACB8]" data-icon="play_circle">play_circle</span>
+<span>Open Free ZAV Player (Guest Mode)</span>
+</span>
+<span class="material-symbols-outlined text-[16px] text-[#A1ACB8]" data-icon="arrow_forward">arrow_forward</span>
+</a>
+<div class="flex items-center justify-between px-1 pt-1">
+<span class="text-xs text-[#A1ACB8]">Reading Mode</span>
+<button class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#1D2228] border border-[#2A313A] text-xs font-medium text-[#E6EAEF]" id="theme-pill" type="button">
+<span class="material-symbols-outlined text-[14px] text-[#4ADE9A]" data-icon="dark_mode">dark_mode</span>
+<span>Soft Dark</span>
+</button>
+</div>
+</div>
+</aside>
+<!-- Right Workspace (#161A1E) -->
+<main class="flex-1 bg-[#161A1E] flex flex-col min-w-0">
+<!-- Top Tab Bar -->
+<header class="border-b border-[#2A313A] bg-[#161A1E] px-6 lg:px-10 pt-5">
+<div class="max-w-3xl mx-auto flex items-center justify-between gap-4">
+<nav aria-label="Workspace navigation" class="flex items-center gap-6 overflow-x-auto no-scrollbar">
+<button class="tab-btn pb-3.5 text-sm font-medium border-b-2 border-[#2F66D6] text-[#E6EAEF] whitespace-nowrap transition-colors" data-tab="signin" type="button">
+            Sign In &amp; Active Session
+          </button>
+<button class="tab-btn pb-3.5 text-sm font-medium border-b-2 border-transparent text-[#A1ACB8] hover:text-[#E6EAEF] whitespace-nowrap transition-colors" data-tab="representation" type="button">
+            Switch Representation
+          </button>
+<button class="tab-btn pb-3.5 text-sm font-medium border-b-2 border-transparent text-[#A1ACB8] hover:text-[#E6EAEF] whitespace-nowrap transition-colors" data-tab="verification" type="button">
+            4-Stage Identity Verification
+          </button>
+</nav>
+</div>
+</header>
+<!-- Workspace Content Canvas -->
+<div class="flex-1 px-6 lg:px-10 py-8 lg:py-10">
+<div class="max-w-3xl mx-auto space-y-6">
+<!-- TAB 1: Sign In & Active Session -->
+<section class="tab-panel space-y-6" id="panel-signin">
+<!-- Sign-In Form Card (#1D2228, 1px #2A313A border) -->
+<div class="bg-[#1D2228] border border-[#2A313A] rounded-lg p-6 lg:p-7">
+<div class="mb-6">
+<h1 class="font-headline text-xl font-semibold text-[#E6EAEF]">Sovereign Workspace Sign-In</h1>
+<p class="text-sm text-[#A1ACB8] mt-1">Authenticate with your operator credentials and hardware key to initialize an isolated tenant session.</p>
+</div>
+<form class="space-y-4" id="signin-form" onsubmit="event.preventDefault(); showToast('Sovereign session authenticated · HMAC-SHA256 active');">
+<div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+<div>
+<label class="block text-xs font-medium text-[#A1ACB8] mb-1.5" for="operator-email">Operator Email / ID</label>
+<input class="w-full rounded-md bg-[#161A1E] border border-[#2A313A] px-3.5 py-2.5 text-sm text-[#E6EAEF] placeholder-[#A1ACB8]/50 focus:border-[#3B73E0] focus:ring-1 focus:ring-[#3B73E0] focus:outline-none" id="operator-email" type="email" value="elena.rossi@dischisotterranei.it"/>
+</div>
+<div>
+<label class="block text-xs font-medium text-[#A1ACB8] mb-1.5" for="passphrase">Passphrase / Hardware Key</label>
+<div class="relative">
+<input class="w-full rounded-md bg-[#161A1E] border border-[#2A313A] px-3.5 py-2.5 pr-10 text-sm text-[#E6EAEF] font-mono-tabular focus:border-[#3B73E0] focus:ring-1 focus:ring-[#3B73E0] focus:outline-none" id="passphrase" type="password" value="••••••••••••••••••••"/>
+<button aria-label="Toggle passphrase visibility" class="absolute inset-y-0 right-0 px-3 flex items-center text-[#A1ACB8] hover:text-[#E6EAEF]" onclick="togglePassphrase()" type="button">
+<span class="material-symbols-outlined text-[18px]" data-icon="visibility" id="passphrase-icon">visibility</span>
+</button>
+</div>
+</div>
+</div>
+<div>
+<label class="block text-xs font-medium text-[#A1ACB8] mb-1.5" for="default-tenant">Default Tenant / Representation</label>
+<select class="w-full rounded-md bg-[#161A1E] border border-[#2A313A] px-3.5 py-2.5 text-sm text-[#E6EAEF] focus:border-[#3B73E0] focus:ring-1 focus:ring-[#3B73E0] focus:outline-none" id="default-tenant">
+<option value="C-00007">Dischi Sotterranei · C-00007 · Catalog Operator</option>
+<option value="A-00412">Marco Valeri · A-00412 · Author</option>
+<option value="E-00109">External Partner · E-00109 · Read-Only</option>
+</select>
+</div>
+<div class="pt-2">
+<button class="w-full py-2.5 px-4 rounded-md bg-[#2F66D6] hover:bg-[#3B73E0] text-[#F4F7FC] text-sm font-medium transition-colors flex items-center justify-center gap-2" type="submit">
+<span class="material-symbols-outlined text-[18px]" data-icon="lock_open">lock_open</span>
+<span>Sign In to Sovereign Session</span>
+</button>
+</div>
+</form>
+</div>
+<!-- Compact Active Session & 4-Stage Identity Status Card -->
+<div class="bg-[#1D2228] border border-[#2A313A] rounded-lg p-6">
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[#2A313A]">
+<div class="flex items-center gap-2.5">
+<span aria-hidden="true" class="w-2 h-2 rounded-full bg-[#4ADE9A]"></span>
+<span class="text-xs font-mono-tabular font-medium text-[#4ADE9A] tracking-wide">LIVE · HMAC-SHA256 · Expires 18:00 UTC</span>
+</div>
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#142B22] border border-[#1E4435] text-xs font-medium text-[#4ADE9A]">
+<span class="material-symbols-outlined text-[14px]" data-icon="verified">verified</span>
+<span>4/4 Verified · Independent Istruttoria</span>
+</div>
+</div>
+<!-- Multi-Representation Switcher Rows -->
+<div class="py-4 space-y-2">
+<p class="text-xs font-medium text-[#A1ACB8] mb-2">Active &amp; Available Representations</p>
+<div class="flex items-center justify-between px-3.5 py-2.5 rounded-md bg-[#232931] border border-[#2A313A]">
+<div class="flex items-center gap-3">
+<span aria-hidden="true" class="w-2 h-2 rounded-full bg-[#4ADE9A]"></span>
+<div>
+<p class="text-sm font-medium text-[#E6EAEF]">Dischi Sotterranei · <span class="font-mono-tabular text-xs text-[#A1ACB8]">C-00007</span></p>
+<p class="text-xs text-[#A1ACB8]">Catalog Operator · Full Settlement &amp; DDEX Authority</p>
+</div>
+</div>
+<span class="text-xs font-mono-tabular px-2 py-0.5 rounded bg-[#142B22] border border-[#1E4435] text-[#4ADE9A]">Active</span>
+</div>
+<div class="flex items-center justify-between px-3.5 py-2.5 rounded-md bg-[#161A1E] border border-[#2A313A] hover:bg-[#232931] transition-colors">
+<div class="flex items-center gap-3">
+<span aria-hidden="true" class="w-2 h-2 rounded-full bg-[#A1ACB8]/40"></span>
+<div>
+<p class="text-sm font-medium text-[#E6EAEF]">Marco Valeri · <span class="font-mono-tabular text-xs text-[#A1ACB8]">Author</span></p>
+<p class="text-xs text-[#A1ACB8]">IPI 00482910422 · Writer Share &amp; CWR Sign-Off</p>
+</div>
+</div>
+<button class="text-xs font-medium text-[#3B73E0] hover:underline" onclick="showToast('Switched representation to Marco Valeri · Author')" type="button">Switch</button>
+</div>
+<div class="flex items-center justify-between px-3.5 py-2.5 rounded-md bg-[#161A1E] border border-[#2A313A] hover:bg-[#232931] transition-colors">
+<div class="flex items-center gap-3">
+<span aria-hidden="true" class="w-2 h-2 rounded-full bg-[#A1ACB8]/40"></span>
+<div>
+<p class="text-sm font-medium text-[#E6EAEF]">External Partner · <span class="font-mono-tabular text-xs text-[#A1ACB8]">Read-Only</span></p>
+<p class="text-xs text-[#A1ACB8]">Audit Ledger &amp; Royalty Statement Inspection</p>
+</div>
+</div>
+<button class="text-xs font-medium text-[#3B73E0] hover:underline" onclick="showToast('Switched representation to External Partner · Read-Only')" type="button">Switch</button>
+</div>
+</div>
+<!-- Sign Out & Purge Session -->
+<div class="pt-4 border-t border-[#2A313A] flex items-center justify-between">
+<span class="text-xs font-mono-tabular text-[#A1ACB8]">Session ID: 9f8a-44c1-b20e</span>
+<button class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md bg-[#2D1719] border border-[#4C2327] text-xs font-medium text-[#F87171] hover:bg-[#381C1E] transition-colors" onclick="showToast('Session purged and local keys zeroed.')" type="button">
+<span class="material-symbols-outlined text-[15px]" data-icon="logout">logout</span>
+<span>Sign Out &amp; Purge Session</span>
+</button>
+</div>
+</div>
+</section>
+<!-- TAB 2: Switch Representation -->
+<section class="tab-panel hidden space-y-6" id="panel-representation">
+<div class="bg-[#1D2228] border border-[#2A313A] rounded-lg p-6 lg:p-7">
+<h2 class="font-headline text-lg font-semibold text-[#E6EAEF]">Switch Active Representation</h2>
+<p class="text-sm text-[#A1ACB8] mt-1 mb-5">Select the legal entity or rights-holder mandate for your current cryptographic session. Switching re-scopes all HMAC-SHA256 tenant keys.</p>
+<div class="space-y-3">
+<div class="p-4 rounded-lg bg-[#232931] border border-[#3B73E0] flex items-center justify-between">
+<div>
+<p class="text-sm font-semibold text-[#E6EAEF]">Dischi Sotterranei · <span class="font-mono-tabular text-xs text-[#A1ACB8]">C-00007</span></p>
+<p class="text-xs text-[#A1ACB8] mt-0.5">Catalog Operator · DDEX ERN 4.3.2 &amp; CWR v2.2</p>
+</div>
+<span class="text-xs font-mono-tabular px-2.5 py-1 rounded bg-[#142B22] border border-[#1E4435] text-[#4ADE9A]">Current</span>
+</div>
+<div class="p-4 rounded-lg bg-[#161A1E] border border-[#2A313A] flex items-center justify-between">
+<div>
+<p class="text-sm font-semibold text-[#E6EAEF]">Marco Valeri · <span class="font-mono-tabular text-xs text-[#A1ACB8]">Author</span></p>
+<p class="text-xs text-[#A1ACB8] mt-0.5">IPI 00482910422 · Mechanical &amp; Performance Splits</p>
+</div>
+<button class="px-3 py-1.5 rounded-md bg-[#2F66D6] hover:bg-[#3B73E0] text-[#F4F7FC] text-xs font-medium" onclick="showToast('Switched representation to Marco Valeri · Author')" type="button">Activate</button>
+</div>
+<div class="p-4 rounded-lg bg-[#161A1E] border border-[#2A313A] flex items-center justify-between">
+<div>
+<p class="text-sm font-semibold text-[#E6EAEF]">External Partner · <span class="font-mono-tabular text-xs text-[#A1ACB8]">Read-Only</span></p>
+<p class="text-xs text-[#A1ACB8] mt-0.5">Sub-Publisher Audit &amp; Royalty Verification</p>
+</div>
+<button class="px-3 py-1.5 rounded-md bg-[#1D2228] hover:bg-[#232931] border border-[#2A313A] text-[#E6EAEF] text-xs font-medium" onclick="showToast('Switched representation to External Partner · Read-Only')" type="button">Activate</button>
+</div>
+</div>
+</div>
+</section>
+<!-- TAB 3: 4-Stage Identity Verification -->
+<section class="tab-panel hidden space-y-6" id="panel-verification">
+<div class="bg-[#1D2228] border border-[#2A313A] rounded-lg p-6 lg:p-7">
+<div class="flex items-center justify-between mb-5">
+<div>
+<h2 class="font-headline text-lg font-semibold text-[#E6EAEF]">4-Stage Independent Istruttoria</h2>
+<p class="text-sm text-[#A1ACB8] mt-1">All four cryptographic and legal verification gates are satisfied for <span class="text-[#E6EAEF]">elena.rossi@dischisotterranei.it</span>.</p>
+</div>
+<span class="px-2.5 py-1 rounded-full bg-[#142B22] border border-[#1E4435] text-xs font-mono-tabular text-[#4ADE9A]">4 / 4 Passed</span>
+</div>
+<div class="space-y-3">
+<div class="p-3.5 rounded-md bg-[#161A1E] border border-[#2A313A] flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[#4ADE9A] text-[18px]" data-icon="check_circle">check_circle</span>
+<div>
+<p class="text-sm font-medium text-[#E6EAEF]">Stage 1 · Legal Entity &amp; Tax Registry (VAT / EORI)</p>
+<p class="text-xs font-mono-tabular text-[#A1ACB8]">Verified 2025-01-14 · IT08492010963</p>
+</div>
+</div>
+<span class="text-xs font-mono-tabular text-[#4ADE9A]">PASS</span>
+</div>
+<div class="p-3.5 rounded-md bg-[#161A1E] border border-[#2A313A] flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[#4ADE9A] text-[18px]" data-icon="check_circle">check_circle</span>
+<div>
+<p class="text-sm font-medium text-[#E6EAEF]">Stage 2 · Hardware Key &amp; Ed25519 Attestation</p>
+<p class="text-xs font-mono-tabular text-[#A1ACB8]">FIDO2 / WebAuthn · Key ID 0x7E4A</p>
+</div>
+</div>
+<span class="text-xs font-mono-tabular text-[#4ADE9A]">PASS</span>
+</div>
+<div class="p-3.5 rounded-md bg-[#161A1E] border border-[#2A313A] flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[#4ADE9A] text-[18px]" data-icon="check_circle">check_circle</span>
+<div>
+<p class="text-sm font-medium text-[#E6EAEF]">Stage 3 · CMO / PRO Mandate &amp; IPI Binding</p>
+<p class="text-xs font-mono-tabular text-[#A1ACB8]">CISAC CWR v2.2 · SIAE / SoundExchange</p>
+</div>
+</div>
+<span class="text-xs font-mono-tabular text-[#4ADE9A]">PASS</span>
+</div>
+<div class="p-3.5 rounded-md bg-[#161A1E] border border-[#2A313A] flex items-center justify-between">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[#4ADE9A] text-[18px]" data-icon="check_circle">check_circle</span>
+<div>
+<p class="text-sm font-medium text-[#E6EAEF]">Stage 4 · Independent Istruttoria Sign-Off</p>
+<p class="text-xs font-mono-tabular text-[#A1ACB8]">Fail-Closed Ledger · Block #88412</p>
+</div>
+</div>
+<span class="text-xs font-mono-tabular text-[#4ADE9A]">PASS</span>
+</div>
+</div>
+</div>
+</section>
+</div>
+</div>
+</main>
+<!-- Subtle Toast Notification -->
+<div class="fixed bottom-5 right-5 z-50 hidden items-center gap-2.5 px-4 py-2.5 rounded-lg bg-[#1D2228] border border-[#2A313A] text-xs font-medium text-[#E6EAEF]" id="toast">
+<span aria-hidden="true" class="w-2 h-2 rounded-full bg-[#4ADE9A]"></span>
+<span id="toast-msg"></span>
+</div>
+<script>
+    // Tab switching
+    const tabBtns = document.querySelectorAll('.tab-btn');
+    const tabPanels = document.querySelectorAll('.tab-panel');
+
+    tabBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        tabBtns.forEach(b => {
+          b.classList.remove('border-[#2F66D6]', 'text-[#E6EAEF]');
+          b.classList.add('border-transparent', 'text-[#A1ACB8]');
+        });
+        btn.classList.add('border-[#2F66D6]', 'text-[#E6EAEF]');
+        btn.classList.remove('border-transparent', 'text-[#A1ACB8]');
+
+        tabPanels.forEach(p => p.classList.add('hidden'));
+        document.getElementById('panel-' + target).classList.remove('hidden');
+      });
+    });
+
+    // Passphrase visibility toggle
+    function togglePassphrase() {
+      const input = document.getElementById('passphrase');
+      const icon = document.getElementById('passphrase-icon');
+      if (input.type === 'password') {
+        input.type = 'text';
+        icon.textContent = 'visibility_off';
+      } else {
+        input.type = 'password';
+        icon.textContent = 'visibility';
+      }
+    }
+
+    // Toast feedback
+    let toastTimer;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-msg').textContent = msg;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 3000);
+    }
+  </script>
+</body></html>

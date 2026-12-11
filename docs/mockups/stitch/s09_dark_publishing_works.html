@@ -1,0 +1,529 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>OMA Workstation — Publishing &amp; Works (Repertoire &amp; CWR v2.2)</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#3B73E0",
+            "background-light": "#f6f6f8",
+            "background-dark": "#121720",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+        },
+      },
+    }
+  </script>
+<style>
+    :root {
+      --bg-sidebar: #111417;
+      --bg-topbar: #191E23;
+      --bg-canvas: #161A1E;
+      --bg-card: #1D2228;
+      --bg-table-head: #232931;
+      --border-hairline: #2A313A;
+      --ink-primary: #E6EAEF;
+      --ink-secondary: #A1ACB8;
+      --ink-muted: #6E7B88;
+      --coral-mark: #FF7950;
+      --cta-cobalt: #2F66D6;
+      --emerald-text: #4ADE9A;
+      --emerald-bg: #142B22;
+      --emerald-border: #1E4435;
+      --amber-text: #F0B44A;
+      --amber-bg: #2C2314;
+      --amber-border: #4A381D;
+      --danger-text: #F87171;
+      --danger-bg: #2D1719;
+      --danger-border: #4C2327;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--bg-canvas);
+      color: var(--ink-primary);
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    h1, h2, h3, .font-heading {
+      font-family: 'DM Sans', 'Public Sans', sans-serif;
+    }
+
+    .font-mono-tabular {
+      font-family: 'IBM Plex Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      user-select: none;
+    }
+
+    /* Custom subtle scrollbar for low-fatigue reading */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: var(--bg-canvas);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2A313A;
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3A434F;
+    }
+  </style>
+<style>table button, header button { white-space: nowrap; }</style>
+</head>
+<body class="min-h-screen flex bg-background-dark" style="background-color: var(--bg-canvas); color: var(--ink-primary);">
+<!-- Left Sidebar (#111417, 220px) -->
+<aside class="fixed left-0 top-0 z-50 flex flex-col w-[220px] h-screen py-5 px-4 select-none" style="background-color: var(--bg-sidebar); border-right: 1px solid var(--border-hairline);">
+<!-- Brand Anchor -->
+<div class="px-2 mb-7">
+<div class="flex items-center gap-2">
+<span class="font-heading text-xl font-bold tracking-tight" style="color: var(--ink-primary);">OMA</span>
+<span class="inline-block w-1.5 h-1.5 rounded-[1px]" style="background-color: var(--coral-mark);"></span>
+</div>
+<p class="text-[11px] font-medium tracking-wide mt-0.5" style="color: var(--ink-muted);">Omni Music Admin</p>
+</div>
+<!-- 8 Navigation Items -->
+<nav aria-label="Main Navigation" class="flex-1 flex flex-col gap-1">
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 hover:bg-[#1A1F24]" href="#" style="color: var(--ink-secondary);">
+<span class="material-symbols-outlined text-[18px]">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 hover:bg-[#1A1F24]" href="#" style="color: var(--ink-secondary);">
+<span class="material-symbols-outlined text-[18px]">album</span>
+<span>Catalog</span>
+</a>
+<!-- Active: Publishing -->
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-semibold transition-colors duration-150" href="#" style="background-color: #1D2228; color: var(--ink-primary); border: 1px solid var(--border-hairline);">
+<span class="material-symbols-outlined text-[18px] text-primary" style="font-variation-settings: 'FILL' 1;">library_music</span>
+<span>Publishing</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 hover:bg-[#1A1F24]" href="#" style="color: var(--ink-secondary);">
+<span class="material-symbols-outlined text-[18px]">inventory_2</span>
+<span>ZAV Packages</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 hover:bg-[#1A1F24]" href="#" style="color: var(--ink-secondary);">
+<span class="material-symbols-outlined text-[18px]">gavel</span>
+<span>Agreements</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 hover:bg-[#1A1F24]" href="#" style="color: var(--ink-secondary);">
+<span class="material-symbols-outlined text-[18px]">report_problem</span>
+<span>Disputes</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 hover:bg-[#1A1F24]" href="#" style="color: var(--ink-secondary);">
+<span class="material-symbols-outlined text-[18px]">payments</span>
+<span>Royalties</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium transition-colors duration-150 hover:bg-[#1A1F24]" href="#" style="color: var(--ink-secondary);">
+<span class="material-symbols-outlined text-[18px]">settings</span>
+<span>Operations</span>
+</a>
+</nav>
+<!-- Bottom System Status -->
+<div class="pt-4 mt-4 px-2" style="border-top: 1px solid var(--border-hairline);">
+<div class="flex items-center justify-between text-[11px]" style="color: var(--ink-muted);">
+<span>CWR Engine</span>
+<span class="font-mono-tabular" style="color: var(--emerald-text);">v2.2 · OK</span>
+</div>
+</div>
+</aside>
+<!-- Main Workspace Wrapper -->
+<div class="flex-1 flex flex-col min-w-0 pl-[220px]">
+<!-- Top Bar (#191E23) -->
+<header class="sticky top-0 z-40 flex items-center justify-between h-16 px-7" style="background-color: var(--bg-topbar); border-bottom: 1px solid var(--border-hairline);">
+<!-- Spacious Search Input -->
+<div class="relative w-full max-w-[420px]">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[18px]" style="color: var(--ink-muted);">search</span>
+<input class="w-full h-9 pl-9 pr-4 rounded-lg text-[13px] focus:outline-none focus:ring-1 focus:ring-primary transition-colors" id="workSearchInput" placeholder="Search ISWC, work title, writer, IPI..." style="background-color: #13171B; border: 1px solid var(--border-hairline); color: var(--ink-primary);" type="text"/>
+</div>
+<!-- Right Controls -->
+<div class="flex items-center gap-4 shrink-0">
+<div class="hidden xl:flex items-center gap-2 text-[12px] whitespace-nowrap" style="color: var(--ink-secondary);">
+<span class="font-medium" style="color: var(--ink-primary);">Dischi Sotterranei</span>
+<span style="color: var(--ink-muted);">·</span>
+<span class="font-mono-tabular">C-00007</span>
+</div>
+<div class="h-4 w-[1px] hidden xl:block" style="background-color: var(--border-hairline);"></div>
+<div class="hidden lg:flex items-center gap-2 text-[12px] whitespace-nowrap" style="color: var(--ink-secondary);">
+<span>Elena Rossi</span>
+<span style="color: var(--ink-muted);">·</span>
+<span>Operator</span>
+</div>
+<!-- Compact Soft Dark Toggle Pill -->
+<button class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium transition-colors cursor-pointer" id="softDarkToggle" style="background-color: #1D2228; border: 1px solid var(--border-hairline); color: var(--ink-secondary);" title="Soft Dark (Low-Fatigue Reading) Active" type="button">
+<span class="w-2 h-2 rounded-full" style="background-color: var(--emerald-text);"></span>
+<span>Soft Dark</span>
+</button>
+<!-- Primary Cobalt CTA -->
+<button class="inline-flex items-center gap-1.5 h-9 px-4 rounded-lg text-[13px] font-medium transition-colors cursor-pointer hover:bg-primary" style="background-color: var(--cta-cobalt); color: #F4F7FC;" type="button">
+<span>+ Register Work</span>
+</button>
+</div>
+</header>
+<!-- Main Canvas (#161A1E) -->
+<main class="flex-1 px-7 py-7 max-w-[1440px] w-full mx-auto flex flex-col gap-6">
+<!-- 1. Page Header -->
+<section class="flex flex-wrap items-end justify-between gap-4">
+<div>
+<h1 class="font-heading text-[24px] font-semibold tracking-tight" style="color: var(--ink-primary);">
+            Publishing Repertoire &amp; CWR v2.2
+          </h1>
+<p class="text-[13px] mt-1" style="color: var(--ink-secondary);">
+            Authoritative musical works registry, writer/publisher IPI splits, and CISAC CWR v2.2 acknowledgement verification.
+          </p>
+</div>
+<button class="inline-flex items-center gap-2 h-9 px-3.5 rounded-lg text-[13px] font-medium transition-colors cursor-pointer hover:bg-[#232931]" style="background-color: var(--bg-card); border: 1px solid var(--border-hairline); color: var(--ink-primary);" type="button">
+<span class="material-symbols-outlined text-[17px]" style="color: var(--ink-secondary);">upload_file</span>
+<span>Import CWR ACK</span>
+</button>
+</section>
+<!-- 2. 4 Aligned Stacked KPI Cards -->
+<section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+<!-- KPI 1 -->
+<div class="flex flex-col justify-between p-5 rounded-lg min-h-[112px]" style="background-color: var(--bg-card); border: 1px solid var(--border-hairline);">
+<span class="text-[12px] font-medium" style="color: var(--ink-secondary);">Registered Works</span>
+<div class="flex items-baseline justify-between mt-3">
+<span class="font-mono-tabular text-[24px] font-semibold tracking-tight" style="color: var(--ink-primary);">10,059</span>
+<span class="text-[11px] font-mono-tabular" style="color: var(--emerald-text);">+42 this mo</span>
+</div>
+</div>
+<!-- KPI 2 -->
+<div class="flex flex-col justify-between p-5 rounded-lg min-h-[112px]" style="background-color: var(--bg-card); border: 1px solid var(--border-hairline);">
+<span class="text-[12px] font-medium" style="color: var(--ink-secondary);">CWR v2.2 Confirmed</span>
+<div class="flex items-baseline justify-between mt-3">
+<span class="font-mono-tabular text-[24px] font-semibold tracking-tight" style="color: var(--ink-primary);">98.4%</span>
+<span class="text-[12px] font-medium" style="color: var(--ink-secondary);">SIAE / GEMA</span>
+</div>
+</div>
+<!-- KPI 3 -->
+<div class="flex flex-col justify-between p-5 rounded-lg min-h-[112px]" style="background-color: var(--bg-card); border: 1px solid var(--border-hairline);">
+<span class="text-[12px] font-medium" style="color: var(--ink-secondary);">Quarantined ACK Lines</span>
+<div class="flex items-baseline justify-between mt-3">
+<span class="font-mono-tabular text-[24px] font-semibold tracking-tight" style="color: var(--amber-text);">2</span>
+<span class="text-[12px] font-medium" style="color: var(--ink-secondary);">0 DB Mutations</span>
+</div>
+</div>
+<!-- KPI 4 -->
+<div class="flex flex-col justify-between p-5 rounded-lg min-h-[112px]" style="background-color: var(--bg-card); border: 1px solid var(--border-hairline);">
+<span class="text-[12px] font-medium" style="color: var(--ink-secondary);">Linked Recordings</span>
+<div class="flex items-baseline justify-between mt-3">
+<span class="font-mono-tabular text-[24px] font-semibold tracking-tight" style="color: var(--ink-primary);">13,083</span>
+<span class="text-[11px] font-mono-tabular" style="color: var(--ink-muted);">ISRC mapped</span>
+</div>
+</div>
+</section>
+<!-- 3. Filter Chips -->
+<section class="flex flex-wrap items-center justify-between gap-3">
+<div class="flex flex-wrap items-center gap-2" id="filterChips">
+<button class="filter-chip active px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer" data-filter="all" style="background-color: #2F66D6; color: #F4F7FC; border: 1px solid #3B73E0;" type="button">
+            All Works
+          </button>
+<button class="filter-chip px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer hover:bg-[#232931]" data-filter="siae" style="background-color: var(--bg-card); color: var(--ink-secondary); border: 1px solid var(--border-hairline);" type="button">
+            SIAE Confirmed
+          </button>
+<button class="filter-chip px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer hover:bg-[#232931]" data-filter="gema" style="background-color: var(--bg-card); color: var(--ink-secondary); border: 1px solid var(--border-hairline);" type="button">
+            GEMA Confirmed
+          </button>
+<button class="filter-chip px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer hover:bg-[#232931]" data-filter="pending" style="background-color: var(--bg-card); color: var(--ink-secondary); border: 1px solid var(--border-hairline);" type="button">
+            Pending ISWC
+          </button>
+<button class="filter-chip px-3 py-1.5 rounded-full text-[12px] font-medium transition-colors cursor-pointer hover:bg-[#232931]" data-filter="quarantined" style="background-color: var(--bg-card); color: var(--ink-secondary); border: 1px solid var(--border-hairline);" type="button">
+            ACK Quarantined
+          </button>
+</div>
+<span class="text-[12px] font-mono-tabular" id="visibleCount" style="color: var(--ink-muted);">Showing 5 of 10,059 works</span>
+</section>
+<!-- 4. Clean Breathable Works Table -->
+<section class="rounded-lg overflow-hidden" style="background-color: var(--bg-card); border: 1px solid var(--border-hairline);">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr style="background-color: var(--bg-table-head); border-bottom: 1px solid var(--border-hairline);">
+<th class="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider" style="color: var(--ink-secondary);">Work Title &amp; Alternate Titles</th>
+<th class="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider" style="color: var(--ink-secondary);">ISWC</th>
+<th class="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider" style="color: var(--ink-secondary);">Writers &amp; IPI Codes</th>
+<th class="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-right" style="color: var(--ink-secondary);">Linked Recordings</th>
+<th class="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider" style="color: var(--ink-secondary);">Society Status</th>
+<th class="py-3 px-4 text-[11px] font-semibold uppercase tracking-wider text-right" style="color: var(--ink-secondary);">Action</th>
+</tr>
+</thead>
+<tbody class="divide-y" id="worksTableBody" style="border-color: var(--border-hairline);">
+<!-- Row 1 -->
+<tr class="work-row transition-colors hover:bg-[#222830]" data-tags="siae gema">
+<td class="py-3.5 px-4 align-top">
+<div class="font-medium text-[13.5px]" style="color: var(--ink-primary);">Notturno Milanese</div>
+<div class="text-[12px] mt-0.5" style="color: var(--ink-muted);">Alt: Midnight in Milan (Club Dub)</div>
+</td>
+<td class="py-3.5 px-4 align-top whitespace-nowrap">
+<span class="font-mono-tabular text-[12.5px]" style="color: var(--ink-primary);">T-304.882.910-4</span>
+</td>
+<td class="py-3.5 px-4 align-top min-w-[230px]">
+<div class="flex items-center justify-between text-[12px]">
+<span style="color: var(--ink-primary);">L. Ferretti <span class="font-mono-tabular" style="color: var(--ink-muted);">(00482910311)</span></span>
+<span class="font-mono-tabular text-[11px]" style="color: var(--ink-secondary);">50/50 P·M</span>
+</div>
+<div class="flex items-center justify-between text-[12px] mt-0.5">
+<span style="color: var(--ink-primary);">M. Conti <span class="font-mono-tabular" style="color: var(--ink-muted);">(00619384722)</span></span>
+<span class="font-mono-tabular text-[11px]" style="color: var(--ink-secondary);">50/50 P·M</span>
+</div>
+<!-- Stacked 100% split mini-bar -->
+<div class="w-full h-1.5 rounded-full overflow-hidden flex mt-2" style="background-color: #161A1E;">
+<div class="h-full" style="width: 50%; background-color: #3B73E0;"></div>
+<div class="h-full" style="width: 50%; background-color: #4ADE9A;"></div>
+</div>
+</td>
+<td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
+<span class="font-mono-tabular text-[13px]" style="color: var(--ink-primary);">4</span>
+</td>
+<td class="py-3.5 px-4 align-top whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium" style="background-color: var(--emerald-bg); color: var(--emerald-text); border: 1px solid var(--emerald-border);">
+                    SIAE · GEMA Confirmed
+                  </span>
+</td>
+<td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
+<button class="inspect-btn px-2.5 py-1 rounded text-[12px] font-medium transition-colors cursor-pointer hover:bg-[#2A313A]" style="background-color: #161A1E; color: var(--ink-primary); border: 1px solid var(--border-hairline);" type="button">
+                    Inspect
+                  </button>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="work-row transition-colors hover:bg-[#222830]" data-tags="siae">
+<td class="py-3.5 px-4 align-top">
+<div class="font-medium text-[13.5px]" style="color: var(--ink-primary);">Sottozero (Extended Mix)</div>
+<div class="text-[12px] mt-0.5" style="color: var(--ink-muted);">Alt: Sottozero Radio Edit</div>
+</td>
+<td class="py-3.5 px-4 align-top whitespace-nowrap">
+<span class="font-mono-tabular text-[12.5px]" style="color: var(--ink-primary);">T-912.440.118-2</span>
+</td>
+<td class="py-3.5 px-4 align-top min-w-[230px]">
+<div class="flex items-center justify-between text-[12px]">
+<span style="color: var(--ink-primary);">G. Bellini <span class="font-mono-tabular" style="color: var(--ink-muted);">(00511209481)</span></span>
+<span class="font-mono-tabular text-[11px]" style="color: var(--ink-secondary);">100/100 P·M</span>
+</div>
+<div class="w-full h-1.5 rounded-full overflow-hidden flex mt-2" style="background-color: #161A1E;">
+<div class="h-full" style="width: 100%; background-color: #3B73E0;"></div>
+</div>
+</td>
+<td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
+<span class="font-mono-tabular text-[13px]" style="color: var(--ink-primary);">2</span>
+</td>
+<td class="py-3.5 px-4 align-top whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium" style="background-color: var(--emerald-bg); color: var(--emerald-text); border: 1px solid var(--emerald-border);">
+                    SIAE Confirmed
+                  </span>
+</td>
+<td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
+<button class="inspect-btn px-2.5 py-1 rounded text-[12px] font-medium transition-colors cursor-pointer hover:bg-[#2A313A]" style="background-color: #161A1E; color: var(--ink-primary); border: 1px solid var(--border-hairline);" type="button">
+                    Inspect
+                  </button>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="work-row transition-colors hover:bg-[#222830]" data-tags="quarantined">
+<td class="py-3.5 px-4 align-top">
+<div class="font-medium text-[13.5px]" style="color: var(--ink-primary);">Vetro &amp; Cemento</div>
+<div class="text-[12px] mt-0.5" style="color: var(--ink-muted);">Alt: Glass &amp; Concrete</div>
+</td>
+<td class="py-3.5 px-4 align-top whitespace-nowrap">
+<span class="font-mono-tabular text-[12.5px]" style="color: var(--ink-primary);">T-071.339.804-9</span>
+</td>
+<td class="py-3.5 px-4 align-top min-w-[230px]">
+<div class="flex items-center justify-between text-[12px]">
+<span style="color: var(--ink-primary);">A. Marchetti <span class="font-mono-tabular" style="color: var(--ink-muted);">(00782311004)</span></span>
+<span class="font-mono-tabular text-[11px]" style="color: var(--ink-secondary);">60/60 P·M</span>
+</div>
+<div class="flex items-center justify-between text-[12px] mt-0.5">
+<span style="color: var(--ink-primary);">K. Weber <span class="font-mono-tabular" style="color: var(--ink-muted);">(00394812290)</span></span>
+<span class="font-mono-tabular text-[11px]" style="color: var(--ink-secondary);">40/40 P·M</span>
+</div>
+<div class="w-full h-1.5 rounded-full overflow-hidden flex mt-2" style="background-color: #161A1E;">
+<div class="h-full" style="width: 60%; background-color: #3B73E0;"></div>
+<div class="h-full" style="width: 40%; background-color: #4ADE9A;"></div>
+</div>
+</td>
+<td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
+<span class="font-mono-tabular text-[13px]" style="color: var(--ink-primary);">3</span>
+</td>
+<td class="py-3.5 px-4 align-top whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium" style="background-color: var(--amber-bg); color: var(--amber-text); border: 1px solid var(--amber-border);">
+                    ACK Quarantined · IPI Mismatch
+                  </span>
+</td>
+<td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
+<button class="inspect-btn px-2.5 py-1 rounded text-[12px] font-medium transition-colors cursor-pointer hover:bg-[#2A313A]" style="background-color: #161A1E; color: var(--ink-primary); border: 1px solid var(--border-hairline);" type="button">
+                    Inspect
+                  </button>
+</td>
+</tr>
+<!-- Row 4 -->
+<tr class="work-row transition-colors hover:bg-[#222830]" data-tags="gema">
+<td class="py-3.5 px-4 align-top">
+<div class="font-medium text-[13.5px]" style="color: var(--ink-primary);">Kaltes Licht</div>
+<div class="text-[12px] mt-0.5" style="color: var(--ink-muted);">Alt: Cold Light (Berlin Dub)</div>
+</td>
+<td class="py-3.5 px-4 align-top whitespace-nowrap">
+<span class="font-mono-tabular text-[12.5px]" style="color: var(--ink-primary);">T-805.119.442-1</span>
+</td>
+<td class="py-3.5 px-4 align-top min-w-[230px]">
+<div class="flex items-center justify-between text-[12px]">
+<span style="color: var(--ink-primary);">H. Richter <span class="font-mono-tabular" style="color: var(--ink-muted);">(00291048573)</span></span>
+<span class="font-mono-tabular text-[11px]" style="color: var(--ink-secondary);">75/75 P·M</span>
+</div>
+<div class="flex items-center justify-between text-[12px] mt-0.5">
+<span style="color: var(--ink-primary);">S. De Luca <span class="font-mono-tabular" style="color: var(--ink-muted);">(00819203411)</span></span>
+<span class="font-mono-tabular text-[11px]" style="color: var(--ink-secondary);">25/25 P·M</span>
+</div>
+<div class="w-full h-1.5 rounded-full overflow-hidden flex mt-2" style="background-color: #161A1E;">
+<div class="h-full" style="width: 75%; background-color: #3B73E0;"></div>
+<div class="h-full" style="width: 25%; background-color: #4ADE9A;"></div>
+</div>
+</td>
+<td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
+<span class="font-mono-tabular text-[13px]" style="color: var(--ink-primary);">5</span>
+</td>
+<td class="py-3.5 px-4 align-top whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium" style="background-color: var(--emerald-bg); color: var(--emerald-text); border: 1px solid var(--emerald-border);">
+                    GEMA Confirmed
+                  </span>
+</td>
+<td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
+<button class="inspect-btn px-2.5 py-1 rounded text-[12px] font-medium transition-colors cursor-pointer hover:bg-[#2A313A]" style="background-color: #161A1E; color: var(--ink-primary); border: 1px solid var(--border-hairline);" type="button">
+                    Inspect
+                  </button>
+</td>
+</tr>
+<!-- Row 5 -->
+<tr class="work-row transition-colors hover:bg-[#222830]" data-tags="pending">
+<td class="py-3.5 px-4 align-top">
+<div class="font-medium text-[13.5px]" style="color: var(--ink-primary);">Orbita Solare</div>
+<div class="text-[12px] mt-0.5" style="color: var(--ink-muted);">Alt: Solar Orbit (Instrumental)</div>
+</td>
+<td class="py-3.5 px-4 align-top whitespace-nowrap">
+<span class="font-mono-tabular text-[12.5px]" style="color: var(--ink-muted);">PENDING-ISWC</span>
+</td>
+<td class="py-3.5 px-4 align-top min-w-[230px]">
+<div class="flex items-center justify-between text-[12px]">
+<span style="color: var(--ink-primary);">F. Rinaldi <span class="font-mono-tabular" style="color: var(--ink-muted);">(00910293847)</span></span>
+<span class="font-mono-tabular text-[11px]" style="color: var(--ink-secondary);">50/50 P·M</span>
+</div>
+<div class="flex items-center justify-between text-[12px] mt-0.5">
+<span style="color: var(--ink-primary);">E. Rossi <span class="font-mono-tabular" style="color: var(--ink-muted);">(00665544332)</span></span>
+<span class="font-mono-tabular text-[11px]" style="color: var(--ink-secondary);">50/50 P·M</span>
+</div>
+<div class="w-full h-1.5 rounded-full overflow-hidden flex mt-2" style="background-color: #161A1E;">
+<div class="h-full" style="width: 50%; background-color: #3B73E0;"></div>
+<div class="h-full" style="width: 50%; background-color: #4ADE9A;"></div>
+</div>
+</td>
+<td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
+<span class="font-mono-tabular text-[13px]" style="color: var(--ink-primary);">1</span>
+</td>
+<td class="py-3.5 px-4 align-top whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-medium" style="background-color: var(--amber-bg); color: var(--amber-text); border: 1px solid var(--amber-border);">
+                    Pending ISWC · CWR Sent
+                  </span>
+</td>
+<td class="py-3.5 px-4 align-top text-right whitespace-nowrap">
+<button class="inspect-btn px-2.5 py-1 rounded text-[12px] font-medium transition-colors cursor-pointer hover:bg-[#2A313A]" style="background-color: #161A1E; color: var(--ink-primary); border: 1px solid var(--border-hairline);" type="button">
+                    Inspect
+                  </button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<!-- 5. Bottom Compact Card: Latest CISAC CWR v2.2 Batch & ACK Monitor -->
+<section class="flex flex-wrap items-center justify-between gap-4 px-5 py-4 rounded-lg" style="background-color: var(--bg-card); border: 1px solid var(--border-hairline);">
+<div class="flex flex-wrap items-center gap-x-6 gap-y-2">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[18px]" style="color: var(--ink-secondary);">verified_user</span>
+<span class="font-heading text-[13.5px] font-semibold" style="color: var(--ink-primary);">Latest CISAC CWR v2.2 Batch &amp; ACK Monitor</span>
+</div>
+<div class="flex items-center gap-2 text-[12px]">
+<span style="color: var(--ink-muted);">Batch ID:</span>
+<span class="font-mono-tabular" style="color: var(--ink-primary);">CW260007_048.V22</span>
+</div>
+<div class="flex items-center gap-2 text-[12px]">
+<span style="color: var(--ink-muted);">SHA-256:</span>
+<span class="font-mono-tabular" style="color: var(--ink-secondary);">e3b0c44298fc1c149afbf4c8996fb924</span>
+</div>
+</div>
+<span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-[11px] font-medium" style="background-color: var(--emerald-bg); color: var(--emerald-text); border: 1px solid var(--emerald-border);">
+<span class="w-1.5 h-1.5 rounded-full" style="background-color: var(--emerald-text);"></span>
+          0 DB Mutations · Quarantine Guard Active
+        </span>
+</section>
+</main>
+</div>
+<!-- Lightweight Vanilla JS for Filter Chips & Search -->
+<script>
+    (function () {
+      const searchInput = document.getElementById('workSearchInput');
+      const filterChips = document.querySelectorAll('.filter-chip');
+      const rows = document.querySelectorAll('.work-row');
+      const visibleCountEl = document.getElementById('visibleCount');
+      let activeFilter = 'all';
+
+      function applyFilters() {
+        const query = (searchInput.value || '').trim().toLowerCase();
+        let shown = 0;
+
+        rows.forEach((row) => {
+          const tags = row.getAttribute('data-tags') || '';
+          const text = row.innerText.toLowerCase();
+          const matchesFilter = activeFilter === 'all' || tags.split(' ').includes(activeFilter);
+          const matchesQuery = !query || text.includes(query);
+
+          if (matchesFilter && matchesQuery) {
+            row.style.display = '';
+            shown++;
+          } else {
+            row.style.display = 'none';
+          }
+        });
+
+        visibleCountEl.textContent = `Showing ${shown} of 10,059 works`;
+      }
+
+      filterChips.forEach((chip) => {
+        chip.addEventListener('click', () => {
+          activeFilter = chip.getAttribute('data-filter');
+          filterChips.forEach((c) => {
+            c.style.backgroundColor = 'var(--bg-card)';
+            c.style.color = 'var(--ink-secondary)';
+            c.style.borderColor = 'var(--border-hairline)';
+          });
+          chip.style.backgroundColor = '#2F66D6';
+          chip.style.color = '#F4F7FC';
+          chip.style.borderColor = '#3B73E0';
+          applyFilters();
+        });
+      });
+
+      searchInput.addEventListener('input', applyFilters);
+    })();
+  </script>
+</body></html>

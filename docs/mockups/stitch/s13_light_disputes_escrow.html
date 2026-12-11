@@ -1,0 +1,548 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>OMA Workstation · Disputes · Neutral Resolution Room &amp; Ledger Adjustments</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "on-primary": "#ffffff",
+            "secondary-container": "#82f5c1",
+            "on-primary-container": "#cad3ff",
+            "on-tertiary-fixed-variant": "#862300",
+            "on-tertiary": "#ffffff",
+            "primary": "#0037b0",
+            "surface-tint": "#2151da",
+            "on-error": "#ffffff",
+            "on-primary-fixed-variant": "#0039b5",
+            "background": "#f7faf6",
+            "on-surface-variant": "#434655",
+            "error-container": "#ffdad6",
+            "primary-fixed-dim": "#b7c4ff",
+            "surface-container-lowest": "#ffffff",
+            "error": "#ba1a1a",
+            "primary-container": "#1d4ed8",
+            "inverse-primary": "#b7c4ff",
+            "surface-container": "#ecefeb",
+            "tertiary-container": "#a43713",
+            "on-primary-fixed": "#001551",
+            "surface-container-high": "#e6e9e5",
+            "on-error-container": "#93000a",
+            "on-tertiary-container": "#ffc9b9",
+            "on-secondary-fixed-variant": "#005137",
+            "on-surface": "#181c1a",
+            "secondary-fixed": "#85f8c4",
+            "on-secondary": "#ffffff",
+            "on-background": "#181c1a",
+            "surface": "#f7faf6",
+            "tertiary": "#822200",
+            "surface-container-highest": "#e0e3df",
+            "tertiary-fixed-dim": "#ffb59f",
+            "surface-dim": "#d8dbd7",
+            "tertiary-fixed": "#ffdbd1",
+            "surface-container-low": "#f1f4f0",
+            "on-secondary-fixed": "#002114",
+            "inverse-surface": "#2d312f",
+            "surface-bright": "#f7faf6",
+            "outline-variant": "#c4c5d7",
+            "primary-fixed": "#dce1ff",
+            "inverse-on-surface": "#eef2ee",
+            "on-tertiary-fixed": "#3a0a00",
+            "surface-variant": "#e0e3df",
+            "outline": "#747686",
+            "secondary-fixed-dim": "#68dba9",
+            "on-secondary-container": "#00714e",
+            "secondary": "#006c4a"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "gutter": "1.25rem",
+            "space-xs": "0.25rem",
+            "space-lg": "1.5rem",
+            "space-md": "1rem",
+            "margin": "2rem",
+            "space-xl": "2rem",
+            "space-sm": "0.5rem"
+          },
+          "fontFamily": {
+            "headline-sm": ["DM Sans"],
+            "mono-sm": ["IBM Plex Mono"],
+            "label-sm": ["Inter"],
+            "headline-lg-mobile": ["DM Sans"],
+            "body-lg": ["Inter"],
+            "label-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "mono-md": ["IBM Plex Mono"],
+            "title-md": ["DM Sans"],
+            "headline-md": ["DM Sans"],
+            "headline-lg": ["DM Sans"],
+            "body-md": ["Inter"]
+          },
+          "fontSize": {
+            "headline-sm": ["18px", { "lineHeight": "26px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "title-md": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 18px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+<style>table button, header button { white-space: nowrap; }</style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- Left Dark Sidebar Rail -->
+<aside class="fixed left-0 top-0 z-50 flex flex-col w-60 h-screen py-space-md px-space-md bg-inverse-surface text-inverse-on-surface border-r border-outline-variant/20 transition-transform duration-200 -translate-x-full lg:translate-x-0" id="sidebar">
+<!-- Brand Header -->
+<div class="flex items-center justify-between px-space-sm pb-space-lg">
+<div class="flex flex-col">
+<div class="flex items-center gap-space-xs">
+<span class="font-headline-sm text-headline-sm font-semibold tracking-tight text-inverse-on-surface">OMA</span>
+<span class="w-2 h-2 rounded-DEFAULT bg-tertiary-container inline-block"></span>
+</div>
+<span class="font-body-sm text-body-sm text-outline-variant">Omni Music Admin</span>
+</div>
+<button class="lg:hidden text-outline-variant hover:text-inverse-on-surface p-1 rounded-lg" id="close-sidebar-btn">
+<span class="material-symbols-outlined" data-icon="close">close</span>
+</button>
+</div>
+<!-- Navigation Links -->
+<nav class="flex-1 flex flex-col gap-1 overflow-y-auto">
+<a class="flex items-center gap-3 px-space-sm py-2 rounded-lg font-label-md text-label-md text-outline-variant hover:text-inverse-on-surface hover:bg-on-surface/40 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-3 px-space-sm py-2 rounded-lg font-label-md text-label-md text-outline-variant hover:text-inverse-on-surface hover:bg-on-surface/40 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="album">album</span>
+<span>Catalog</span>
+</a>
+<a class="flex items-center gap-3 px-space-sm py-2 rounded-lg font-label-md text-label-md text-outline-variant hover:text-inverse-on-surface hover:bg-on-surface/40 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="music_note">music_note</span>
+<span>Publishing</span>
+</a>
+<a class="flex items-center gap-3 px-space-sm py-2 rounded-lg font-label-md text-label-md text-outline-variant hover:text-inverse-on-surface hover:bg-on-surface/40 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="inventory_2">inventory_2</span>
+<span>ZAV Packages</span>
+</a>
+<a class="flex items-center gap-3 px-space-sm py-2 rounded-lg font-label-md text-label-md text-outline-variant hover:text-inverse-on-surface hover:bg-on-surface/40 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="description">description</span>
+<span>Agreements</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 px-space-sm py-2 rounded-lg font-label-md text-label-md text-inverse-on-surface font-semibold bg-on-surface/60 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-tertiary-fixed-dim" data-icon="gavel">gavel</span>
+<span>Disputes</span>
+</a>
+<a class="flex items-center gap-3 px-space-sm py-2 rounded-lg font-label-md text-label-md text-outline-variant hover:text-inverse-on-surface hover:bg-on-surface/40 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="payments">payments</span>
+<span>Royalties</span>
+</a>
+<a class="flex items-center gap-3 px-space-sm py-2 rounded-lg font-label-md text-label-md text-outline-variant hover:text-inverse-on-surface hover:bg-on-surface/40 transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span>Operations</span>
+</a>
+</nav>
+<!-- Bottom Ledger Sync Status -->
+<div class="pt-space-md mt-space-md border-t border-outline/30 px-space-sm">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-secondary-fixed-dim"></span>
+<span class="font-label-md text-label-md text-outline-variant">Ledger Sync · Verified</span>
+</div>
+</div>
+</aside>
+<!-- Main Workspace Wrapper -->
+<div class="lg:pl-60 min-h-screen flex flex-col">
+<!-- Sticky White Top Bar (No border-b per Shell Border Ban; uses subtle shadow) -->
+<header class="sticky top-0 z-40 flex items-center justify-between w-full h-16 px-space-lg bg-surface-container-lowest shadow-sm">
+<div class="flex items-center gap-space-md flex-1 max-w-xl">
+<button class="lg:hidden p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low" id="open-sidebar-btn">
+<span class="material-symbols-outlined" data-icon="menu">menu</span>
+</button>
+<div class="relative w-full max-w-md">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-outline" data-icon="search">search</span>
+<input class="w-full h-9 pl-9 pr-3 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 transition-colors" placeholder="Search cases, ISRC, IPI, or claimants..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-space-sm sm:gap-space-md">
+<!-- Label / Imprint Selector -->
+<button class="hidden md:flex items-center gap-2 h-9 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg font-label-md text-label-md text-on-surface hover:bg-surface-container-low transition-colors">
+<span>Dischi Sotterranei · C-00007</span>
+<span class="material-symbols-outlined text-outline" data-icon="expand_more">expand_more</span>
+</button>
+<!-- Operator Badge -->
+<div class="hidden sm:flex items-center gap-2 h-9 px-3 bg-surface-container-low rounded-lg border border-outline-variant/60">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+<span class="font-label-md text-label-md text-on-surface-variant">Elena Rossi · Operator</span>
+</div>
+<!-- Compact Light/Dark Toggle -->
+<button class="flex items-center justify-center w-9 h-9 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low transition-colors" id="theme-toggle" title="Toggle Light/Dark Mode">
+<span class="material-symbols-outlined" data-icon="light_mode">light_mode</span>
+</button>
+<!-- Primary Action -->
+<button class="flex items-center gap-1.5 h-9 px-3.5 bg-primary-container text-on-primary rounded-lg font-label-md text-label-md hover:bg-primary transition-colors shadow-xs">
+<span>+ Open Dispute Room</span>
+</button>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 px-space-md sm:px-space-xl py-space-lg max-w-[1440px] w-full mx-auto space-y-space-lg">
+<!-- 1. Page Header -->
+<section class="flex flex-col md:flex-row md:items-start md:justify-between gap-space-md">
+<div class="space-y-1.5">
+<div class="flex flex-wrap items-center gap-space-sm">
+<h1 class="font-headline-md text-headline-md text-on-surface tracking-tight">Dispute Room · Case #DSP-09 (France · Publishing Performing 15%)</h1>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-lg bg-surface-container-low border border-outline-variant font-label-md text-label-md text-on-surface-variant">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container"></span>
+              Surgical Escrow Active
+            </span>
+</div>
+<p class="font-mono-md text-mono-md text-on-surface-variant">
+            Work: Notturno Adriatico · ISWC T-928.441.019-2 · Territory: FR (SACEM)
+          </p>
+</div>
+<div class="flex items-center gap-space-sm shrink-0">
+<button class="h-9 px-4 bg-surface-container-lowest border border-outline-variant rounded-lg font-label-md text-label-md text-on-surface hover:bg-surface-container-low transition-colors">
+            Submit Counterproposal
+          </button>
+</div>
+</section>
+<!-- 2. Calm Light-Amber Surgical Isolation Banner -->
+<section class="flex items-start gap-3 p-space-md rounded-xl bg-tertiary-fixed/40 border border-tertiary-fixed-dim text-on-tertiary-fixed">
+<span class="material-symbols-outlined text-tertiary mt-0.5 shrink-0" data-icon="shield_lock">shield_lock</span>
+<p class="font-body-sm text-body-sm leading-relaxed">
+<strong class="font-semibold">Surgical Escrow Isolation:</strong> Only the contested 15% performing share in France is quarantined in escrow. Italy, DACH, and 85% uncontested shares continue distributing without interruption.
+        </p>
+</section>
+<!-- 3. 2-Column Workspace (12-column grid: 7 cols left / 5 cols right) -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter items-start">
+<!-- Left Column (7 cols) -->
+<div class="lg:col-span-7 space-y-space-lg">
+<!-- a) Split Proposal Comparison (Current vs Proposal v2) -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
+<div class="flex items-center justify-between px-space-lg py-space-md border-b border-outline-variant">
+<div>
+<h2 class="font-title-md text-title-md text-on-surface">Split Proposal Comparison (Current vs Proposal v2)</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Basis Points allocation (10,000 bps = 100.00%)</p>
+</div>
+<span class="font-mono-sm text-mono-sm px-2.5 py-1 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface-variant">
+                10,000 bps = 100.00%
+              </span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant">
+<th class="py-2.5 px-space-lg font-label-sm text-label-sm text-on-surface-variant uppercase">Claimant &amp; IPI</th>
+<th class="py-2.5 px-space-md font-label-sm text-label-sm text-on-surface-variant uppercase text-right">Current Split</th>
+<th class="py-2.5 px-space-lg font-label-sm text-label-sm text-on-surface-variant uppercase text-right">Proposal v2</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/60">
+<tr class="h-12 hover:bg-surface-container-low/50 transition-colors">
+<td class="px-space-lg py-3">
+<div class="font-body-md text-body-md font-medium text-on-surface">Marco Valeri</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">Author · IPI 00482910422</div>
+</td>
+<td class="px-space-md py-3 text-right font-mono-md text-mono-md text-on-surface-variant tabular-nums">
+                      5,000 bps <span class="text-outline">(50.00%)</span>
+</td>
+<td class="px-space-lg py-3 text-right font-mono-md text-mono-md text-on-surface font-medium tabular-nums">
+                      5,000 bps <span class="text-on-surface-variant font-normal">(50.00%)</span>
+</td>
+</tr>
+<tr class="h-12 hover:bg-surface-container-low/50 transition-colors">
+<td class="px-space-lg py-3">
+<div class="font-body-md text-body-md font-medium text-on-surface">Edizioni Porto</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">Publisher · IPI 00881726354</div>
+</td>
+<td class="px-space-md py-3 text-right font-mono-md text-mono-md text-on-surface-variant tabular-nums">
+                      5,000 bps <span class="text-outline">(50.00%)</span>
+</td>
+<td class="px-space-lg py-3 text-right font-mono-md text-mono-md text-tertiary font-medium tabular-nums">
+                      3,500 bps <span class="text-on-surface-variant font-normal">(35.00%)</span>
+</td>
+</tr>
+<tr class="h-12 hover:bg-surface-container-low/50 transition-colors">
+<td class="px-space-lg py-3">
+<div class="font-body-md text-body-md font-medium text-on-surface">Lumière Editions</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">Co-Claimant FR · IPI 00654321987</div>
+</td>
+<td class="px-space-md py-3 text-right font-mono-md text-mono-md text-on-surface-variant tabular-nums">
+                      0 bps <span class="text-outline">(0.00%)</span>
+</td>
+<td class="px-space-lg py-3 text-right font-mono-md text-mono-md text-secondary font-medium tabular-nums">
+                      1,500 bps <span class="text-on-surface-variant font-normal">(15.00%)</span>
+</td>
+</tr>
+</tbody>
+<tfoot>
+<tr class="bg-surface-container-low border-t border-outline-variant">
+<td class="px-space-lg py-3 font-label-md text-label-md text-on-surface font-semibold">Total Allocation</td>
+<td class="px-space-md py-3 text-right font-mono-md text-mono-md text-on-surface font-semibold tabular-nums">10,000 bps (100.00%)</td>
+<td class="px-space-lg py-3 text-right font-mono-md text-mono-md text-on-surface font-semibold tabular-nums">10,000 bps (100.00%)</td>
+</tr>
+</tfoot>
+</table>
+</div>
+</section>
+<!-- b) Retroactive Ledger Adjustment Preview -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
+<div class="px-space-lg py-space-md border-b border-outline-variant">
+<h2 class="font-title-md text-title-md text-on-surface">Retroactive Ledger Adjustment Preview</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Idempotent escrow release simulation upon unanimous acceptance</p>
+</div>
+<!-- Summary Metrics Strip -->
+<div class="grid grid-cols-1 sm:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-outline-variant border-b border-outline-variant bg-surface-container-low/40">
+<div class="p-space-md px-space-lg">
+<div class="font-label-sm text-label-sm text-on-surface-variant uppercase">Q3 2026 Escrow Held</div>
+<div class="font-mono-md text-mono-md text-on-surface font-semibold mt-1 tabular-nums">€2,250.00</div>
+</div>
+<div class="p-space-md px-space-lg">
+<div class="font-label-sm text-label-sm text-on-surface-variant uppercase">Idempotency Key</div>
+<div class="font-mono-sm text-mono-sm text-on-surface mt-1 truncate" title="zav_adj_dsp09_q3_2026_fr_15pct">zav_adj_dsp09_q3...</div>
+</div>
+<div class="p-space-md px-space-lg">
+<div class="font-label-sm text-label-sm text-on-surface-variant uppercase">Settlement Variance</div>
+<div class="font-mono-md text-mono-md text-secondary font-semibold mt-1 tabular-nums">€0.00</div>
+</div>
+</div>
+<!-- 3-Row Adjustment Table -->
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant">
+<th class="py-2.5 px-space-lg font-label-sm text-label-sm text-on-surface-variant uppercase">Payee</th>
+<th class="py-2.5 px-space-md font-label-sm text-label-sm text-on-surface-variant uppercase text-right">Adjustment</th>
+<th class="py-2.5 px-space-lg font-label-sm text-label-sm text-on-surface-variant uppercase text-right">Ledger Action</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant/60">
+<tr class="h-11 hover:bg-surface-container-low/50 transition-colors">
+<td class="px-space-lg py-2.5 font-body-md text-body-md font-medium text-on-surface">Lumière Editions</td>
+<td class="px-space-md py-2.5 text-right font-mono-md text-mono-md text-secondary font-medium tabular-nums">+€2,250.00</td>
+<td class="px-space-lg py-2.5 text-right">
+<span class="inline-block px-2 py-0.5 rounded-lg bg-secondary-container/40 text-on-secondary-container font-mono-sm text-mono-sm">
+                        ESCROW_RELEASE_CREDIT
+                      </span>
+</td>
+</tr>
+<tr class="h-11 hover:bg-surface-container-low/50 transition-colors">
+<td class="px-space-lg py-2.5 font-body-md text-body-md font-medium text-on-surface">Edizioni Porto</td>
+<td class="px-space-md py-2.5 text-right font-mono-md text-mono-md text-on-surface-variant tabular-nums">€0.00</td>
+<td class="px-space-lg py-2.5 text-right">
+<span class="inline-block px-2 py-0.5 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface-variant font-mono-sm text-mono-sm">
+                        NO_CLAWBACK_REQUIRED
+                      </span>
+</td>
+</tr>
+<tr class="h-11 hover:bg-surface-container-low/50 transition-colors">
+<td class="px-space-lg py-2.5 font-body-md text-body-md font-medium text-on-surface">Marco Valeri</td>
+<td class="px-space-md py-2.5 text-right font-mono-md text-mono-md text-on-surface-variant tabular-nums">€0.00</td>
+<td class="px-space-lg py-2.5 text-right">
+<span class="inline-block px-2 py-0.5 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface-variant font-mono-sm text-mono-sm">
+                        UNAFFECTED_SHARE
+                      </span>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+<!-- Right Column (5 cols) -->
+<div class="lg:col-span-5 space-y-space-lg">
+<!-- a) Unanimous Co-Claimant Consensus (2 of 3 Accepted) -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-md">
+<div class="flex items-center justify-between">
+<h2 class="font-title-md text-title-md text-on-surface">Unanimous Co-Claimant Consensus (2 of 3 Accepted)</h2>
+</div>
+<div class="space-y-space-sm">
+<!-- Marco Valeri -->
+<div class="flex items-center justify-between p-3 rounded-lg bg-surface-container-low/60 border border-outline-variant/60">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary" data-icon="check_circle">check_circle</span>
+<div>
+<div class="font-body-md text-body-md font-medium text-on-surface">Marco Valeri</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">Author · IPI 00482910422</div>
+</div>
+</div>
+<span class="px-2.5 py-0.5 rounded-lg bg-secondary-container/40 text-on-secondary-container font-label-md text-label-md">
+                  Accepted
+                </span>
+</div>
+<!-- Edizioni Porto -->
+<div class="flex items-center justify-between p-3 rounded-lg bg-surface-container-low/60 border border-outline-variant/60">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-secondary" data-icon="check_circle">check_circle</span>
+<div>
+<div class="font-body-md text-body-md font-medium text-on-surface">Edizioni Porto</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">Publisher · IPI 00881726354</div>
+</div>
+</div>
+<span class="px-2.5 py-0.5 rounded-lg bg-secondary-container/40 text-on-secondary-container font-label-md text-label-md">
+                  Accepted
+                </span>
+</div>
+<!-- Lumière Editions -->
+<div class="flex items-center justify-between p-3 rounded-lg bg-surface-container-lowest border border-outline-variant">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-tertiary" data-icon="schedule">schedule</span>
+<div>
+<div class="font-body-md text-body-md font-medium text-on-surface">Lumière Editions</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">Co-Claimant FR · IPI 00654321987</div>
+</div>
+</div>
+<span class="px-2.5 py-0.5 rounded-lg bg-tertiary-fixed/60 text-on-tertiary-fixed-variant font-label-md text-label-md">
+                  Pending Review
+                </span>
+</div>
+</div>
+<div class="flex items-start gap-2 pt-2 border-t border-outline-variant/60 text-on-surface-variant">
+<span class="material-symbols-outlined text-outline mt-0.5 shrink-0" data-icon="info">info</span>
+<p class="font-body-sm text-body-sm">
+                Chat messages never transfer rights; only signed proposal acceptance executes settlement.
+              </p>
+</div>
+</section>
+<!-- b) Neutral Room Audit Thread -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl flex flex-col overflow-hidden">
+<div class="px-space-lg py-space-md border-b border-outline-variant flex items-center justify-between">
+<h2 class="font-title-md text-title-md text-on-surface">Neutral Room Audit Thread</h2>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">Immutable Log</span>
+</div>
+<div class="p-space-lg space-y-space-md max-h-[380px] overflow-y-auto" id="audit-thread">
+<!-- Entry 1 -->
+<div class="relative pl-4 border-l-2 border-outline-variant space-y-1">
+<div class="flex items-center justify-between gap-2">
+<span class="font-label-md text-label-md font-semibold text-on-surface">Edizioni Porto</span>
+<span class="font-mono-sm text-mono-sm text-outline">14 Oct · 09:42 CET</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+                  Uploaded SACEM sub-publishing addendum confirming 15% French performing share carve-out effective Q3 2026.
+                </p>
+</div>
+<!-- Entry 2 -->
+<div class="relative pl-4 border-l-2 border-outline-variant space-y-1">
+<div class="flex items-center justify-between gap-2">
+<span class="font-label-md text-label-md font-semibold text-on-surface">Marco Valeri</span>
+<span class="font-mono-sm text-mono-sm text-outline">14 Oct · 11:15 CET</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+                  Confirmed author share remains 5,000 bps (50.00%). Signed Proposal v2 electronically.
+                </p>
+</div>
+<!-- Entry 3 -->
+<div class="relative pl-4 border-l-2 border-primary-container space-y-1">
+<div class="flex items-center justify-between gap-2">
+<span class="font-label-md text-label-md font-semibold text-on-surface">Lumière Editions</span>
+<span class="font-mono-sm text-mono-sm text-outline">15 Oct · 16:08 CET</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">
+                  Reviewing retroactive €2,250.00 escrow release schedule with Paris rights desk before final signature.
+                </p>
+</div>
+</div>
+<!-- Bottom Input -->
+<form class="p-space-md bg-surface-container-low/50 border-t border-outline-variant flex items-center gap-2" id="audit-form">
+<input class="flex-1 h-9 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/15" id="audit-input" placeholder="Post a neutral audit note..." type="text"/>
+<button class="h-9 px-3.5 bg-primary-container text-on-primary rounded-lg font-label-md text-label-md hover:bg-primary transition-colors shrink-0" type="submit">
+                Post Note
+              </button>
+</form>
+</section>
+</div>
+</div>
+</main>
+</div>
+<script>
+    // Mobile Sidebar Toggle
+    const sidebar = document.getElementById('sidebar');
+    const openBtn = document.getElementById('open-sidebar-btn');
+    const closeBtn = document.getElementById('close-sidebar-btn');
+
+    if (openBtn) {
+      openBtn.addEventListener('click', () => {
+        sidebar.classList.remove('-translate-x-full');
+      });
+    }
+    if (closeBtn) {
+      closeBtn.addEventListener('click', () => {
+        sidebar.classList.add('-translate-x-full');
+      });
+    }
+
+    // Audit Thread Note Submission
+    const auditForm = document.getElementById('audit-form');
+    const auditInput = document.getElementById('audit-input');
+    const auditThread = document.getElementById('audit-thread');
+
+    if (auditForm) {
+      auditForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const text = auditInput.value.trim();
+        if (!text) return;
+
+        const entry = document.createElement('div');
+        entry.className = 'relative pl-4 border-l-2 border-secondary space-y-1';
+        entry.innerHTML = `
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-label-md text-label-md font-semibold text-on-surface">Elena Rossi · Operator</span>
+            <span class="font-mono-sm text-mono-sm text-outline">Just now</span>
+          </div>
+          <p class="font-body-sm text-body-sm text-on-surface-variant"></p>
+        `;
+        entry.querySelector('p').textContent = text;
+        auditThread.appendChild(entry);
+        auditThread.scrollTop = auditThread.scrollHeight;
+        auditInput.value = '';
+      });
+    }
+
+    // Light/Dark Toggle
+    const themeToggle = document.getElementById('theme-toggle');
+    if (themeToggle) {
+      themeToggle.addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+        const icon = themeToggle.querySelector('.material-symbols-outlined');
+        if (document.documentElement.classList.contains('dark')) {
+          icon.textContent = 'dark_mode';
+        } else {
+          icon.textContent = 'light_mode';
+        }
+      });
+    }
+  </script>
+</body></html>

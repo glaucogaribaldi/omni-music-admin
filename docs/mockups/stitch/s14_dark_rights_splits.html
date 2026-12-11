@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>OMA Workstation — Rights Chain, Publishing Splits &amp; Delegations</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500;600;700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#3B73E0",
+            "background-light": "#f6f6f8",
+            "background-dark": "#121720",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+        },
+      },
+    }
+  </script>
+<style>
+    :root {
+      --oma-sidebar: #111417;
+      --oma-topbar: #191E23;
+      --oma-canvas: #161A1E;
+      --oma-card: #1D2228;
+      --oma-table-head: #232931;
+      --oma-border: #2A313A;
+      --oma-ink: #E6EAEF;
+      --oma-ink-muted: #A1ACB8;
+      --oma-coral: #FF7950;
+      --oma-emerald-text: #4ADE9A;
+      --oma-emerald-bg: #142B22;
+      --oma-emerald-border: #1E4435;
+      --oma-amber-text: #F0B44A;
+      --oma-amber-bg: #2C2314;
+      --oma-amber-border: #4A381D;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--oma-canvas);
+      color: var(--oma-ink);
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-headline {
+      font-family: 'DM Sans', sans-serif;
+    }
+
+    .font-mono-tabular {
+      font-family: 'IBM Plex Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 19px;
+      line-height: 1;
+    }
+
+    .striped-amber-bar {
+      background-color: #2C2314;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(240, 180, 74, 0.22),
+        rgba(240, 180, 74, 0.22) 6px,
+        rgba(44, 35, 20, 0.9) 6px,
+        rgba(44, 35, 20, 0.9) 12px
+      );
+      border: 1px solid #4A381D;
+    }
+
+    .striped-amber-pill {
+      background-color: #2C2314;
+      background-image: repeating-linear-gradient(
+        -45deg,
+        rgba(240, 180, 74, 0.16),
+        rgba(240, 180, 74, 0.16) 5px,
+        transparent 5px,
+        transparent 10px
+      );
+      border: 1px solid #4A381D;
+      color: #F0B44A;
+    }
+
+    /* Subtle custom scrollbar for low-fatigue reading */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #161A1E;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2A313A;
+      border-radius: 4px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #38414D;
+    }
+  </style>
+<style>table button, header button { white-space: nowrap; }</style>
+</head>
+<body class="min-h-screen flex overflow-hidden">
+<!-- Left Sidebar (#111417) -->
+<aside class="flex flex-col h-screen w-56 px-3 py-4 shrink-0 border-r" style="background-color: var(--oma-sidebar); border-color: var(--oma-border);">
+<!-- Brand Header -->
+<div class="px-2.5 pt-1 pb-6">
+<div class="flex items-center gap-2">
+<span class="w-1.5 h-1.5 rounded-none inline-block shrink-0" style="background-color: var(--oma-coral);"></span>
+<span class="text-lg font-headline font-bold tracking-tight" style="color: var(--oma-ink);">OMA</span>
+</div>
+<p class="text-xs mt-0.5 pl-3.5" style="color: var(--oma-ink-muted);">Omni Music Admin</p>
+</div>
+<!-- Navigation Items -->
+<nav aria-label="Primary Navigation" class="flex-1 space-y-1">
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm transition-colors duration-150 hover:bg-[#1D2228]" href="#" style="color: var(--oma-ink-muted);">
+<span class="material-symbols-outlined">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm transition-colors duration-150 hover:bg-[#1D2228]" href="#" style="color: var(--oma-ink-muted);">
+<span class="material-symbols-outlined">library_music</span>
+<span>Catalog</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm text-primary font-semibold transition-colors duration-150 bg-[#1D2228] border" href="#" style="border-color: var(--oma-border);">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">public</span>
+<span>Publishing</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm transition-colors duration-150 hover:bg-[#1D2228]" href="#" style="color: var(--oma-ink-muted);">
+<span class="material-symbols-outlined">inventory_2</span>
+<span>ZAV Packages</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm transition-colors duration-150 hover:bg-[#1D2228]" href="#" style="color: var(--oma-ink-muted);">
+<span class="material-symbols-outlined">description</span>
+<span>Agreements</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm transition-colors duration-150 hover:bg-[#1D2228]" href="#" style="color: var(--oma-ink-muted);">
+<span class="material-symbols-outlined">gavel</span>
+<span>Disputes</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm transition-colors duration-150 hover:bg-[#1D2228]" href="#" style="color: var(--oma-ink-muted);">
+<span class="material-symbols-outlined">payments</span>
+<span>Royalties</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-sm transition-colors duration-150 hover:bg-[#1D2228]" href="#" style="color: var(--oma-ink-muted);">
+<span class="material-symbols-outlined">settings_applications</span>
+<span>Operations</span>
+</a>
+</nav>
+<!-- Subtle Society Reference Footer -->
+<div class="pt-4 mt-4 border-t px-2.5" style="border-color: var(--oma-border);">
+<div class="flex items-center justify-between text-[11px]" style="color: var(--oma-ink-muted);">
+<span>SIAE / GEMA Sync</span>
+<span class="font-mono-tabular" style="color: var(--oma-emerald-text);">LIVE</span>
+</div>
+</div>
+</aside>
+<!-- Main Workspace Column -->
+<div class="flex-1 flex flex-col h-screen overflow-hidden">
+<!-- Top Bar (#191E23) -->
+<header class="flex justify-between items-center w-full px-6 py-3 shrink-0 border-b" style="background-color: var(--oma-topbar); border-color: var(--oma-border);">
+<!-- Left: Product Name & Spacious Search Input -->
+<div class="flex items-center gap-6 flex-1 max-w-2xl">
+<span class="text-sm font-headline font-bold tracking-tight whitespace-nowrap hidden xl:inline-block" style="color: var(--oma-ink);">OMA Workstation</span>
+<div class="relative flex-1 max-w-md">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" style="color: var(--oma-ink-muted); font-size: 18px;">search</span>
+<input class="w-full pl-9 pr-4 py-1.5 text-sm rounded-lg border focus:outline-none focus:ring-1 focus:ring-primary transition-colors" placeholder="Search ISWC, ISRC, IPI, work title, or society..." style="background-color: #161A1E; border-color: var(--oma-border); color: var(--oma-ink);" type="text"/>
+</div>
+</div>
+<!-- Right: Trailing Actions -->
+<div class="flex items-center gap-3">
+<!-- Primary Action Dropdown -->
+<button class="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-medium border transition-colors hover:bg-[#232931]" style="background-color: #1D2228; border-color: var(--oma-border); color: var(--oma-ink);" type="button">
+<span>Dischi Sotterranei · C-00007</span>
+<span class="material-symbols-outlined" style="font-size: 16px; color: var(--oma-ink-muted);">expand_more</span>
+</button>
+<!-- Secondary Action Badge -->
+<div class="hidden md:flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs border" style="background-color: #161A1E; border-color: var(--oma-border); color: var(--oma-ink-muted);">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span>Marco Valeri · Author</span>
+</div>
+<!-- Compact Soft Dark Toggle -->
+<button class="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs border transition-colors hover:bg-[#232931]" id="softDarkToggle" style="background-color: #1D2228; border-color: var(--oma-border); color: var(--oma-ink-muted);" title="Soft Dark (Low-Fatigue Reading)" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">dark_mode</span>
+<span class="hidden sm:inline">Soft Dark</span>
+</button>
+</div>
+</header>
+<!-- Main Canvas (#161A1E) -->
+<main class="flex-1 overflow-y-auto px-6 py-6 lg:px-8" style="background-color: var(--oma-canvas);">
+<div class="max-w-7xl mx-auto space-y-6">
+<!-- 1. Work Header -->
+<section class="flex flex-col md:flex-row md:items-center md:justify-between gap-4 pb-2">
+<div>
+<div class="flex flex-wrap items-center gap-3">
+<h1 class="text-2xl font-headline font-bold tracking-tight" style="color: var(--oma-ink);">Notte sul Porto</h1>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium" style="background-color: var(--oma-emerald-bg); color: var(--oma-emerald-text); border: 1px solid var(--oma-emerald-border);">
+<span class="w-1.5 h-1.5 rounded-full" style="background-color: var(--oma-emerald-text);"></span>
+                100% Verified Rights Chain
+              </span>
+</div>
+<div class="flex flex-wrap items-center gap-x-5 gap-y-1.5 mt-2 text-xs" style="color: var(--oma-ink-muted);">
+<div class="flex items-center gap-1.5">
+<span class="uppercase tracking-wider text-[11px]">ISWC</span>
+<code class="font-mono-tabular px-1.5 py-0.5 rounded border" style="background-color: var(--oma-card); border-color: var(--oma-border); color: var(--oma-ink);">T-304.882.910-4</code>
+</div>
+<div class="flex items-center gap-1.5">
+<span class="uppercase tracking-wider text-[11px]">ISRC</span>
+<code class="font-mono-tabular px-1.5 py-0.5 rounded border" style="background-color: var(--oma-card); border-color: var(--oma-border); color: var(--oma-ink);">IT-DS7-26-00011</code>
+</div>
+<span class="hidden sm:inline">·</span>
+<span>SIAE / GEMA / SACEM Cross-Checked</span>
+</div>
+</div>
+<div class="flex items-center gap-2.5">
+<button class="px-3.5 py-2 rounded-lg text-xs font-medium border transition-colors hover:bg-[#232931]" style="background-color: var(--oma-card); border-color: var(--oma-border); color: var(--oma-ink);" type="button">
+              Export CWR 2.2
+            </button>
+<button class="px-3.5 py-2 rounded-lg text-xs font-medium bg-primary text-[#F4F7FC] hover:opacity-95 transition-opacity" type="button">
+              Edit Splits
+            </button>
+</div>
+</section>
+<!-- 2. '100% Rights Chain Breakdown' Card -->
+<section class="rounded-xl border p-6" style="background-color: var(--oma-card); border-color: var(--oma-border);">
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-6">
+<div>
+<h2 class="text-base font-headline font-semibold" style="color: var(--oma-ink);">100% Rights Chain Breakdown</h2>
+<p class="text-xs mt-0.5" style="color: var(--oma-ink-muted);">Complete ownership and administration allocation across master, publishing, and neighboring rights.</p>
+</div>
+<span class="text-xs font-mono-tabular" style="color: var(--oma-ink-muted);">4 / 4 Domains Reconciled</span>
+</div>
+<!-- Generous 20px (space-y-5) vertical spacing between 4 horizontal stacked bars -->
+<div class="space-y-5">
+<!-- Bar 1: Master Recording -->
+<div>
+<div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs">
+<span class="font-medium" style="color: var(--oma-ink);">Master Recording</span>
+<span class="font-mono-tabular" style="color: var(--oma-ink-muted);">100% Dischi Sotterranei</span>
+</div>
+<div class="w-full h-7 rounded-lg overflow-hidden flex border" style="border-color: var(--oma-border); background-color: #161A1E;">
+<div class="h-full flex items-center px-3 text-xs font-medium bg-primary text-[#F4F7FC]" style="width: 100%;">
+<span>Dischi Sotterranei · 100%</span>
+</div>
+</div>
+</div>
+<!-- Bar 2: Publishing Performing -->
+<div>
+<div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs">
+<div class="flex items-center gap-2.5">
+<span class="font-medium" style="color: var(--oma-ink);">Publishing Performing</span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium striped-amber-pill">
+                    15% Surgical Escrow Hold
+                  </span>
+</div>
+<span class="font-mono-tabular" style="color: var(--oma-ink-muted);">50% Marco Valeri · 35% Edizioni Porto · 15% Escrow</span>
+</div>
+<div class="w-full h-7 rounded-lg overflow-hidden flex border" style="border-color: var(--oma-border); background-color: #161A1E;">
+<div class="h-full flex items-center px-3 text-xs font-medium bg-primary text-[#F4F7FC] border-r" style="width: 50%; border-color: #161A1E;">
+<span class="truncate">Marco Valeri · 50%</span>
+</div>
+<div class="h-full flex items-center px-3 text-xs font-medium border-r" style="width: 35%; background-color: #264B8F; color: #E6EAEF; border-color: #161A1E;">
+<span class="truncate">Edizioni Porto · 35%</span>
+</div>
+<div class="h-full flex items-center justify-center px-2 text-xs font-medium striped-amber-bar" style="width: 15%; color: var(--oma-amber-text);">
+<span class="truncate">15% Hold</span>
+</div>
+</div>
+</div>
+<!-- Bar 3: Publishing Mechanical -->
+<div>
+<div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs">
+<span class="font-medium" style="color: var(--oma-ink);">Publishing Mechanical</span>
+<span class="font-mono-tabular" style="color: var(--oma-ink-muted);">50% Marco Valeri / 50% Edizioni Porto</span>
+</div>
+<div class="w-full h-7 rounded-lg overflow-hidden flex border" style="border-color: var(--oma-border); background-color: #161A1E;">
+<div class="h-full flex items-center px-3 text-xs font-medium bg-primary text-[#F4F7FC] border-r" style="width: 50%; border-color: #161A1E;">
+<span class="truncate">Marco Valeri · 50%</span>
+</div>
+<div class="h-full flex items-center px-3 text-xs font-medium" style="width: 50%; background-color: #264B8F; color: #E6EAEF;">
+<span class="truncate">Edizioni Porto · 50%</span>
+</div>
+</div>
+</div>
+<!-- Bar 4: Neighboring Rights SCF/Nuovo IMAIE -->
+<div>
+<div class="flex flex-wrap items-center justify-between gap-2 mb-2 text-xs">
+<span class="font-medium" style="color: var(--oma-ink);">Neighboring Rights SCF/Nuovo IMAIE</span>
+<span class="font-mono-tabular" style="color: var(--oma-ink-muted);">50% Producer / 50% Performers</span>
+</div>
+<div class="w-full h-7 rounded-lg overflow-hidden flex border" style="border-color: var(--oma-border); background-color: #161A1E;">
+<div class="h-full flex items-center px-3 text-xs font-medium border-r" style="width: 50%; background-color: #1E4435; color: #4ADE9A; border-color: #161A1E;">
+<span class="truncate">Producer (SCF) · 50%</span>
+</div>
+<div class="h-full flex items-center px-3 text-xs font-medium" style="width: 50%; background-color: #232931; color: #E6EAEF;">
+<span class="truncate">Performers (Nuovo IMAIE) · 50%</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 3. Lower 2-Column Grid -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+<!-- Left Column: Territorial Delegations & IPI Matrix -->
+<div class="lg:col-span-7 rounded-xl border overflow-hidden flex flex-col" style="background-color: var(--oma-card); border-color: var(--oma-border);">
+<div class="px-6 py-4 border-b flex items-center justify-between" style="border-color: var(--oma-border);">
+<div>
+<h2 class="text-base font-headline font-semibold" style="color: var(--oma-ink);">Territorial Delegations &amp; IPI Matrix</h2>
+<p class="text-xs mt-0.5" style="color: var(--oma-ink-muted);">Active society mandates and sub-publishing chains</p>
+</div>
+<span class="text-xs font-mono-tabular px-2 py-1 rounded border" style="background-color: #161A1E; border-color: var(--oma-border); color: var(--oma-ink-muted);">4 Mandates</span>
+</div>
+<div class="overflow-x-auto flex-1">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="text-[11px] uppercase tracking-wider border-b" style="background-color: var(--oma-table-head); border-color: var(--oma-border); color: var(--oma-ink-muted);">
+<th class="py-3 px-6 font-medium">Territory</th>
+<th class="py-3 px-4 font-medium">Right Domain</th>
+<th class="py-3 px-4 font-medium">Holder &amp; IPI</th>
+<th class="py-3 px-6 font-medium text-right">Period</th>
+</tr>
+</thead>
+<tbody class="divide-y text-xs" style="border-color: var(--oma-border);">
+<tr class="hover:bg-[#232931]/50 transition-colors">
+<td class="py-3.5 px-6 font-medium" style="color: var(--oma-ink);">Italy (IT)</td>
+<td class="py-3.5 px-4" style="color: var(--oma-ink-muted);">Performing &amp; Mech.</td>
+<td class="py-3.5 px-4">
+<div style="color: var(--oma-ink);">Edizioni Porto Srl</div>
+<div class="font-mono-tabular text-[11px]" style="color: var(--oma-ink-muted);">IPI 00482910421 · SIAE</div>
+</td>
+<td class="py-3.5 px-6 text-right font-mono-tabular" style="color: var(--oma-ink-muted);">2024–2029</td>
+</tr>
+<tr class="hover:bg-[#232931]/50 transition-colors">
+<td class="py-3.5 px-6 font-medium" style="color: var(--oma-ink);">Germany (DE)</td>
+<td class="py-3.5 px-4" style="color: var(--oma-ink-muted);">Performing &amp; Mech.</td>
+<td class="py-3.5 px-4">
+<div style="color: var(--oma-ink);">Hafenklang Musikverlag</div>
+<div class="font-mono-tabular text-[11px]" style="color: var(--oma-ink-muted);">IPI 00619382011 · GEMA</div>
+</td>
+<td class="py-3.5 px-6 text-right font-mono-tabular" style="color: var(--oma-ink-muted);">2024–2027</td>
+</tr>
+<tr class="hover:bg-[#232931]/50 transition-colors">
+<td class="py-3.5 px-6 font-medium" style="color: var(--oma-ink);">France (FR)</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1" style="color: var(--oma-amber-text);">
+                        Performing (15% Hold)
+                      </span>
+</td>
+<td class="py-3.5 px-4">
+<div style="color: var(--oma-ink);">SACEM / Escrow Hold</div>
+<div class="font-mono-tabular text-[11px]" style="color: var(--oma-ink-muted);">IPI 00741029384 · SACEM</div>
+</td>
+<td class="py-3.5 px-6 text-right font-mono-tabular" style="color: var(--oma-ink-muted);">2024–2026</td>
+</tr>
+<tr class="hover:bg-[#232931]/50 transition-colors">
+<td class="py-3.5 px-6 font-medium" style="color: var(--oma-ink);">Rest of World</td>
+<td class="py-3.5 px-4" style="color: var(--oma-ink-muted);">Sync &amp; Mechanical</td>
+<td class="py-3.5 px-4">
+<div style="color: var(--oma-ink);">Marco Valeri (Direct)</div>
+<div class="font-mono-tabular text-[11px]" style="color: var(--oma-ink-muted);">IPI 00482910422 · SIAE</div>
+</td>
+<td class="py-3.5 px-6 text-right font-mono-tabular" style="color: var(--oma-ink-muted);">Perpetual</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+<!-- Right Column: Surgical Dispute Escrow · Case #DSP-09 (France) -->
+<div class="lg:col-span-5 rounded-xl border p-6 flex flex-col justify-between gap-5" style="background-color: var(--oma-card); border-color: var(--oma-border);">
+<div class="space-y-4">
+<!-- Card Header -->
+<div class="flex items-start justify-between gap-3">
+<div>
+<h2 class="text-base font-headline font-semibold leading-snug" style="color: var(--oma-ink);">Surgical Dispute Escrow · Case #DSP-09 (France)</h2>
+<p class="text-xs mt-1" style="color: var(--oma-ink-muted);">Quarantined performing share pending SACEM counter-claim resolution.</p>
+</div>
+<span class="shrink-0 px-2.5 py-0.5 rounded-full text-[11px] font-medium" style="background-color: var(--oma-amber-bg); color: var(--oma-amber-text); border: 1px solid var(--oma-amber-border);">
+                  Active Hold
+                </span>
+</div>
+<!-- Quarantined 15% vs 85% Uncontested Shares -->
+<div class="p-4 rounded-lg border space-y-2.5" style="background-color: #161A1E; border-color: var(--oma-border);">
+<div class="flex items-center justify-between text-xs">
+<span style="color: var(--oma-ink-muted);">France Performing Split</span>
+<span class="font-mono-tabular" style="color: var(--oma-ink);">85% Released / 15% Quarantined</span>
+</div>
+<div class="w-full h-3 rounded-full overflow-hidden flex border" style="border-color: var(--oma-border);">
+<div class="h-full" style="width: 85%; background-color: var(--oma-emerald-text);"></div>
+<div class="h-full striped-amber-bar" style="width: 15%;"></div>
+</div>
+<div class="flex items-center justify-between text-[11px]" style="color: var(--oma-ink-muted);">
+<span>Uncontested shares pay out normally</span>
+<span style="color: var(--oma-amber-text);">15% ring-fenced</span>
+</div>
+</div>
+<!-- Escrow Balance -->
+<div class="flex items-center justify-between p-4 rounded-lg border" style="background-color: #161A1E; border-color: var(--oma-border);">
+<div>
+<div class="text-[11px] uppercase tracking-wider" style="color: var(--oma-ink-muted);">Escrow Balance (FR)</div>
+<div class="text-xl font-mono-tabular font-semibold mt-0.5" style="color: var(--oma-ink);">EUR 1,428.50</div>
+</div>
+<div class="text-right">
+<div class="text-[11px]" style="color: var(--oma-ink-muted);">Last Accrual</div>
+<div class="text-xs font-mono-tabular mt-0.5" style="color: var(--oma-ink);">2026-02-28</div>
+</div>
+</div>
+<!-- Unanimous Approval Tracker -->
+<div class="space-y-2.5">
+<div class="flex items-center justify-between text-xs">
+<span class="font-medium" style="color: var(--oma-ink);">Unanimous Approval Tracker</span>
+<span class="font-mono-tabular" style="color: var(--oma-ink-muted);">2 of 3 Parties Signed</span>
+</div>
+<div class="space-y-2 text-xs">
+<div class="flex items-center justify-between px-3 py-2 rounded-lg border" style="background-color: #161A1E; border-color: var(--oma-border);">
+<span style="color: var(--oma-ink);">Marco Valeri (Author)</span>
+<span class="font-mono-tabular text-[11px]" style="color: var(--oma-emerald-text);">Approved</span>
+</div>
+<div class="flex items-center justify-between px-3 py-2 rounded-lg border" style="background-color: #161A1E; border-color: var(--oma-border);">
+<span style="color: var(--oma-ink);">Edizioni Porto Srl</span>
+<span class="font-mono-tabular text-[11px]" style="color: var(--oma-emerald-text);">Approved</span>
+</div>
+<div class="flex items-center justify-between px-3 py-2 rounded-lg border" style="background-color: #161A1E; border-color: var(--oma-border);">
+<span style="color: var(--oma-ink);">SACEM Counter-Claimant</span>
+<span class="font-mono-tabular text-[11px]" style="color: var(--oma-amber-text);">Pending</span>
+</div>
+</div>
+</div>
+</div>
+<!-- Action Footer -->
+<div class="pt-2 flex items-center justify-between gap-3">
+<button class="w-full py-2 px-3 rounded-lg text-xs font-medium border transition-colors hover:bg-[#232931]" style="background-color: #161A1E; border-color: var(--oma-border); color: var(--oma-ink);" type="button">
+                View Escrow Ledger
+              </button>
+<button class="w-full py-2 px-3 rounded-lg text-xs font-medium bg-primary text-[#F4F7FC] hover:opacity-95 transition-opacity" type="button">
+                Request Release
+              </button>
+</div>
+</div>
+</section>
+</div>
+</main>
+</div>
+<script>
+    // Subtle interactive toggle for Soft Dark reading mode indicator
+    const toggleBtn = document.getElementById('softDarkToggle');
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        const isPressed = toggleBtn.getAttribute('aria-pressed') === 'true';
+        toggleBtn.setAttribute('aria-pressed', String(!isPressed));
+        toggleBtn.style.borderColor = !isPressed ? '#3B73E0' : '#2A313A';
+      });
+    }
+  </script>
+</body></html>
