@@ -5,6 +5,7 @@
    ========================================================================== */
 
 :root {
+  color-scheme: light;
   --bg-canvas: #f6f7f9;
   --bg-surface: #ffffff;
   --bg-elevated: #f8fafc;
@@ -54,6 +55,7 @@
 }
 
 :root[data-theme="dark"] {
+  color-scheme: dark;
   --bg-canvas: #161a1e;
   --bg-surface: #1d2228;
   --bg-elevated: #232a31;
@@ -253,9 +255,10 @@ body {
   color: #ffffff;
 }
 
-.rail-icon {
+.rail-icon, .rail-icon-svg {
   color: var(--brand-dot);
   font-size: 14px;
+  flex: none;
 }
 
 .sidebar-footer {
@@ -1013,21 +1016,26 @@ dialog.session-portal-dialog {
 
 .session-status-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 10px;
+  grid-template-columns: 2fr 1fr;
+  gap: 10px 14px;
+}
+
+.session-status-grid .ss-full {
+  grid-column: 1 / -1;
 }
 
 .ss-k {
   display: block;
   font-size: 11px;
   color: var(--muted);
+  margin-bottom: 2px;
 }
 
 .session-status-grid strong {
   font-size: 12.5px;
   font-family: var(--font-mono);
   color: var(--ink);
-  word-break: break-word;
+  overflow-wrap: anywhere;
 }
 
 /* Guest Overview Landing Card */

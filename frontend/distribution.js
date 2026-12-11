@@ -602,7 +602,7 @@ function assetPanel(entity, row, assets = {}, tracklist = []) {
   } else {
     html += '<img alt="Studio cover placeholder" src="' + esc(demoCover(row.titolo || ownerId, 1)) + '">';
   }
-  html += '<span class="cover-zoom-hint">🔍 Zoom HD (' + esc(widthLabel) + '×' + esc(heightLabel) + ')</span>';
+  html += '<span class="cover-zoom-hint">Zoom HD (' + esc(widthLabel) + '×' + esc(heightLabel) + ')</span>';
   html += '</div>';
 
   html += '<div class="asset-details-box">';
@@ -610,7 +610,7 @@ function assetPanel(entity, row, assets = {}, tracklist = []) {
   html += '<h2 style="margin:0;font-size:20px">Artwork & Master Media</h2>';
   html += '<div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">';
   html += '<span class="pill" data-tone="' + (art || artId ? 'success' : 'warning') + '">' + (art || artId ? (esc(widthLabel) + ' × ' + esc(heightLabel) + ' Verified') : 'Placeholder Cover') + '</span>';
-  html += '<button type="button" id="zoomCoverBtn" style="font-size:11.5px;padding:4px 10px">🔍 Lightbox</button>';
+  html += '<button type="button" id="zoomCoverBtn" style="font-size:11.5px;padding:4px 10px">Lightbox HD</button>';
   html += '</div></div>';
 
   if (art) {

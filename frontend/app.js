@@ -445,18 +445,18 @@ function renderContextActions(a, t) {
   };
 
   if (a === 'Overview' || a === 'Catalog') {
-    addBtn('＋ New release', () => { resetModalHistory(); releaseEditor(); }, 'primary');
+    addBtn('+ New release', () => { resetModalHistory(); releaseEditor(); }, 'primary');
     addBtn('New recording', () => openNewRecordingModal());
     addBtn('New work', () => { resetModalHistory(); createWork(); });
     addBtn('◈ Emit .zav', () => openEmitZavModal());
   } else if (a === 'Publishing') {
-    addBtn('＋ New work', () => { resetModalHistory(); createWork(); }, 'primary');
+    addBtn('+ New work', () => { resetModalHistory(); createWork(); }, 'primary');
     addBtn('📄 Export CWR .V22', () => openCwrExportModal());
     addBtn('📥 Process CWR ACK', () => openCwrAckModal());
     addBtn('◈ Emit .zav', () => openEmitZavModal());
   } else if (a === 'ZAV Packages') {
     addBtn('◈ Emit .zav Package', () => openEmitZavModal(), 'primary');
-    addBtn('🔍 Decode Local .zav', () => navigate('ZAV Packages', 'Workstation decoder'));
+    addBtn('Decode Local .zav', () => navigate('ZAV Packages', 'Workstation decoder'));
     addBtn('🔐 Private Gateway', () => openPrivateGatewayModal('package_private'));
   } else if (a === 'Agreements') {
     addBtn('✍ Propose Agreement', () => openProposeAgreementModal(), 'primary');
@@ -946,8 +946,8 @@ async function details(r, skipHistoryPush = false) {
       '</div>';
       html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">' +
         '<button type="button" class="primary" id="dlZavBtn">⬇ Download ' + esc(r.profile || '.zav') + '</button>' +
-        '<button type="button" id="inspectZavBtn">🔍 Verify Cryptographic Signature & Online Status</button>' +
-        '<button type="button" id="emitNextRevBtn">＋ Emit Next Revision / Delta</button>' +
+        '<button type="button" id="inspectZavBtn">Verify Cryptographic Signature & Online Status</button>' +
+        '<button type="button" id="emitNextRevBtn">+ Emit Next Revision / Delta</button>' +
         (isGlobalAdmin && r.state !== 'revoked' ? '<button type="button" class="danger" id="revokeZavBtn">⊘ Revoke Revision</button>' : '') +
       '</div><output id="zavDetailOut"></output>';
       html += listing('Double-Check Gate Receipts (' + receipts.length + ')', receipts, (rc) =>
@@ -984,7 +984,7 @@ async function details(r, skipHistoryPush = false) {
         '<div style="margin-top:6px"><strong>Evidence SHA-256:</strong> <span class="pill-code">' + esc(r.evidence_sha256) + '</span></div>' +
       '</div>';
       html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">' +
-        (r.status !== 'settled' ? '<button type="button" class="primary" id="newDisputePropBtn">＋ Submit Settlement Proposal / Counterproposal</button>' : '') +
+        (r.status !== 'settled' ? '<button type="button" class="primary" id="newDisputePropBtn">+ Submit Settlement Proposal / Counterproposal</button>' : '') +
       '</div><output id="disputeOut"></output>';
 
       html += listing('Versioned Settlement Proposals (' + props.length + ')', props, (pr) =>
@@ -1292,7 +1292,7 @@ function openNewRecordingModal() {
 }
 
 function createWork(existing = null, prior = []) {
-  modal(existing ? 'Edit work' : 'New work', '<form id="workForm"><label>Work title<input name="title" required maxlength="250"></label><label>ISWC (when assigned)<input name="iswc" placeholder="T1234567890"></label><div id="interests"></div><button type="button" id="add">＋ Add publishing interest</button><p class="note">Shares are stored in 5-character CISAC CWR cent-points (e.g. 50.00% → 05000, 16.67% → 01667).</p><output></output><button class="primary" type="submit">Save work</button></form>');
+  modal(existing ? 'Edit work' : 'New work', '<form id="workForm"><label>Work title<input name="title" required maxlength="250"></label><label>ISWC (when assigned)<input name="iswc" placeholder="T1234567890"></label><div id="interests"></div><button type="button" id="add">+ Add publishing interest</button><p class="note">Shares are stored in 5-character CISAC CWR cent-points (e.g. 50.00% → 05000, 16.67% → 01667).</p><output></output><button class="primary" type="submit">Save work</button></form>');
   const f = $('workForm'), id = existing?.opera_id || crypto.randomUUID();
   f.elements.title.value = existing?.titolo || '';
   f.elements.iswc.value = existing?.iswc_test || '';
