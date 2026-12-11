@@ -2,7 +2,7 @@
 header("Access-Control-Allow-Origin: *");
 header("Access-Control-Allow-Methods: GET, POST, OPTIONS");
 header("Access-Control-Allow-Headers: Content-Type, Authorization, X-OMA-Client, X-OMA-User, X-OMA-Token, X-OMA-Role, X-OMA-Subject, Range");
-header("Access-Control-Expose-Headers: Content-Range, Accept-Ranges, Content-Disposition, X-Package-SHA256, X-Payload-SHA256, X-OMA-Audio-Kind, X-OMA-Original-Bytes");
+header("Access-Control-Expose-Headers: Content-Range, Accept-Ranges, Content-Disposition, X-Package-SHA256, X-Payload-SHA256, X-OMA-Audio-Kind, X-OMA-Original-Bytes, X-OMA-Historical-Archive");
 
 if ($_SERVER['REQUEST_METHOD'] === 'OPTIONS') {
     http_response_code(204);
@@ -121,7 +121,8 @@ $passthrough = array(
     'x-package-sha256',
     'x-payload-sha256',
     'x-oma-audio-kind',
-    'x-oma-original-bytes'
+    'x-oma-original-bytes',
+    'x-oma-historical-archive'
 );
 $upstreamStatus = 0;
 $headersForwarded = false;

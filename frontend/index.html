@@ -1,18 +1,31 @@
 <!doctype html>
-<html lang="en">
+<html lang="it">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OMA · Omni Music Admin Workstation</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script>
+    (function () {
+      try {
+        var saved = localStorage.getItem('oma_theme');
+        if (saved === 'dark' || saved === 'light') {
+          document.documentElement.setAttribute('data-theme', saved);
+        } else {
+          document.documentElement.setAttribute('data-theme', 'light');
+        }
+      } catch (e) {
+        document.documentElement.setAttribute('data-theme', 'light');
+      }
+    })();
+  </script>
   <style>
     *{box-sizing:border-box}[hidden]{display:none!important}
-    body{margin:0;color:#f2f4f0;background:#0e110f;font:14px "DM Sans",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
     button,input,select,textarea{font:inherit}button,select{cursor:pointer}
     .title,.bar,.pager,.line{display:flex;gap:12px;align-items:center;justify-content:space-between}
-    .tabs{display:flex;flex-wrap:wrap;gap:16px}
+    .tabs{display:flex;flex-wrap:wrap;gap:6px}
     .bar{justify-content:flex-start;flex-wrap:wrap}
     .bar label,form label{display:grid;gap:5px}
     .wide{flex:1;min-width:190px}
@@ -42,31 +55,46 @@
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand">oma<span>.</span></div>
-    <div class="brand-sub">OMNI MUSIC ADMIN · ZAV</div>
+    <div class="brand-lockup">
+      <div class="brand">OMA<span class="brand-dot" aria-hidden="true"></span></div>
+      <div class="brand-sub">OMNI MUSIC ADMIN · ZAV</div>
+    </div>
     <div class="nav-caption">WORKSTATION</div>
     <nav id="nav" aria-label="Workspace"></nav>
-    <div class="sidebar-footer" id="mode">Sign in required</div>
+    <div class="sidebar-bottom">
+      <button type="button" id="sessionNavBtn" class="session-rail-btn" onclick="openLoginModal()">
+        <span class="rail-icon">⚿</span>
+        <span>Sessione &amp; Login</span>
+      </button>
+      <div class="sidebar-footer" id="mode">Sign in required</div>
+    </div>
   </aside>
 
   <div class="workspace">
     <header class="topbar">
-      <strong>Sovereign Workstation</strong>
-      <span>DDEX ERN 4.3.2 · CISAC CWR v2.2 · ZAV Cryptographic Containers</span>
-      <div style="display:flex;align-items:center;gap:10px">
-        <label id="subjectSelectorWrap" hidden style="display:flex;align-items:center;gap:6px;font-size:12px">
+      <div class="topbar-left">
+        <strong>Sovereign Workstation</strong>
+        <span class="topbar-standards">DDEX ERN 4.3.2 · CISAC CWR v2.2 · ZAV</span>
+      </div>
+      <div class="topbar-right">
+        <span id="activeTenantPill" class="tenant-pill" hidden>Dischi Sotterranei · C-00007</span>
+        <label id="subjectSelectorWrap" hidden class="acting-wrap">
           <span>Acting as</span>
-          <select id="actingSubject" aria-label="Acting verified subject" style="max-width:220px"></select>
+          <select id="actingSubject" aria-label="Acting verified subject"></select>
         </label>
-        <div class="account" id="userMenu" style="cursor:pointer" onclick="openLoginModal()">
-          <span id="userBadgeLabel">Guest</span>
-          <span id="userRoleBadge" class="pill" style="margin-left:6px;font-size:11px">Guest</span>
+        <div class="theme-toggle" role="group" aria-label="Tema lettura">
+          <button type="button" id="themeLightBtn" data-theme-choice="light">☀ Light</button>
+          <button type="button" id="themeDarkBtn" data-theme-choice="dark">☾ Soft Dark</button>
         </div>
+        <button type="button" class="account" id="userMenu" onclick="openLoginModal()">
+          <span id="userBadgeLabel">Guest</span>
+          <span id="userRoleBadge" class="pill role-pill">Guest</span>
+        </button>
       </div>
     </header>
 
     <main class="wrap">
-      <div class="breadcrumbs">WORKSPACE &nbsp; / &nbsp; <span id="crumb">OVERVIEW</span></div>
+      <div class="breadcrumbs">WORKSPACE <span class="crumb-sep">/</span> <span id="crumb">OVERVIEW</span></div>
       <div class="title">
         <div>
           <h1 id="heading">Overview</h1>
@@ -127,27 +155,65 @@
     <div id="body"></div>
   </dialog>
 
-  <dialog id="loginDialog">
-    <div class="line">
-      <h2>OMA Workspace Sign In</h2>
-      <button type="button" onclick="document.getElementById('loginDialog').close()">Close</button>
-    </div>
-    <form id="loginForm" style="display:grid;gap:12px;margin-top:14px">
-      <p class="note">Sign in with verified client operator or global administrator credentials.</p>
-      <label>User ID / Email
-        <input type="email" id="loginUserId" required placeholder="user@pianodivino.com" autocomplete="username">
-      </label>
-      <label>Password / Credential Proof
-        <input type="password" id="loginPassword" required placeholder="Enter your passphrase" autocomplete="current-password">
-      </label>
-      <output id="loginOutput"></output>
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:10px">
-        <button type="button" id="signOutBtn" hidden onclick="performLogout()">Sign Out</button>
-        <div style="display:flex;gap:8px;margin-left:auto">
-          <button type="submit" class="primary">Sign In</button>
+  <dialog id="loginDialog" class="session-portal-dialog">
+    <div class="session-portal-grid">
+      <div class="session-brand-col">
+        <div>
+          <div class="brand" style="padding:0">OMA<span class="brand-dot" aria-hidden="true"></span></div>
+          <div class="session-brand-sub">Omni Music Admin · Sovereign Rights Workstation</div>
+          <p class="session-brand-copy">
+            Unica workstation crittografica per catalogo discografico, DDEX ERN 4.3.2, CISAC CWR v2.2, pacchetti ZAV firmati e contabilità cent-exact.
+          </p>
+          <ul class="session-pillars">
+            <li><span class="pillar-check">✓</span><span>PBKDF2 + HMAC Session Security (Zero Exposed Tokens)</span></li>
+            <li><span class="pillar-check">✓</span><span>4-Stage Independent Identity Verification (Free · €0)</span></li>
+            <li><span class="pillar-check">✓</span><span>Multi-Representation &amp; Tenant Catalog Isolation</span></li>
+            <li><span class="pillar-check">✓</span><span>Sovereign Key Vault (ZavKeyService KEK · 0600)</span></li>
+          </ul>
+        </div>
+        <div class="session-brand-foot">
+          <button type="button" class="ghost-dark-btn" onclick="document.getElementById('loginDialog').close(); navigate('ZAV Packages', 'Workstation decoder');">
+            ZAV Decoder (Guest Mode) ↗
+          </button>
         </div>
       </div>
-    </form>
+
+      <div class="session-form-col">
+        <div class="line" style="margin-bottom:14px">
+          <div>
+            <h2 style="margin:0;font-size:20px;font-weight:700;letter-spacing:-0.02em">OMA Workspace Sign In &amp; Session</h2>
+            <p class="note" style="margin:4px 0 0">Accedi con credenziali verificate dell'operatore catalogo o dell'amministratore globale.</p>
+          </div>
+          <button type="button" onclick="document.getElementById('loginDialog').close()">Close</button>
+        </div>
+
+        <form id="loginForm" class="session-form">
+          <label>User ID / Email
+            <input type="email" id="loginUserId" required placeholder="user@pianodivino.com" autocomplete="username">
+          </label>
+          <label>Password / Credential Proof
+            <input type="password" id="loginPassword" required placeholder="Enter your passphrase" autocomplete="current-password">
+          </label>
+          <output id="loginOutput"></output>
+          <div class="session-form-actions">
+            <button type="button" id="signOutBtn" class="danger" hidden onclick="performLogout()">Sign Out &amp; Purge Session</button>
+            <button type="submit" class="primary" style="margin-left:auto">Sign In to Sovereign Session</button>
+          </div>
+        </form>
+
+        <div id="sessionStatusCard" class="session-status-card">
+          <div class="session-status-head">
+            <span class="session-status-title">Active Session Telemetry</span>
+            <span id="sessionStatePill" class="pill">Guest · Unauthenticated</span>
+          </div>
+          <div class="session-status-grid">
+            <div><span class="ss-k">Utente</span><strong id="sessionUserVal">Guest</strong></div>
+            <div><span class="ss-k">Catalogo Attivo</span><strong id="sessionTenantVal">—</strong></div>
+            <div><span class="ss-k">Rappresentanze</span><strong id="sessionRepsVal">0</strong></div>
+          </div>
+        </div>
+      </div>
+    </div>
   </dialog>
 
   <script src="distribution.js"></script>

@@ -108,6 +108,58 @@ function syncSessionCookie() {
   }
 }
 
+function updateSessionTelemetryUI() {
+  const pill = $('sessionStatePill');
+  const uVal = $('sessionUserVal');
+  const tVal = $('sessionTenantVal');
+  const rVal = $('sessionRepsVal');
+  const tenantPill = $('activeTenantPill');
+  const clientSel = $('client');
+  const selectedLabel = (clientSel && clientSel.selectedOptions && clientSel.selectedOptions[0])
+    ? clientSel.selectedOptions[0].textContent
+    : (editClient || '—');
+
+  if (uVal) uVal.textContent = currentUser || 'Guest';
+  if (tVal) tVal.textContent = activeToken ? selectedLabel : '—';
+  if (rVal) rVal.textContent = String(userRepresentations.length || 0);
+  if (pill) {
+    if (activeToken && currentUser !== 'Guest') {
+      pill.textContent = isGlobalAdmin ? 'Global Admin · Active' : 'HMAC Session · Active';
+      pill.setAttribute('data-tone', 'success');
+    } else {
+      pill.textContent = 'Guest · Unauthenticated';
+      pill.setAttribute('data-tone', 'warning');
+    }
+  }
+  if (tenantPill) {
+    if (activeToken && selectedLabel && selectedLabel !== 'All clients' && selectedLabel !== '—') {
+      tenantPill.textContent = selectedLabel;
+      tenantPill.hidden = false;
+    } else {
+      tenantPill.hidden = true;
+    }
+  }
+}
+
+function applyTheme(theme) {
+  const mode = theme === 'dark' ? 'dark' : 'light';
+  document.documentElement.setAttribute('data-theme', mode);
+  try { localStorage.setItem('oma_theme', mode); } catch {}
+  const bLight = $('themeLightBtn');
+  const bDark = $('themeDarkBtn');
+  if (bLight) bLight.classList.toggle('active', mode === 'light');
+  if (bDark) bDark.classList.toggle('active', mode === 'dark');
+}
+
+function initThemeSwitcher() {
+  const cur = document.documentElement.getAttribute('data-theme') || 'light';
+  applyTheme(cur);
+  const bLight = $('themeLightBtn');
+  const bDark = $('themeDarkBtn');
+  if (bLight) bLight.onclick = () => applyTheme('light');
+  if (bDark) bDark.onclick = () => applyTheme('dark');
+}
+
 function updateAuthUI() {
   syncSessionCookie();
   const label = $('userBadgeLabel');
@@ -115,10 +167,9 @@ function updateAuthUI() {
   if (label && role) {
     label.textContent = currentUser;
     role.textContent = isGlobalAdmin ? 'Global Admin' : (currentUser === 'Guest' ? 'Guest' : 'Client Operator');
-    role.style.background = isGlobalAdmin ? '#e9a963' : (currentUser === 'Guest' ? '#364139' : '#289e86');
-    role.style.color = isGlobalAdmin ? '#111412' : '#ffffff';
-    role.style.borderColor = 'transparent';
+    role.setAttribute('data-tone', isGlobalAdmin ? 'warning' : (currentUser === 'Guest' ? 'accent' : 'success'));
   }
+  updateSessionTelemetryUI();
 }
 
 function openLoginModal() {
@@ -131,6 +182,7 @@ function openLoginModal() {
     if (signOutBtn) {
       signOutBtn.hidden = !activeToken || currentUser === 'Guest';
     }
+    updateSessionTelemetryUI();
     dlg.showModal();
   }
 }
@@ -223,14 +275,21 @@ async function performLogin(userId, password) {
     try {
       const ov = await api('overview', { cliente_id: $('client').value });
       clientSel.replaceChildren();
-      if (isGlobalAdmin) clientSel.add(new Option('All clients', 'ALL'));
-      for (const c of (ov.clients || [])) {
+      const ovClients = ov.clients || [];
+      if (isGlobalAdmin && ovClients.length > 1) clientSel.add(new Option('All clients', 'ALL'));
+      for (const c of ovClients) {
         if (isGlobalAdmin || (data.accessible_clients || []).includes(c.cliente_id)) {
           clientSel.add(new Option(c.nome ? (c.cliente_id + ' · ' + c.nome) : c.cliente_id, c.cliente_id));
         }
       }
-      if (editClient) clientSel.value = editClient;
+      if (!editClient && ovClients.length === 1) {
+        editClient = ovClients[0].cliente_id;
+      }
+      if (editClient && [...clientSel.options].some((o) => o.value === editClient)) {
+        clientSel.value = editClient;
+      }
     } catch {}
+    updateSessionTelemetryUI();
 
     if (area === 'Overview') {
       showOverview();
@@ -2057,6 +2116,7 @@ $('search').oninput = () => {
 };
 $('delivery').onchange = $('from').onchange = $('filter').onchange = $('client').onchange = () => {
   offset = 0;
+  updateSessionTelemetryUI();
   if (area === 'Overview') showOverview();
   else load();
 };
@@ -2144,28 +2204,39 @@ async function showOverview() {
     if (typeof hydrateMediaElements === 'function') hydrateMediaElements(latest);
     if (!data.items.length) latest.textContent = 'No releases found.';
   } catch {
-    box.innerHTML = '<p class="note">Sign in from the top-right account menu to access your OMA & ZAV workspace.</p>';
+    box.innerHTML =
+      '<div class="guest-hero-card">' +
+      '<div><h2>OMA Sovereign Workstation · Accesso Richiesto</h2>' +
+      '<p>Accedi con le tue credenziali per gestire catalogo, opere CWR v2.2, pacchetti ZAV firmati, contratti cifrati e contabilità. In modalità ospite puoi comunque verificare qualsiasi pacchetto ZAV dal Workstation Decoder.</p></div>' +
+      '<div class="guest-hero-actions">' +
+      '<button type="button" class="primary" onclick="openLoginModal()">Accedi / Gestisci Sessione</button>' +
+      '<button type="button" onclick="navigate(\'ZAV Packages\', \'Workstation decoder\')">Apri ZAV Decoder (Guest)</button>' +
+      '</div></div>';
     latest.textContent = '';
   }
 }
 
 (async () => {
+  initThemeSwitcher();
   try {
     updateAuthUI();
     const overview = sample ? { clients: [{ cliente_id: 'C-001' }, { cliente_id: 'C-002' }] } : await api('overview');
     const clientSel = $('client');
     clientSel.replaceChildren();
-    if (isGlobalAdmin || sample) clientSel.add(new Option('All clients', 'ALL'));
-    for (const c of (overview.clients || [])) {
+    const ovClients = overview.clients || [];
+    if ((isGlobalAdmin && ovClients.length > 1) || sample) clientSel.add(new Option('All clients', 'ALL'));
+    for (const c of ovClients) {
       clientSel.add(new Option(c.nome ? (c.cliente_id + ' · ' + c.nome) : c.cliente_id, c.cliente_id));
     }
-    editClient = overview.edit_client || null;
+    editClient = overview.edit_client || (ovClients.length === 1 ? ovClients[0].cliente_id : null);
     if (editClient && [...clientSel.options].some((o) => o.value === editClient)) {
       clientSel.value = editClient;
     }
     $('mode').textContent = sample ? 'Design preview' : (isGlobalAdmin ? 'Global Admin · Sovereign' : (editClient ? ('Tenant · ' + editClient) : 'Authenticated workspace'));
+    updateSessionTelemetryUI();
   } catch {
     $('mode').textContent = 'Sign in required';
+    updateSessionTelemetryUI();
   }
   navigate('Overview', null);
   const id = new URLSearchParams(location.search).get('release');
