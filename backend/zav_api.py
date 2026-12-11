@@ -1061,9 +1061,12 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
         })
         return True
 
+    op_view = False
+    active_sids = set()
     if path in ("/api/zav/agreements", "/api/zav/disputes", "/api/zav/territories"):
+        op_view = is_catalog_operator(conn, user_auth, client_filter)
         active_sids = get_active_subject_ids(conn, user_auth, client_filter)
-        if not active_sids:
+        if not op_view and not active_sids:
             handler.send_json({"error": "Select a catalog with verified representation"}, 403)
             return True
 
@@ -1150,14 +1153,15 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                         att["job_status"] = jrow["job_status"]
                         att["block_number"] = jrow["block_number"]
                         att["supersedes_job_id"] = jrow["supersedes_job_id"]
-        grants = [g for g in grants if g["grantor_id"] in active_sids or g["grantee_id"] in active_sids]
-        visible_versions = {(g["agreement_id"], g["agreement_version"]) for g in grants}
-        agrs = [a for a in agrs if a["initiator_id"] in active_sids or a["partner_id"] in active_sids
-                or (a["agreement_id"], a["version"]) in visible_versions]
-        visible_versions.update((a["agreement_id"], a["version"]) for a in agrs)
-        attestations = [a for a in attestations if (a["agreement_id"], a["agreement_version"]) in visible_versions]
-        events = [e for e in events if e["object_type"] == "agreement"
-                  and (e["object_id"], e["expected_version"]) in visible_versions]
+        if not op_view:
+            grants = [g for g in grants if g["grantor_id"] in active_sids or g["grantee_id"] in active_sids]
+            visible_versions = {(g["agreement_id"], g["agreement_version"]) for g in grants}
+            agrs = [a for a in agrs if a["initiator_id"] in active_sids or a["partner_id"] in active_sids
+                    or (a["agreement_id"], a["version"]) in visible_versions]
+            visible_versions.update((a["agreement_id"], a["version"]) for a in agrs)
+            attestations = [a for a in attestations if (a["agreement_id"], a["agreement_version"]) in visible_versions]
+            events = [e for e in events if e["object_type"] == "agreement"
+                      and (e["object_id"], e["expected_version"]) in visible_versions]
         handler.send_json({
             "agreements": agrs,
             "right_grants": grants,
@@ -1236,7 +1240,8 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                 p,
             ).fetchall()
         )
-        rows = [r for r in rows if r["grantor_id"] in active_sids or r["grantee_id"] in active_sids]
+        if not op_view:
+            rows = [r for r in rows if r["grantor_id"] in active_sids or r["grantee_id"] in active_sids]
         for r in rows:
             excluded = {t.strip().upper() for t in (r.get("territories_excluded") or "").split(",") if t.strip()}
             included_raw = [t.strip().upper() for t in (r.get("territories_included") or "").split(",") if t.strip()]
@@ -1278,7 +1283,8 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                 params,
             ).fetchall()
         )
-        cases = [c for c in cases if bool(active_sids.intersection(json.loads(c["participants_json"])))]
+        if not op_view:
+            cases = [c for c in cases if bool(active_sids.intersection(json.loads(c["participants_json"])))]
         for c in cases:
             cid = c["case_id"]
             c["territories"] = json.loads(c.pop("territories_json", "[]"))
@@ -1331,10 +1337,11 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
         if _has_table(conn, "zav_reachability_consents") and active_sids:
             q_c = ",".join("?" for _ in active_sids)
             consents = _rows(cur.execute(f"SELECT * FROM zav_reachability_consents WHERE user_id IN ({q_c})", sorted(active_sids)))
-        case_ids = {c["case_id"] for c in cases}
-        adjustments = [a for a in adjustments if a["case_id"] in case_ids]
-        instruction_ids = {a["instruction_id"] for a in adjustments}
-        rectifications = [r for r in rectifications if r["instruction_id"] in instruction_ids]
+        if not op_view:
+            case_ids = {c["case_id"] for c in cases}
+            adjustments = [a for a in adjustments if a["case_id"] in case_ids]
+            instruction_ids = {a["instruction_id"] for a in adjustments}
+            rectifications = [r for r in rectifications if r["instruction_id"] in instruction_ids]
         handler.send_json({
             "cases": cases,
             "adjustments": adjustments,
