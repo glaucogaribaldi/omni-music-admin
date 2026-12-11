@@ -535,9 +535,24 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     sids_rec = get_active_subject_ids(conn, user_auth, rec_d["cliente_id"])
                     neighboring_rights = [nr for nr in neighboring_rights if nr.get("soggetto_id") in sids_rec]
 
+                dsp_links = []
+                credits = []
+                if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zav_dsp_links'").fetchone():
+                    dsp_links = rows_to_list(cur.execute(
+                        "SELECT * FROM zav_dsp_links WHERE cliente_id=? AND entity_type='recording' AND entity_id=? AND status='active' ORDER BY dsp_name",
+                        (rec_d["cliente_id"], r_id),
+                    ).fetchall())
+                if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zav_recording_credits'").fetchone():
+                    credits = rows_to_list(cur.execute(
+                        "SELECT * FROM zav_recording_credits WHERE cliente_id=? AND registrazione_id=? ORDER BY sequence_no, credit_id",
+                        (rec_d["cliente_id"], r_id),
+                    ).fetchall())
+
                 self.send_json({
                     "recording": rec_d,
                     "assets":asset_summary(conn,"recording",r_id,rec_d["cliente_id"]),
+                    "dsp_links": dsp_links,
+                    "credits": credits,
                     "opere_interpretate": works,
                     "presente_nelle_uscite": releases,
                     "split": {
@@ -575,6 +590,25 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     params.extend(sorted(linked_w))
                 if quick_filter == "missing_iswc":
                     conds.append("(w.iswc_test = '' OR w.iswc_test IS NULL)")
+                elif quick_filter == "irregular":
+                    conds.append("w.stato_deposito LIKE 'Irregolare%'")
+                elif quick_filter == "non_iscritti":
+                    conds.append("""EXISTS (
+                        SELECT 1 FROM cwr_interests ci
+                        LEFT JOIN subjects s ON s.soggetto_id = ci.soggetto_id
+                        WHERE ci.opera_id = w.opera_id AND ci.basis = 'ownership'
+                          AND (upper(COALESCE(s.nome_fittizio, '')) LIKE '%NON AMMINISTRATO%'
+                               OR s.ipi_code IS NULL OR trim(s.ipi_code) = '' OR length(trim(s.ipi_code)) != 11)
+                    )""")
+                elif quick_filter in ("pub_50", "pub_25", "pub_833"):
+                    target_bps = {"pub_50": (4985, 5015), "pub_25": (2485, 2515), "pub_833": (820, 845)}[quick_filter]
+                    conds.append("""EXISTS (
+                        SELECT 1 FROM cwr_interests ci
+                        WHERE ci.opera_id = w.opera_id AND ci.basis = 'ownership'
+                          AND ci.role IN ('E','SE','AM','ES','PA','AQ')
+                          AND ci.pr BETWEEN ? AND ?
+                    )""")
+                    params.extend([target_bps[0], target_bps[1]])
                 elif quick_filter == "cwr_warnings":
                     conds.append("""(
                         EXISTS (
@@ -617,6 +651,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     oids = [r["opera_id"] for r in rows]
                     q_marks = ",".join("?" for _ in oids)
                     shares_by_work = {oid: [] for oid in oids}
+                    alt_by_work = {oid: [] for oid in oids}
                     if conn.execute("PRAGMA user_version").fetchone()[0] >= 2:
                         for sr in cur.execute(f"""
                             SELECT ci.opera_id, ci.soggetto_id, s.nome_fittizio AS party_name, s.ipi_code AS ipi,
@@ -627,6 +662,12 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                             ORDER BY ci.id
                         """, oids).fetchall():
                             shares_by_work[sr["opera_id"]].append(dict(sr))
+                    if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zav_work_alt_titles'").fetchone():
+                        for ar in cur.execute(
+                            f"SELECT opera_id, alt_title FROM zav_work_alt_titles WHERE opera_id IN ({q_marks}) ORDER BY id",
+                            oids,
+                        ).fetchall():
+                            alt_by_work[ar["opera_id"]].append(ar["alt_title"])
                     pub_roles = {"E", "SE", "AM", "ES", "PA", "AQ"}
                     for r in rows:
                         items_w = shares_by_work.get(r["opera_id"], [])
@@ -636,12 +677,15 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                         pub_pr_sum = sum(int(x["pr"]) for x in own_items if x.get("role") in pub_roles and x.get("pr") is not None)
                         missing_ipi_cnt = sum(1 for x in own_items if not re.fullmatch(r"\d{11}", str(x.get("ipi") or "").strip()))
                         warns = []
+                        if str(r.get("stato_deposito") or "").startswith("Irregolare"):
+                            warns.append("SIAE Irregolare")
                         if items_w and (pr_sum != 10000 or mr_sum != 10000):
                             warns.append(f"Unbalanced PR {pr_sum / 100:.2f}% / MR {mr_sum / 100:.2f}%")
                         if pub_pr_sum > 5000:
                             warns.append(f"Pub PR {pub_pr_sum / 100:.2f}% > 50% CISAC cap")
                         if missing_ipi_cnt > 0:
                             warns.append(f"{missing_ipi_cnt} senza IPI")
+                        r["alt_titles"] = alt_by_work.get(r["opera_id"], [])
                         r["num_aventi_diritto"] = len(items_w)
                         r["pr_totale_bps"] = pr_sum
                         r["mr_totale_bps"] = mr_sum
@@ -693,10 +737,30 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     ORDER BY r.registrazione_id
                 """, (oid,)).fetchall())
 
+                alt_titles = []
+                if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zav_work_alt_titles'").fetchone():
+                    alt_titles = [
+                        ar[0]
+                        for ar in cur.execute(
+                            "SELECT alt_title FROM zav_work_alt_titles WHERE cliente_id=? AND opera_id=? ORDER BY id",
+                            (wd["cliente_id"], oid),
+                        ).fetchall()
+                    ]
+                work_dsp_links = []
+                if recordings and conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zav_dsp_links'").fetchone():
+                    rids_w = [rec["registrazione_id"] for rec in recordings]
+                    q_rw = ",".join("?" for _ in rids_w)
+                    work_dsp_links = rows_to_list(cur.execute(
+                        f"SELECT * FROM zav_dsp_links WHERE cliente_id=? AND entity_type='recording' AND entity_id IN ({q_rw}) AND status='active' ORDER BY dsp_name",
+                        [wd["cliente_id"], *rids_w],
+                    ).fetchall())
+
                 self.send_json({
                     "work": wd,
                     "replicas": replicas,
                     "codici_opera": codes,
+                    "alt_titles": alt_titles,
+                    "dsp_links": work_dsp_links,
                     "quote_editoriali": shares,
                     "incisioni_collegate": recordings
                 })
@@ -763,7 +827,18 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     WHERE tl.uscita_id = ?
                     ORDER BY tl.disco, tl.posizione
                 """, (ud["uscita_id"],)).fetchall())
-                self.send_json({"release": ud, "tracklist": tracks,"assets":asset_summary(conn,"release",ud["uscita_id"],ud["cliente_id"])})
+                rel_dsp_links = []
+                if conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zav_dsp_links'").fetchone():
+                    rel_dsp_links = rows_to_list(cur.execute(
+                        "SELECT * FROM zav_dsp_links WHERE cliente_id=? AND entity_type='release' AND entity_id=? AND status='active' ORDER BY dsp_name",
+                        (ud["cliente_id"], ud["uscita_id"]),
+                    ).fetchall())
+                self.send_json({
+                    "release": ud,
+                    "tracklist": tracks,
+                    "dsp_links": rel_dsp_links,
+                    "assets": asset_summary(conn, "release", ud["uscita_id"], ud["cliente_id"]),
+                })
                 return
 
             if path == "/api/royalties":

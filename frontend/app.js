@@ -306,7 +306,7 @@ async function performLogin(userId, password) {
    ========================================================================== */
 const sections = {
   Overview: [],
-  Catalog: ['Products', 'Recordings', 'Subjects'],
+  Catalog: ['Products', 'Recordings', 'Subjects', 'Reconciliation'],
   Publishing: ['Works'],
   'ZAV Packages': ['Issued revisions', 'Workstation decoder'],
   Agreements: ['Contracts (7 forms)', 'Territorial grants', 'Territorial map', 'NFT attestations'],
@@ -319,6 +319,7 @@ const config = {
   Products: ['releases', 'uscita_id', [['Product', 'titolo'], ['Product ID', 'uscita_id'], ['Type', 'formato'], ['Barcode', 'upc_ean'], ['Release date', 'data_uscita'], ['Tracks', 'num_tracce'], ['Client', 'cliente_id'], ['Delivery status', 'stato_ddex']]],
   Recordings: ['recordings', 'registrazione_id', [['Recording', 'titolo'], ['ISRC', 'isrc_normalized'], ['Artist', 'artista_nome'], ['Duration', 'durata_sec'], ['Version', 'versione'], ['Client', 'cliente_id'], ['Products', 'num_uscite']]],
   Subjects: ['subjects', 'soggetto_id', [['Subject / Party', 'nome_fittizio'], ['Subject ID', 'soggetto_id'], ['IPI Code', 'ipi_code'], ['Enabled roles', 'ruoli_abilitati'], ['Client', 'cliente_id']]],
+  Reconciliation: ['zav/reviews', 'review_id', [['Review ID', 'review_id'], ['Category', 'category'], ['Artist', 'artist'], ['Decision', 'decision']]],
   Works: ['works', 'opera_id', [['Work', 'titolo'], ['Work ID', 'opera_id'], ['ISWC', 'iswc_test'], ['Society code', 'codice_collecting_test'], ['CWR Splits (%)', 'cwr_splits_pct'], ['Recordings', 'num_incisioni'], ['Client', 'cliente_id']]],
   'Issued revisions': ['zav/packages', 'package_id', [['Package ID', 'package_id'], ['Rev', 'revision'], ['Profile', 'profile'], ['Recipient', 'recipient'], ['State', 'state'], ['Size (bytes)', 'byte_size'], ['Package SHA-256', 'package_sha256'], ['Client', 'cliente_id'], ['Issued at', 'created_at']]],
   'Workstation decoder': ['', '', [['Field', 'field'], ['Value', 'val']]],
@@ -519,10 +520,23 @@ function navigate(a, t) {
     renderWorkstationDecoderPanel();
     return;
   }
+  if (t === 'Reconciliation') {
+    renderReconciliationPanel();
+    return;
+  }
 
   $('search').value = '';
   const options = t === 'Works'
-    ? [['', 'All works'], ['cwr_warnings', 'CWR review (Pub >50% / No IPI)'], ['missing_iswc', 'Awaiting ISWC']]
+    ? [
+        ['', 'All works'],
+        ['cwr_warnings', 'CWR review (Pub >50% / No IPI)'],
+        ['irregular', 'SIAE Irregolari'],
+        ['non_iscritti', 'Non amministrati / No IPI'],
+        ['pub_50', 'Quota Editore 50%'],
+        ['pub_25', 'Quota Editore 25%'],
+        ['pub_833', 'Quota Editore 8.33%'],
+        ['missing_iswc', 'Awaiting ISWC']
+      ]
     : t === 'Recordings'
       ? [['', 'All recordings'], ['shared_master', 'Shared master'], ['missing_iswc', 'Awaiting ISWC']]
       : t === 'Products'
@@ -634,6 +648,10 @@ async function load() {
     renderWorkstationDecoderPanel();
     return;
   }
+  if (tab === 'Reconciliation') {
+    renderReconciliationPanel();
+    return;
+  }
   if (!tab || !config[tab]) tab = 'Products';
   const ticket = ++seq, p = config[tab], needle = $('search').value.trim(), client = $('client').value, filter = $('filter').value;
   items = [];
@@ -713,7 +731,10 @@ function paint() {
           ? '<button type="button" class="inline-play-btn" data-play-row="' + i + '" data-track-key="' + esc(trackKey) + '" title="Play master audio" aria-label="Play ' + esc(value(r, key)) + '">▶</button>'
           : '';
         const coverHtml = ['Products', 'Recordings'].includes(tab) ? catalogCover(r) : '';
-        return '<td><div class="row-entity-cell">' + playBtn + coverHtml + '<button type="button" class="link" data-i="' + i + '">' + esc(value(r, key)) + '</button></div></td>';
+        const altHtml = (tab === 'Works' && Array.isArray(r.alt_titles) && r.alt_titles.length)
+          ? '<div class="muted" style="font-size:11px;margin-top:2px">Alt: ' + esc(r.alt_titles.join(' · ')) + '</div>'
+          : '';
+        return '<td><div class="row-entity-cell">' + playBtn + coverHtml + '<div><button type="button" class="link" data-i="' + i + '">' + esc(value(r, key)) + '</button>' + altHtml + '</div></div></td>';
       }
       if (['stato_ddex', 'stato', 'stato_firma', 'stato_agibilita_inps', 'state', 'status', 'right_status', 'status_label'].includes(key)) {
         const v = value(r, key);
@@ -876,6 +897,14 @@ async function details(r, skipHistoryPush = false) {
       }
 
       if (selected === 'Products') {
+        const relSpotify = (d.dsp_links || []).find((dl) => String(dl.dsp_name || '').toLowerCase() === 'spotify');
+        if (relSpotify) {
+          html += '<div class="dsp-bar">' +
+            '<span class="pill" data-tone="success">Spotify Album Linked</span>' +
+            (relSpotify.external_id ? '<button type="button" onclick="openSpotifyDrawer(\'album\',\'' + esc(relSpotify.external_id) + '\',' + JSON.stringify(r.titolo || 'Album') + ')">▶ Spotify Embed</button>' : '') +
+            '<a class="dsp-link-btn" href="' + esc(relSpotify.url) + '" target="_blank" rel="noopener noreferrer">Open on Spotify ↗</a>' +
+          '</div>';
+        }
         html += listing('Tracklist (' + tracklist.length + ')', tracklist, (x, idx) => {
           const tk = x.registrazione_id || x.isrc_normalized || x.titolo;
           const dur = x.durata_sec ? formatDuration(x.durata_sec) : '3:04';
@@ -894,16 +923,31 @@ async function details(r, skipHistoryPush = false) {
       if (selected === 'Recordings') {
         const linkedWorks = sample ? fixture.Works.filter((x) => x.titolo === r.titolo) : (d.opere_interpretate || []);
         const linkedProducts = sample ? fixture.Products : (d.presente_nelle_uscite || []);
+        const recSpotify = (d.dsp_links || []).find((dl) => String(dl.dsp_name || '').toLowerCase() === 'spotify');
+        if (recSpotify) {
+          html += '<div class="dsp-bar">' +
+            '<span class="pill" data-tone="success">Spotify Track Linked</span>' +
+            (recSpotify.external_id ? '<button type="button" onclick="openSpotifyDrawer(\'track\',\'' + esc(recSpotify.external_id) + '\',' + JSON.stringify(r.titolo || 'Track') + ')">▶ Spotify Preview</button>' : '') +
+            '<a class="dsp-link-btn" href="' + esc(recSpotify.url) + '" target="_blank" rel="noopener noreferrer">Open on Spotify ↗</a>' +
+          '</div>';
+        }
         html += listing('Linked works (' + linkedWorks.length + ')', linkedWorks, (x) =>
           '<div class="track-row-left">' +
             related('Works', x, 'opera_id', 'titolo') +
             '<span class="pill-code">' + esc(x.opera_id) + '</span>' +
           '</div>' +
           '<div class="track-row-right">' +
+            (x.stato === 'REVIEW_PENDING' ? '<span class="pill" data-tone="warning">Match da revisionare</span>' : '<span class="pill" data-tone="success">' + esc(x.stato || 'APPROVED') + '</span>') +
             (x.iswc_test ? '<span class="pill" data-tone="success">ISWC ' + esc(x.iswc_test) + '</span>' : '<span class="pill" data-tone="warning">Awaiting ISWC</span>') +
             (x.relazione ? '<span class="pill">' + esc(x.relazione) + '</span>' : '') +
           '</div>'
         );
+        if (d.credits && d.credits.length) {
+          html += listing('Recording Credits (' + d.credits.length + ')', d.credits, (c) =>
+            '<span><strong>' + esc(c.contributor_name) + '</strong></span>' +
+            '<span class="pill">' + esc(c.role) + '</span>'
+          );
+        }
         html += listing('Products / Releases (' + linkedProducts.length + ')', linkedProducts, (x) =>
           '<div class="track-row-left">' +
             related('Products', x, 'uscita_id', 'titolo') +
@@ -923,6 +967,8 @@ async function details(r, skipHistoryPush = false) {
       if (selected === 'Works') {
         workShares = sample ? [{ party_name: 'Field Notes', role: 'C', basis: 'ownership', pr: 5000, mr: 1667, sr: null }] : (d.quote_editoriali || []);
         linkedRecordings = sample ? fixture.Recordings : (d.incisioni_collegate || []);
+        const altTitles = d.alt_titles || [];
+        const workSpotify = (d.dsp_links || []).find((dl) => String(dl.dsp_name || '').toLowerCase() === 'spotify');
         const ownShares = workShares.filter((x) => x.basis === 'ownership');
         const sumPool = ownShares.length ? ownShares : workShares;
         const totPr = sumPool.reduce((acc, x) => acc + (x.pr != null ? Number(x.pr) : 0), 0);
@@ -931,9 +977,20 @@ async function details(r, skipHistoryPush = false) {
         const pubPr = sumPool.reduce((acc, x) => acc + (pubRoles.has(x.role) && x.pr != null ? Number(x.pr) : 0), 0);
         const noIpi = sumPool.filter((x) => !/^\d{11}$/.test(String(x.ipi || '').trim())).length;
         const modalWarns = [];
+        if (String(r.stato_deposito || '').startsWith('Irregolare')) modalWarns.push('SIAE: ' + r.stato_deposito);
         if (pubPr > 5000) modalWarns.push('CISAC review: Publisher PR ' + (pubPr / 100).toFixed(2) + '% > 50.00% cap (SIAE rounding)');
         if (noIpi > 0) modalWarns.push('CISAC review: ' + noIpi + ' avente diritto senza IPI 11 cifre');
         const splitTone = (workShares.length && totPr === 10000 && totMr === 10000 && modalWarns.length === 0) ? 'success' : (totPr > 0 || totMr > 0 ? 'warning' : 'danger');
+        if (altTitles.length) {
+          html += '<p style="font-size:12.5px;color:var(--ink-secondary);margin:6px 0"><strong>Titoli alternativi SIAE:</strong> ' + esc(altTitles.join(' · ')) + '</p>';
+        }
+        if (workSpotify) {
+          html += '<div class="dsp-bar">' +
+            '<span class="pill" data-tone="success">Spotify Linked</span>' +
+            (workSpotify.external_id ? '<button type="button" onclick="openSpotifyDrawer(\'track\',\'' + esc(workSpotify.external_id) + '\',' + JSON.stringify(r.titolo || 'Work') + ')">▶ Spotify Preview</button>' : '') +
+            '<a class="dsp-link-btn" href="' + esc(workSpotify.url) + '" target="_blank" rel="noopener noreferrer">Open on Spotify ↗</a>' +
+          '</div>';
+        }
         html += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">' +
           '<span class="pill" data-tone="' + splitTone + '">CWR Total · PR ' + (totPr / 100).toFixed(2) + '% · MR ' + (totMr / 100).toFixed(2) + '%</span>' +
           modalWarns.map((w) => '<span class="pill" data-tone="warning">' + esc(w) + '</span>').join('') +
@@ -2200,17 +2257,49 @@ async function showOverview() {
       box.append(card);
     }
 
+    let secHtml = '';
     if (overview.royalty_summary && overview.royalty_summary.length) {
-      sec.innerHTML =
+      secHtml +=
         '<div class="overview-heading"><h2>Verified Royalty Ledger Totals</h2><button type="button" id="ovGoRoyalties">Open Royalties ↗</button></div>' +
         '<div class="summary-cards">' +
           overview.royalty_summary.map((rs) =>
             '<div class="summary-card"><span>' + esc(value({ b: rs.beneficiario }, 'b')) + ' (' + esc(rs.righe) + ' lines)</span><strong>€ ' + esc(Number(rs.totale || 0).toFixed(2)) + '</strong></div>'
           ).join('') +
         '</div>';
-      const btn = $('ovGoRoyalties');
-      if (btn) btn.onclick = () => navigate('Royalties', 'Statements');
     }
+    const ca = overview.metrics?.catalog_analytics;
+    if (ca && ca.total_works > 0) {
+      const renderBarsHtml = (rows, denom) => {
+        const d = Math.max(1, Number(denom || 1));
+        return rows.map((it) => {
+          const pct = Math.min(100, (Number(it.val || 0) / d) * 100);
+          return '<div class="bar-row">' +
+            '<div class="bar-label"><span>' + esc(it.label) + '</span><strong>' + esc(Number(it.val || 0).toLocaleString('en-US')) + ' (' + pct.toFixed(1) + '%)</strong></div>' +
+            '<div class="bar-track"><div class="bar-fill" style="width:' + pct.toFixed(1) + '%;background:' + esc(it.color || 'var(--accent)') + '"></div></div>' +
+          '</div>';
+        }).join('');
+      };
+      const rv = ca.reviews_summary || { total: 0, decided: 0, pending: 0 };
+      secHtml +=
+        '<div class="overview-heading" style="margin-top:20px">' +
+          '<h2>Catalog Intelligence &amp; Reconciliation (' + esc(ca.dominant_publisher || 'Catalog') + ')</h2>' +
+          '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
+            '<span class="pill" data-tone="success">Spotify: ' + esc(ca.spotify_tracks) + ' brani · ' + esc(ca.spotify_albums) + ' album</span>' +
+            (rv.total > 0 ? '<button type="button" class="primary" id="ovGoReconciliation">Revisione Dubbi (' + esc(rv.decided) + '/' + esc(rv.total) + ') ↗</button>' : '') +
+          '</div>' +
+        '</div>' +
+        '<div class="analytics-grid">' +
+          '<div class="analytics-card"><h3>Distribuzione Quote Editore (' + esc(ca.dominant_publisher) + ')</h3>' + renderBarsHtml(ca.share_distribution || [], ca.total_works) + '</div>' +
+          '<div class="analytics-card"><h3>Matching Master Believe ↔ Opere SIAE</h3>' + renderBarsHtml(ca.matching_breakdown || [], ca.total_recordings) + '</div>' +
+          '<div class="analytics-card"><h3>Principali Co-Editori in Catalogo</h3>' + (ca.top_copublishers && ca.top_copublishers.length ? renderBarsHtml(ca.top_copublishers.map((c, idx) => ({ ...c, color: ['#1d5ce5', '#3b82f6', '#16a34a', '#10b981', '#d97706', '#7c3aed'][idx % 6] })), ca.total_works) : '<p class="note">Nessun co-editore registrato.</p>') + '</div>' +
+          '<div class="analytics-card"><h3>Salute &amp; Conformità Repertorio SIAE / CWR</h3>' + renderBarsHtml(ca.siae_health || [], ca.total_works) + '</div>' +
+        '</div>';
+    }
+    sec.innerHTML = secHtml;
+    const btnRoy = $('ovGoRoyalties');
+    if (btnRoy) btnRoy.onclick = () => navigate('Royalties', 'Statements');
+    const btnRev = $('ovGoReconciliation');
+    if (btnRev) btnRev.onclick = () => navigate('Catalog', 'Reconciliation');
 
     for (const release of data.items) {
       const card = document.createElement('button');
@@ -2379,6 +2468,180 @@ function openPrivateGatewayModal(defaultType) {
       out.textContent = 'Gateway error: ' + err.message;
     }
   };
+}
+
+/* ==========================================================================
+   Spotify Embed Drawer & Master Catalog Reconciliation Queue (494 Dubbi)
+   ========================================================================== */
+function openSpotifyDrawer(kind, spotifyId, title) {
+  if (!spotifyId) return;
+  const safeKind = kind === 'album' ? 'album' : 'track';
+  const safeId = String(spotifyId).replace(/[^A-Za-z0-9]/g, '');
+  if (!safeId) return;
+  let drawer = $('omaSpotifyDrawer');
+  if (!drawer) {
+    drawer = document.createElement('aside');
+    drawer.id = 'omaSpotifyDrawer';
+    drawer.className = 'spotify-drawer';
+    drawer.innerHTML =
+      '<div class="spotify-drawer-head">' +
+        '<strong id="omaSpotifyTitle">Spotify Preview</strong>' +
+        '<button type="button" id="omaSpotifyClose" aria-label="Close Spotify player">Chiudi</button>' +
+      '</div>' +
+      '<iframe id="omaSpotifyFrame" width="100%" height="152" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>';
+    document.body.appendChild(drawer);
+    $('omaSpotifyClose').onclick = () => {
+      drawer.hidden = true;
+      $('omaSpotifyFrame').src = 'about:blank';
+    };
+  }
+  $('omaSpotifyTitle').textContent = title ? ('Spotify · ' + title) : 'Spotify Preview';
+  const themeParam = document.documentElement.getAttribute('data-theme') === 'dark' ? '0' : '1';
+  $('omaSpotifyFrame').src = 'https://open.spotify.com/embed/' + safeKind + '/' + safeId + '?utm_source=generator&theme=' + themeParam;
+  drawer.hidden = false;
+}
+window.openSpotifyDrawer = openSpotifyDrawer;
+
+let reconState = { q: '', category: 'ALL', status: 'pending', offset: 0, limit: 25 };
+
+async function renderReconciliationPanel() {
+  $('gridSection').hidden = true;
+  const box = $('contextSummary');
+  box.innerHTML = '<section class="panel" style="padding:20px 24px"><p class="note">Caricamento coda Revisione Dubbi…</p></section>';
+  const client = $('client').value;
+  try {
+    const data = await api('zav/reviews', {
+      cliente_id: client,
+      q: reconState.q,
+      category: reconState.category,
+      status: reconState.status,
+      limit: reconState.limit,
+      offset: reconState.offset
+    });
+    const sum = data.summary || { total: 0, decided: 0, pending: 0, categories: [] };
+    const cats = sum.categories || [];
+    const list = data.items || [];
+    const pct = sum.total ? ((sum.decided / sum.total) * 100).toFixed(1) : '0.0';
+
+    box.innerHTML =
+      '<section class="panel recon-panel" data-testid="reconciliation-panel">' +
+        '<div class="recon-head">' +
+          '<div>' +
+            '<h2 style="margin:0 0 4px">Revisione Dubbi Catalogo (Persistente su Brody)</h2>' +
+            '<p class="note" style="margin:0">Ogni decisione viene salvata direttamente su SQLite (<code>zav_catalog_reviews</code>) con utente e timestamp. Clicca Opzione 1 o Opzione 2 per selezionare (riclicca per annullare).</p>' +
+          '</div>' +
+          '<div class="recon-kpis">' +
+            '<span class="pill" data-tone="' + (sum.decided > 0 ? 'success' : 'warning') + '">Decisi: ' + esc(sum.decided) + ' / ' + esc(sum.total) + ' (' + pct + '%)</span>' +
+            '<span class="pill">In sospeso: ' + esc(sum.pending) + '</span>' +
+            '<button type="button" id="reconExportCsv">⬇ Export CSV decisi</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="recon-toolbar">' +
+          '<input type="search" id="reconSearch" placeholder="Cerca ID dubbio, artista, ISRC, codice opera, titolo…" value="' + esc(reconState.q) + '">' +
+          '<select id="reconCat">' +
+            '<option value="ALL">Tutte le categorie (' + esc(sum.total) + ')</option>' +
+            cats.map((c) => '<option value="' + esc(c.category) + '"' + (reconState.category === c.category ? ' selected' : '') + '>' + esc(c.category) + ' (' + esc(c.decided) + '/' + esc(c.total) + ')</option>').join('') +
+          '</select>' +
+          '<select id="reconStatus">' +
+            '<option value="pending"' + (reconState.status === 'pending' ? ' selected' : '') + '>Solo da decidere (' + esc(sum.pending) + ')</option>' +
+            '<option value="decided"' + (reconState.status === 'decided' ? ' selected' : '') + '>Già decisi (' + esc(sum.decided) + ')</option>' +
+            '<option value="all"' + (reconState.status === 'all' ? ' selected' : '') + '>Tutti (' + esc(sum.total) + ')</option>' +
+          '</select>' +
+        '</div>' +
+        '<div class="recon-list">' +
+          (list.length
+            ? list.map((d) => {
+                const dec = d.decision || '';
+                const spHtml = d.spotify_track_id
+                  ? '<button type="button" onclick="openSpotifyDrawer(\'track\',\'' + esc(d.spotify_track_id) + '\',' + JSON.stringify(d.artist || d.review_id) + ')">▶ Spotify</button>' +
+                    (d.spotify_url ? ' <a class="dsp-link-btn" href="' + esc(d.spotify_url) + '" target="_blank" rel="noopener noreferrer">↗</a>' : '')
+                  : (d.spotify_url ? '<a class="dsp-link-btn" href="' + esc(d.spotify_url) + '" target="_blank" rel="noopener noreferrer">Spotify ↗</a>' : '');
+                return '<article class="recon-card" data-review-id="' + esc(d.review_id) + '">' +
+                  '<div class="recon-card-top">' +
+                    '<div class="recon-meta">' +
+                      '<span class="pill-code">' + esc(d.review_id) + '</span>' +
+                      '<span class="pill">' + esc(d.category) + '</span>' +
+                      '<strong>' + esc(d.artist || '—') + '</strong>' +
+                      '<span class="pill-code">' + esc(d.identifier) + '</span>' +
+                    '</div>' +
+                    '<div class="recon-actions">' + spHtml + '</div>' +
+                  '</div>' +
+                  '<p class="recon-question">' + esc(d.question) + '</p>' +
+                  '<div class="recon-opts">' +
+                    '<button type="button" class="recon-opt' + (dec === 'option_1' ? ' is-selected' : '') + '" data-rid="' + esc(d.review_id) + '" data-opt="option_1">' +
+                      '<span class="recon-opt-tag">' + (dec === 'option_1' ? '✓ OPZIONE 1 SCELTA' : 'OPZIONE 1 (SIAE / Azione A)') + '</span>' +
+                      '<span>' + esc(d.option_1) + '</span>' +
+                    '</button>' +
+                    '<button type="button" class="recon-opt' + (dec === 'option_2' ? ' is-selected' : '') + '" data-rid="' + esc(d.review_id) + '" data-opt="option_2">' +
+                      '<span class="recon-opt-tag">' + (dec === 'option_2' ? '✓ OPZIONE 2 SCELTA' : 'OPZIONE 2 (Believe / Spotify / Azione B)') + '</span>' +
+                      '<span>' + esc(d.option_2) + '</span>' +
+                    '</button>' +
+                  '</div>' +
+                  (d.decided_by ? '<div class="recon-audit">Salvato da <strong>' + esc(d.decided_by) + '</strong> · ' + esc(d.decided_at || '') + '</div>' : '') +
+                '</article>';
+              }).join('')
+            : '<p class="note" style="padding:18px 0">Nessun caso corrispondente ai filtri selezionati.</p>') +
+        '</div>' +
+        '<div class="recon-pager">' +
+          '<span class="muted">' + (data.total ? ((reconState.offset + 1) + '–' + Math.min(reconState.offset + reconState.limit, data.total) + ' di ' + data.total + ' casi') : '0 casi') + '</span>' +
+          '<div style="display:flex;gap:8px">' +
+            '<button type="button" id="reconPrev"' + (reconState.offset <= 0 ? ' disabled' : '') + '>Previous</button>' +
+            '<button type="button" id="reconNext"' + (reconState.offset + reconState.limit >= data.total ? ' disabled' : '') + '>Next</button>' +
+          '</div>' +
+        '</div>' +
+      '</section>';
+
+    let stTimer;
+    $('reconSearch').oninput = (e) => {
+      clearTimeout(stTimer);
+      stTimer = setTimeout(() => { reconState.q = e.target.value.trim(); reconState.offset = 0; renderReconciliationPanel(); }, 220);
+    };
+    $('reconCat').onchange = (e) => { reconState.category = e.target.value; reconState.offset = 0; renderReconciliationPanel(); };
+    $('reconStatus').onchange = (e) => { reconState.status = e.target.value; reconState.offset = 0; renderReconciliationPanel(); };
+    $('reconPrev').onclick = () => { reconState.offset = Math.max(0, reconState.offset - reconState.limit); renderReconciliationPanel(); };
+    $('reconNext').onclick = () => { reconState.offset += reconState.limit; renderReconciliationPanel(); };
+
+    box.querySelectorAll('.recon-opt').forEach((btn) => {
+      btn.onclick = async () => {
+        const rid = btn.getAttribute('data-rid');
+        const opt = btn.getAttribute('data-opt');
+        const nextDecision = btn.classList.contains('is-selected') ? '' : opt;
+        btn.disabled = true;
+        try {
+          await apiPostJson('zav/reviews/decide', { review_id: rid, decision: nextDecision, cliente_id: client });
+          renderReconciliationPanel();
+        } catch (err) {
+          btn.disabled = false;
+          alert(err.message || 'Errore salvataggio decisione');
+        }
+      };
+    });
+
+    $('reconExportCsv').onclick = async () => {
+      try {
+        const allDec = await api('zav/reviews', { cliente_id: client, status: 'decided', limit: 500, offset: 0 });
+        const rows = [['Review_ID', 'Category', 'Identifier', 'Artist', 'Decision', 'Chosen_Text', 'Decided_By', 'Decided_At']];
+        (allDec.items || []).forEach((it) => {
+          rows.push([
+            it.review_id, it.category, it.identifier, it.artist, it.decision || '',
+            it.decision === 'option_1' ? it.option_1 : (it.decision === 'option_2' ? it.option_2 : ''),
+            it.decided_by || '', it.decided_at || ''
+          ]);
+        });
+        const csv = rows.map((r) => r.map((v) => '"' + String(v ?? '').replace(/"/g, '""') + '"').join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'oma_reconciliation_decisions_' + client + '.csv';
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      } catch (err) {
+        alert(err.message || 'Export CSV fallito');
+      }
+    };
+  } catch (err) {
+    box.innerHTML = '<section class="panel" style="padding:20px 24px"><p class="note">Impossibile caricare la coda Revisione Dubbi: ' + esc(err.message || 'Accedi come operatore catalogo o Global Admin.') + '</p></section>';
+  }
 }
 
 window.addEventListener('DOMContentLoaded', () => {

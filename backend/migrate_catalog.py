@@ -611,6 +611,36 @@ def migrate(conn):
             "CREATE INDEX IF NOT EXISTS idx_zav_imp_del_lookup ON zav_import_delegations(delegate_cliente_id, principal_dpid, status)"
         )
         conn.execute("PRAGMA user_version=14")
+    # Master Catalog reconciliation & alternative title tables (idempotent, preserves user_version=14)
+    conn.execute("""CREATE TABLE IF NOT EXISTS zav_work_alt_titles (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        cliente_id TEXT NOT NULL REFERENCES clients(cliente_id),
+        opera_id TEXT NOT NULL,
+        alt_title TEXT NOT NULL,
+        source TEXT NOT NULL DEFAULT 'SIAE',
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(cliente_id, opera_id, alt_title),
+        FOREIGN KEY(cliente_id, opera_id) REFERENCES works(cliente_id, opera_id)
+    )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS zav_catalog_reviews (
+        review_id TEXT PRIMARY KEY NOT NULL,
+        cliente_id TEXT NOT NULL REFERENCES clients(cliente_id),
+        category TEXT NOT NULL,
+        identifier TEXT NOT NULL,
+        artist TEXT NOT NULL DEFAULT '',
+        question TEXT NOT NULL,
+        option_1 TEXT NOT NULL,
+        option_2 TEXT NOT NULL,
+        spotify_url TEXT,
+        spotify_track_id TEXT,
+        decision TEXT CHECK(decision IS NULL OR decision IN ('option_1','option_2')),
+        decided_by TEXT,
+        decided_at TEXT,
+        note TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_work_alt ON zav_work_alt_titles(cliente_id, opera_id)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_reviews_cli ON zav_catalog_reviews(cliente_id, category, decision)")
     if conn.execute("PRAGMA foreign_key_check").fetchone():
         raise ValueError("Violazione dei collegamenti fra cataloghi, soggetti o repertori")
     if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":

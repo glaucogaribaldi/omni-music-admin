@@ -568,6 +568,157 @@ def enrich_overview_metrics(conn: sqlite3.Connection, client_filter: str, metric
             ).fetchone()[0]
     else:
         metrics["minted_attestations"] = 0
+
+    # Master Catalog analytics (live SQLite aggregation for Overview charts & Reconciliation KPI)
+    pub_roles_sql = "('E','SE','AM','ES','PA','AQ')"
+    cli_and = "" if client_filter == "ALL" else "AND w.cliente_id = ?"
+    cli_p = () if client_filter == "ALL" else (client_filter,)
+
+    total_works = int(metrics.get("total_works") or 0)
+    total_recs = int(metrics.get("total_recordings") or 0)
+
+    # 1. Publisher share brackets (preferring primary tenant publisher when multiple exist, else max publisher share per work)
+    share_brackets = [
+        {"label": "Quota editore = 50,00% (Editore Unico)", "val": 0, "color": "#16a34a"},
+        {"label": "Quota editore = 33,33%", "val": 0, "color": "#10b981"},
+        {"label": "Quota editore = 25,00% (Co-edizione 50%)", "val": 0, "color": "#1d5ce5"},
+        {"label": "Quota editore = 12,50% – 20,84%", "val": 0, "color": "#3b82f6"},
+        {"label": "Quota editore = 8,33% (Co-edizione 1/6)", "val": 0, "color": "#7c3aed"},
+        {"label": "Altre quote frazionarie (< 8,33% o > 50%)", "val": 0, "color": "#64748b"},
+    ]
+    if _has_table(conn, "cwr_interests") and total_works > 0:
+        # Detect dominant tenant publisher (most works in cwr_interests with publisher role)
+        dom_row = conn.execute(
+            f"""SELECT ci.soggetto_id, s.nome_fittizio, COUNT(DISTINCT ci.opera_id) cnt
+                FROM cwr_interests ci
+                LEFT JOIN subjects s ON s.soggetto_id = ci.soggetto_id
+                WHERE ci.basis='ownership' AND ci.role IN {pub_roles_sql}
+                  {'' if client_filter == 'ALL' else 'AND ci.cliente_id = ?'}
+                GROUP BY ci.soggetto_id
+                ORDER BY cnt DESC LIMIT 1""",
+            cli_p,
+        ).fetchone()
+        dom_sid = dom_row[0] if dom_row else None
+        dom_name = (dom_row[1] or "Editore principale") if dom_row else "Editore principale"
+        if dom_sid:
+            work_shares_rows = conn.execute(
+                f"""SELECT ci.opera_id, SUM(ci.pr) pr_bps
+                    FROM cwr_interests ci
+                    WHERE ci.basis='ownership' AND ci.soggetto_id = ?
+                      {'' if client_filter == 'ALL' else 'AND ci.cliente_id = ?'}
+                    GROUP BY ci.opera_id""",
+                (dom_sid, *cli_p),
+            ).fetchall()
+            for _, bps in work_shares_rows:
+                pct = float(bps or 0) / 100.0
+                if abs(pct - 50.0) <= 0.15:
+                    share_brackets[0]["val"] += 1
+                elif abs(pct - 33.33) <= 0.5:
+                    share_brackets[1]["val"] += 1
+                elif abs(pct - 25.0) <= 0.15:
+                    share_brackets[2]["val"] += 1
+                elif 12.4 <= pct <= 21.0:
+                    share_brackets[3]["val"] += 1
+                elif abs(pct - 8.33) <= 0.15:
+                    share_brackets[4]["val"] += 1
+                else:
+                    share_brackets[5]["val"] += 1
+        # Top co-publishers (excluding dominant tenant publisher)
+        copub_rows = conn.execute(
+            f"""SELECT COALESCE(s.nome_fittizio, ci.soggetto_id) AS name, COUNT(DISTINCT ci.opera_id) AS cnt
+                FROM cwr_interests ci
+                LEFT JOIN subjects s ON s.soggetto_id = ci.soggetto_id
+                WHERE ci.basis='ownership' AND ci.role IN {pub_roles_sql}
+                  AND (? IS NULL OR ci.soggetto_id != ?)
+                  {'' if client_filter == 'ALL' else 'AND ci.cliente_id = ?'}
+                GROUP BY ci.soggetto_id
+                ORDER BY cnt DESC LIMIT 6""",
+            (dom_sid, dom_sid, *cli_p),
+        ).fetchall()
+        top_copubs = [{"label": r[0], "val": int(r[1])} for r in copub_rows]
+    else:
+        dom_name = "Editore principale"
+        top_copubs = []
+
+    # 2. Master <-> Work matching breakdown
+    match_approved = conn.execute(
+        f"""SELECT COUNT(DISTINCT r.registrazione_id) FROM recordings r
+            JOIN recording_works rw ON rw.registrazione_id = r.registrazione_id AND rw.cliente_id = r.cliente_id
+            WHERE COALESCE(rw.stato, '') NOT IN ('REVIEW_PENDING', 'DA REVISIONARE')
+              {'' if client_filter == 'ALL' else 'AND r.cliente_id = ?'}""",
+        cli_p,
+    ).fetchone()[0]
+    match_review = conn.execute(
+        f"""SELECT COUNT(DISTINCT r.registrazione_id) FROM recordings r
+            JOIN recording_works rw ON rw.registrazione_id = r.registrazione_id AND rw.cliente_id = r.cliente_id
+            WHERE rw.stato IN ('REVIEW_PENDING', 'DA REVISIONARE')
+              {'' if client_filter == 'ALL' else 'AND r.cliente_id = ?'}""",
+        cli_p,
+    ).fetchone()[0]
+    match_unlinked = max(0, total_recs - int(match_approved) - int(match_review))
+
+    # 3. SIAE / CWR health breakdown
+    w_regular = conn.execute(
+        f"SELECT COUNT(*) FROM works w WHERE COALESCE(w.stato_deposito, '') NOT LIKE 'Irregolare%' {cli_and}", cli_p
+    ).fetchone()[0]
+    w_irreg = conn.execute(
+        f"SELECT COUNT(*) FROM works w WHERE w.stato_deposito LIKE 'Irregolare%' {cli_and}", cli_p
+    ).fetchone()[0]
+    w_iswc = conn.execute(
+        f"SELECT COUNT(*) FROM works w WHERE w.iswc_test IS NOT NULL AND trim(w.iswc_test) != '' {cli_and}", cli_p
+    ).fetchone()[0]
+    w_non_isc = conn.execute(
+        f"""SELECT COUNT(DISTINCT ci.opera_id)
+            FROM cwr_interests ci
+            LEFT JOIN subjects s ON s.soggetto_id = ci.soggetto_id
+            WHERE ci.basis='ownership'
+              AND (upper(COALESCE(s.nome_fittizio, '')) LIKE '%NON AMMINISTRATO%'
+                   OR s.ipi_code IS NULL OR trim(s.ipi_code) = '' OR length(trim(s.ipi_code)) != 11)
+              {'' if client_filter == 'ALL' else 'AND ci.cliente_id = ?'}""",
+        cli_p,
+    ).fetchone()[0] if _has_table(conn, "cwr_interests") else 0
+
+    # 4. DSP links & Reviews summary
+    spotify_tracks = conn.execute(
+        f"SELECT COUNT(*) FROM zav_dsp_links WHERE entity_type='recording' AND dsp_name='Spotify' AND status='active' {'' if client_filter == 'ALL' else 'AND cliente_id = ?'}",
+        cli_p,
+    ).fetchone()[0] if _has_table(conn, "zav_dsp_links") else 0
+    spotify_albums = conn.execute(
+        f"SELECT COUNT(*) FROM zav_dsp_links WHERE entity_type='release' AND dsp_name='Spotify' AND status='active' {'' if client_filter == 'ALL' else 'AND cliente_id = ?'}",
+        cli_p,
+    ).fetchone()[0] if _has_table(conn, "zav_dsp_links") else 0
+
+    reviews_summary = {"total": 0, "decided": 0, "pending": 0}
+    if _has_table(conn, "zav_catalog_reviews"):
+        rv_tot = conn.execute(f"SELECT COUNT(*) FROM zav_catalog_reviews {where_cli}", params).fetchone()[0]
+        rv_dec = conn.execute(
+            f"SELECT COUNT(*) FROM zav_catalog_reviews {'WHERE' if not where_cli else where_cli + ' AND'} decision IS NOT NULL",
+            params,
+        ).fetchone()[0]
+        reviews_summary = {"total": int(rv_tot), "decided": int(rv_dec), "pending": int(rv_tot) - int(rv_dec)}
+    metrics["pending_reviews"] = reviews_summary["pending"]
+    metrics["spotify_linked"] = int(spotify_tracks) + int(spotify_albums)
+    metrics["catalog_analytics"] = {
+        "dominant_publisher": dom_name,
+        "total_works": total_works,
+        "total_recordings": total_recs,
+        "share_distribution": share_brackets,
+        "top_copublishers": top_copubs,
+        "matching_breakdown": [
+            {"label": "Match confermati / alta confidenza", "val": int(match_approved), "color": "#16a34a"},
+            {"label": "Match dubbi da revisionare (fuzzy / omonimi)", "val": int(match_review), "color": "#d97706"},
+            {"label": "Solo Master / senza opera collegata", "val": int(match_unlinked), "color": "#dc2626"},
+        ],
+        "siae_health": [
+            {"label": "Opere SIAE in stato 'Regolare'", "val": int(w_regular), "color": "#16a34a"},
+            {"label": "Opere con codice ISWC assegnato", "val": int(w_iswc), "color": "#1d5ce5"},
+            {"label": "Opere con co-autori non amministrati / senza IPI", "val": int(w_non_isc), "color": "#d97706"},
+            {"label": "Opere SIAE in stato 'Irregolare'", "val": int(w_irreg), "color": "#dc2626"},
+        ],
+        "spotify_tracks": int(spotify_tracks),
+        "spotify_albums": int(spotify_albums),
+        "reviews_summary": reviews_summary,
+    }
     return metrics
 
 
@@ -1347,6 +1498,64 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
             "adjustments": adjustments,
             "rectifications": rectifications,
             "consents": consents,
+        })
+        return True
+
+    # 8. Master Catalog Reconciliation Reviews (494 Dubbi persisted in SQLite)
+    if path == "/api/zav/reviews":
+        if not (user_auth.get("is_global_admin") or (client_filter != "ALL" and is_catalog_operator(conn, user_auth, client_filter))):
+            handler.send_json({"error": "Catalog operator or Global Admin authority required", "code": "OPERATOR_REQUIRED"}, 403)
+            return True
+        if not _has_table(conn, "zav_catalog_reviews"):
+            handler.send_json({"total": 0, "limit": 50, "offset": 0, "items": [], "summary": {"total": 0, "decided": 0, "pending": 0, "categories": []}})
+            return True
+        q = qs.get("q", [""])[0].strip()
+        cat = qs.get("category", [""])[0].strip()
+        status_f = qs.get("status", [""])[0].strip().lower()
+        limit = min(int(qs.get("limit", ["50"])[0]), 500)
+        offset = max(0, int(qs.get("offset", ["0"])[0]))
+        conds = []
+        p_list = []
+        if client_filter != "ALL":
+            conds.append("cliente_id = ?")
+            p_list.append(client_filter)
+        if cat and cat != "ALL":
+            conds.append("category = ?")
+            p_list.append(cat)
+        if status_f == "pending":
+            conds.append("decision IS NULL")
+        elif status_f == "decided":
+            conds.append("decision IS NOT NULL")
+        if q:
+            ql = f"%{q}%"
+            conds.append("(review_id LIKE ? OR category LIKE ? OR identifier LIKE ? OR artist LIKE ? OR question LIKE ? OR option_1 LIKE ? OR option_2 LIKE ?)")
+            p_list.extend([ql] * 7)
+        where_r = ("WHERE " + " AND ".join(conds)) if conds else ""
+        total = cur.execute(f"SELECT COUNT(*) FROM zav_catalog_reviews {where_r}", p_list).fetchone()[0]
+        items = _rows(cur.execute(
+            f"SELECT * FROM zav_catalog_reviews {where_r} ORDER BY review_id LIMIT ? OFFSET ?",
+            p_list + [limit, offset],
+        ))
+        sum_where = "" if client_filter == "ALL" else "WHERE cliente_id = ?"
+        sum_p = [] if client_filter == "ALL" else [client_filter]
+        tot_all = cur.execute(f"SELECT COUNT(*) FROM zav_catalog_reviews {sum_where}", sum_p).fetchone()[0]
+        dec_all = cur.execute(
+            f"SELECT COUNT(*) FROM zav_catalog_reviews {'WHERE' if not sum_where else sum_where + ' AND'} decision IS NOT NULL",
+            sum_p,
+        ).fetchone()[0]
+        cats = [
+            {"category": r[0], "total": int(r[1]), "decided": int(r[2])}
+            for r in cur.execute(
+                f"SELECT category, COUNT(*), SUM(CASE WHEN decision IS NOT NULL THEN 1 ELSE 0 END) FROM zav_catalog_reviews {sum_where} GROUP BY category ORDER BY category",
+                sum_p,
+            ).fetchall()
+        ]
+        handler.send_json({
+            "total": int(total),
+            "limit": limit,
+            "offset": offset,
+            "items": items,
+            "summary": {"total": int(tot_all), "decided": int(dec_all), "pending": int(tot_all) - int(dec_all), "categories": cats},
         })
         return True
 
@@ -2973,6 +3182,49 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 return True
 
             handler.send_json({"error": f"Unsupported dispute action: {action}"}, 400)
+            return True
+
+        # ── MASTER CATALOG RECONCILIATION REVIEW DECISIONS ──
+        if path == "/api/zav/reviews/decide":
+            if not verify_client_access(user_auth, client, require_write=True) or not is_catalog_operator(conn, user_auth, client):
+                handler.send_json({"error": "Catalog operator or Global Admin write access required", "code": "OPERATOR_REQUIRED"}, 403)
+                return True
+            if not _has_table(conn, "zav_catalog_reviews"):
+                handler.send_json({"error": "Review queue table not initialized"}, 404)
+                return True
+            review_id = str(payload.get("review_id") or "").strip()
+            decision = str(payload.get("decision") or "").strip()
+            note = str(payload.get("note") or "").strip()[:500]
+            if decision not in ("option_1", "option_2", ""):
+                handler.send_json({"error": "decision must be 'option_1', 'option_2', or '' to clear"}, 422)
+                return True
+            row = conn.execute("SELECT * FROM zav_catalog_reviews WHERE review_id=?", (review_id,)).fetchone()
+            if not row:
+                handler.send_json({"error": f"Review {review_id} not found"}, 404)
+                return True
+            if row["cliente_id"] != client and not user_auth.get("is_global_admin"):
+                handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
+                return True
+            eff_client = row["cliente_id"]
+            now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+            with conn:
+                if decision:
+                    conn.execute(
+                        "UPDATE zav_catalog_reviews SET decision=?, decided_by=?, decided_at=?, note=? WHERE review_id=?",
+                        (decision, user_auth.get("user_id"), now_iso, note, review_id),
+                    )
+                else:
+                    conn.execute(
+                        "UPDATE zav_catalog_reviews SET decision=NULL, decided_by=NULL, decided_at=NULL, note=? WHERE review_id=?",
+                        (note, review_id),
+                    )
+            updated = dict(conn.execute("SELECT * FROM zav_catalog_reviews WHERE review_id=?", (review_id,)).fetchone())
+            tot_all = conn.execute("SELECT COUNT(*) FROM zav_catalog_reviews WHERE cliente_id=?", (eff_client,)).fetchone()[0]
+            dec_all = conn.execute("SELECT COUNT(*) FROM zav_catalog_reviews WHERE cliente_id=? AND decision IS NOT NULL", (eff_client,)).fetchone()[0]
+            handler.send_json({
+                "review": updated,
+                "summary": {"total": int(tot_all), "decided": int(dec_all), "pending": int(tot_all) - int(dec_all)},
+            })
             return True
 
     except MainnetForbiddenError as exc:
