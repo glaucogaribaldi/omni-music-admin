@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import json
+import re
 import tempfile
 import shutil
 import ftplib
@@ -286,7 +287,6 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     byte_range = self.headers.get("Range")
                     start, end = 0, size - 1
                     if byte_range:
-                        import re
                         match = re.fullmatch(r"bytes=([0-9]*)-([0-9]*)", byte_range)
                         if match and any(match.groups()):
                             lo, hi = match.groups()
