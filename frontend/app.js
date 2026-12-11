@@ -124,10 +124,10 @@ function updateSessionTelemetryUI() {
   if (rVal) rVal.textContent = String(userRepresentations.length || 0);
   if (pill) {
     if (activeToken && currentUser !== 'Guest') {
-      pill.textContent = isGlobalAdmin ? 'Global Admin · Active' : 'HMAC Session · Active';
+      pill.textContent = isGlobalAdmin ? 'Global Admin · Active' : 'Active Session';
       pill.setAttribute('data-tone', 'success');
     } else {
-      pill.textContent = 'Guest · Unauthenticated';
+      pill.textContent = 'Guest · Signed Out';
       pill.setAttribute('data-tone', 'warning');
     }
   }
@@ -175,12 +175,18 @@ function updateAuthUI() {
 function openLoginModal() {
   const dlg = $('loginDialog');
   if (dlg) {
-    $('loginUserId').value = currentUser !== 'Guest' ? currentUser : '';
+    const isSignedIn = Boolean(activeToken && currentUser !== 'Guest');
+    $('loginUserId').value = isSignedIn ? currentUser : '';
     $('loginPassword').value = '';
     $('loginOutput').textContent = '';
     const signOutBtn = $('signOutBtn');
     if (signOutBtn) {
-      signOutBtn.hidden = !activeToken || currentUser === 'Guest';
+      signOutBtn.hidden = !isSignedIn;
+    }
+    const submitBtn = $('loginSubmitBtn');
+    if (submitBtn) {
+      submitBtn.textContent = isSignedIn ? 'Switch Account' : 'Sign In';
+      submitBtn.className = isSignedIn ? '' : 'primary';
     }
     updateSessionTelemetryUI();
     dlg.showModal();
@@ -270,7 +276,7 @@ async function performLogin(userId, password) {
     } else if (editClient) {
       await refreshRepresentations(editClient);
     }
-    $('mode').textContent = isGlobalAdmin ? 'Global Admin · Sovereign' : (editClient ? ('Tenant · ' + editClient) : 'Client workspace');
+    $('mode').textContent = isGlobalAdmin ? 'Global Admin' : (editClient ? ('Tenant · ' + editClient) : 'Client workspace');
 
     try {
       const ov = await api('overview', { cliente_id: $('client').value });
@@ -449,32 +455,32 @@ function renderContextActions(a, t) {
     addBtn('+ New release', () => { resetModalHistory(); releaseEditor(); }, 'primary');
     addBtn('New recording', () => openNewRecordingModal());
     addBtn('New work', () => { resetModalHistory(); createWork(); });
-    addBtn('◈ Emit .zav', () => openEmitZavModal());
+    addBtn('Emit .zav', () => openEmitZavModal());
   } else if (a === 'Publishing') {
     addBtn('+ New work', () => { resetModalHistory(); createWork(); }, 'primary');
-    addBtn('📄 Export CWR .V22', () => openCwrExportModal());
-    addBtn('📥 Process CWR ACK', () => openCwrAckModal());
-    addBtn('◈ Emit .zav', () => openEmitZavModal());
+    addBtn('Export CWR .V22', () => openCwrExportModal());
+    addBtn('Process CWR ACK', () => openCwrAckModal());
+    addBtn('Emit .zav', () => openEmitZavModal());
   } else if (a === 'ZAV Packages') {
-    addBtn('◈ Emit .zav Package', () => openEmitZavModal(), 'primary');
+    addBtn('Emit .zav Package', () => openEmitZavModal(), 'primary');
     addBtn('Decode Local .zav', () => navigate('ZAV Packages', 'Workstation decoder'));
-    addBtn('🔐 Private Gateway', () => openPrivateGatewayModal('package_private'));
+    addBtn('Private Gateway', () => openPrivateGatewayModal('package_private'));
   } else if (a === 'Agreements') {
-    addBtn('✍ Propose Agreement', () => openProposeAgreementModal(), 'primary');
-    addBtn('📜 Register Historical', () => openHistoricalAgreementModal());
-    addBtn('🗺 Issue Territorial Grant', () => openGrantRightModal());
-    addBtn('🔐 Read Encrypted Original', () => openPrivateGatewayModal('agreement_document'));
-    addBtn('⛓ Verify On-Chain NFT', () => openVerifyNftModal());
+    addBtn('Propose Agreement', () => openProposeAgreementModal(), 'primary');
+    addBtn('Register Historical', () => openHistoricalAgreementModal());
+    addBtn('Issue Territorial Grant', () => openGrantRightModal());
+    addBtn('Read Encrypted Original', () => openPrivateGatewayModal('agreement_document'));
+    addBtn('Verify On-Chain NFT', () => openVerifyNftModal());
   } else if (a === 'Disputes') {
-    addBtn('⚖ Open Dispute Room', () => openNewDisputeModal(), 'primary');
-    addBtn('✓ Register Reachability Consent', () => registerReachabilityConsentPrompt());
+    addBtn('Open Dispute Room', () => openNewDisputeModal(), 'primary');
+    addBtn('Register Reachability Consent', () => registerReachabilityConsentPrompt());
   } else if (a === 'Royalties') {
-    addBtn('📥 Import Statement CSV', () => openImportRoyaltyCsvModal(), 'primary');
-    addBtn('🔐 My Private Statement', () => openPrivateStatementExtract());
-    addBtn('🧪 Reconciliation Simulator', () => openRoyaltySimulatorModal());
+    addBtn('Import Statement CSV', () => openImportRoyaltyCsvModal(), 'primary');
+    addBtn('My Private Statement', () => openPrivateStatementExtract());
+    addBtn('Reconciliation Simulator', () => openRoyaltySimulatorModal());
   } else if (a === 'Operations') {
     if (isGlobalAdmin) {
-      addBtn('🛡 Global Admin Decision', () => openQuickAdminApproveModal(), 'primary');
+      addBtn('Admin Approval Decision', () => openQuickAdminApproveModal(), 'primary');
     }
   }
 }
@@ -484,20 +490,26 @@ function syncNavigationUI(a, t) {
   $('catalogPanel').hidden = a === 'Overview';
   $('crumb').textContent = a.toUpperCase() + (t ? ' / ' + t.toUpperCase() : '');
   $('description').textContent = ({
-    Overview: 'Your catalog, masters, publishing splits, ZAV packages and territorial mandates at a glance.',
-    Catalog: 'Manage releases, master recordings, verified subjects/parties and media archives.',
-    Publishing: 'Manage CISAC musical works, 5-digit CWR v2.2 shares, .V22 exports and society ACK returns.',
-    'ZAV Packages': 'Emit double-checked (.zav / .zavlight / .zavdelta) cryptographic containers and decode packages.',
-    Agreements: 'Execute the 7 ZAV contract forms, versioned negotiations, territorial grants and ERC-5192 attestations.',
-    Disputes: 'Neutral multi-party dispute rooms with surgical share suspension and retroactive ledger rectifications.',
-    Royalties: 'Deterministic cent-exact reconciliation, normalized CSV ingestion, beneficiary extracts and split rules.',
-    Operations: 'Global Admin SHA-256 approval gates, legacy contracts, INPS live clearances, worker jobs and YouTube DB.'
+    Overview: 'Catalog, masters, publishing splits, ZAV packages and reconciliation status at a glance.',
+    Catalog: 'Manage releases, master recordings, rightsholders, media archives and reconciliation reviews.',
+    Publishing: 'Manage musical works, CWR v2.2 percentage splits, .V22 exports and society ACK returns.',
+    'ZAV Packages': 'Emit and verify signed (.zav / .zavlight / .zavdelta) delivery packages.',
+    Agreements: 'Manage the 7 contract forms, versioned negotiations, territorial grants and attestations.',
+    Disputes: 'Multi-party dispute rooms with share escrow and retroactive ledger adjustments.',
+    Royalties: 'Cent-exact royalty reconciliation, CSV statement ingestion, beneficiary extracts and split rules.',
+    Operations: 'Admin approval gates, legacy contracts, live clearances, background jobs and YouTube links.'
   })[a] || '';
   document.querySelectorAll('.productFilter').forEach((el) => { el.hidden = t !== 'Products'; });
   $('heading').textContent = a;
   buttons($('nav'), Object.keys(sections), a, (n) => navigate(n, sections[n][0] || null));
   if (a !== 'Overview') {
-    buttons($('tabs'), sections[a], t, (n) => navigate(a, n));
+    const subTabs = sections[a] || [];
+    $('tabs').hidden = subTabs.length <= 1;
+    if (subTabs.length > 1) {
+      buttons($('tabs'), subTabs, t, (n) => navigate(a, n));
+    } else {
+      $('tabs').replaceChildren();
+    }
   }
   renderContextActions(a, t);
 }
@@ -529,12 +541,12 @@ function navigate(a, t) {
   const options = t === 'Works'
     ? [
         ['', 'All works'],
-        ['cwr_warnings', 'CWR review (Pub >50% / No IPI)'],
-        ['irregular', 'SIAE Irregolari'],
-        ['non_iscritti', 'Non amministrati / No IPI'],
-        ['pub_50', 'Quota Editore 50%'],
-        ['pub_25', 'Quota Editore 25%'],
-        ['pub_833', 'Quota Editore 8.33%'],
+        ['cwr_warnings', 'CWR review (Pub >50% / Missing IPI)'],
+        ['irregular', 'Irregular (SIAE)'],
+        ['non_iscritti', 'Unadministered / Missing IPI'],
+        ['pub_50', 'Publisher share 50%'],
+        ['pub_25', 'Publisher share 25%'],
+        ['pub_833', 'Publisher share 8.33%'],
         ['missing_iswc', 'Awaiting ISWC']
       ]
     : t === 'Recordings'
@@ -892,7 +904,7 @@ async function details(r, skipHistoryPush = false) {
         if (selected === 'Products') r.num_tracce = tracklist.length;
         html = assetPanel(entity, r, media, tracklist) + summary();
         if (entity === 'release' && (sample || editClient === r.cliente_id || isGlobalAdmin)) {
-          html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" id="editRelease">✎ Edit release</button> <button type="button" id="ernTest">📦 Prepare DDEX ERN 4.3.2 ZIP</button></div>';
+          html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" id="editRelease">Edit release</button> <button type="button" id="ernTest">Prepare DDEX ERN 4.3.2 ZIP</button></div>';
         }
       }
 
@@ -937,7 +949,7 @@ async function details(r, skipHistoryPush = false) {
             '<span class="pill-code">' + esc(x.opera_id) + '</span>' +
           '</div>' +
           '<div class="track-row-right">' +
-            (x.stato === 'REVIEW_PENDING' ? '<span class="pill" data-tone="warning">Match da revisionare</span>' : '<span class="pill" data-tone="success">' + esc(x.stato || 'APPROVED') + '</span>') +
+            (x.stato === 'REVIEW_PENDING' ? '<span class="pill" data-tone="warning">Pending review</span>' : '<span class="pill" data-tone="success">' + esc(x.stato || 'APPROVED') + '</span>') +
             (x.iswc_test ? '<span class="pill" data-tone="success">ISWC ' + esc(x.iswc_test) + '</span>' : '<span class="pill" data-tone="warning">Awaiting ISWC</span>') +
             (x.relazione ? '<span class="pill">' + esc(x.relazione) + '</span>' : '') +
           '</div>'
@@ -979,10 +991,10 @@ async function details(r, skipHistoryPush = false) {
         const modalWarns = [];
         if (String(r.stato_deposito || '').startsWith('Irregolare')) modalWarns.push('SIAE: ' + r.stato_deposito);
         if (pubPr > 5000) modalWarns.push('CISAC review: Publisher PR ' + (pubPr / 100).toFixed(2) + '% > 50.00% cap (SIAE rounding)');
-        if (noIpi > 0) modalWarns.push('CISAC review: ' + noIpi + ' avente diritto senza IPI 11 cifre');
+        if (noIpi > 0) modalWarns.push('CISAC review: ' + noIpi + ' rightsholder(s) missing 11-digit IPI');
         const splitTone = (workShares.length && totPr === 10000 && totMr === 10000 && modalWarns.length === 0) ? 'success' : (totPr > 0 || totMr > 0 ? 'warning' : 'danger');
         if (altTitles.length) {
-          html += '<p style="font-size:12.5px;color:var(--ink-secondary);margin:6px 0"><strong>Titoli alternativi SIAE:</strong> ' + esc(altTitles.join(' · ')) + '</p>';
+          html += '<p style="font-size:12.5px;color:var(--ink-secondary);margin:6px 0"><strong>Alternative titles (SIAE):</strong> ' + esc(altTitles.join(' · ')) + '</p>';
         }
         if (workSpotify) {
           html += '<div class="dsp-bar">' +
@@ -994,9 +1006,9 @@ async function details(r, skipHistoryPush = false) {
         html += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">' +
           '<span class="pill" data-tone="' + splitTone + '">CWR Total · PR ' + (totPr / 100).toFixed(2) + '% · MR ' + (totMr / 100).toFixed(2) + '%</span>' +
           modalWarns.map((w) => '<span class="pill" data-tone="warning">' + esc(w) + '</span>').join('') +
-          ((editClient === r.cliente_id || isGlobalAdmin) ? '<button type="button" id="editwork">✎ Edit work & splits</button>' : '') +
-          '<button type="button" class="primary" id="exportSingleCwr">📄 Export CWR .V22</button>' +
-          '<button type="button" id="emitZavFromWork">◈ Emit .zav Package</button>' +
+          ((editClient === r.cliente_id || isGlobalAdmin) ? '<button type="button" id="editwork">Edit work &amp; splits</button>' : '') +
+          '<button type="button" class="primary" id="exportSingleCwr">Export CWR .V22</button>' +
+          '<button type="button" id="emitZavFromWork">Emit .zav Package</button>' +
         '</div>';
         html += listing('Publishing interests (' + workShares.length + ')', workShares, (x) =>
           '<div><strong>' + esc(x.party_name || x.party_id) + '</strong> · <span class="pill">' + esc(x.role) + '</span>' +
@@ -1032,10 +1044,10 @@ async function details(r, skipHistoryPush = false) {
         (r.revocation_reason ? '<div style="margin-top:6px;color:#ff8e88"><strong>Revoked:</strong> ' + esc(r.revocation_reason) + ' (' + esc(r.revoked_at || '') + ')</div>' : '') +
       '</div>';
       html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">' +
-        '<button type="button" class="primary" id="dlZavBtn">⬇ Download ' + esc(r.profile || '.zav') + '</button>' +
-        '<button type="button" id="inspectZavBtn">Verify Cryptographic Signature & Online Status</button>' +
+        '<button type="button" class="primary" id="dlZavBtn">Download ' + esc(r.profile || '.zav') + '</button>' +
+        '<button type="button" id="inspectZavBtn">Verify Signature &amp; Online Status</button>' +
         '<button type="button" id="emitNextRevBtn">+ Emit Next Revision / Delta</button>' +
-        (isGlobalAdmin && r.state !== 'revoked' ? '<button type="button" class="danger" id="revokeZavBtn">⊘ Revoke Revision</button>' : '') +
+        (isGlobalAdmin && r.state !== 'revoked' ? '<button type="button" class="danger" id="revokeZavBtn">Revoke Revision</button>' : '') +
       '</div><output id="zavDetailOut"></output>';
       html += listing('Double-Check Gate Receipts (' + receipts.length + ')', receipts, (rc) =>
         '<div><strong>' + esc(rc.message_id) + '</strong> · <span class="pill-code">' + esc(rc.profile) + '</span> · ' + esc(rc.diagnostics) + '</div>' +
@@ -1055,7 +1067,7 @@ async function details(r, skipHistoryPush = false) {
       html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0">' +
         (r.status === 'proposed' ? '<button type="button" class="primary" id="acceptAgrBtn">✓ Accept v' + esc(r.version) + ' as Partner (' + esc(r.partner_id) + ')</button>' : '') +
         '<button type="button" id="amendAgrBtn">✎ Amend Terms (Creates v' + esc(Number(r.version) + 1) + ')</button>' +
-        '<button type="button" id="grantFromAgrBtn">🗺 Issue Territorial Right Grant</button>' +
+        '<button type="button" id="grantFromAgrBtn">Issue Territorial Right Grant</button>' +
         (r.status === 'accepted' ? '<button type="button" id="mintNftBtn">⛓ Mint ERC-5192 Soulbound Attestation</button>' : '') +
       '</div><output id="agrDetailOut"></output>';
       html += '<section class="section"><h2>Versioned Terms Payload</h2><pre class="receipt-box" style="overflow:auto;max-height:220px">' + esc(JSON.stringify(r.terms || {}, null, 2)) + '</pre></section>';
@@ -1126,21 +1138,21 @@ async function details(r, skipHistoryPush = false) {
     // 7. Global Admin Approval Gate Detail
     if (selected === 'Approvals') {
       if (isGlobalAdmin) {
-        html += '<section class="section"><h2>Sovereign Global Admin Gate (Giacomo Zavattoni)</h2>' +
+        html += '<section class="section"><h2>Global Admin Approval Gate</h2>' +
           '<form id="adminApproveForm" style="display:grid;gap:10px">' +
             '<div class="fields">' +
               '<label>Module Action<select name="module_action"><option value="ern_delivery">ern_delivery (DDEX ERN)</option><option value="cwr_deposit">cwr_deposit (CISAC CWR)</option><option value="royalty_close">royalty_close</option><option value="inps_clearance">inps_clearance</option></select></label>' +
               '<label>Recipient Society / DPID<input name="recipient" value="PADPIDADSPTEST"></label>' +
             '</div>' +
-            '<label>Exact Payload SHA-256 (64 hex chars — binds approval cryptographically to exact bytes)<input name="payload_sha256" minlength="64" maxlength="64" placeholder="Optional 64-char SHA-256 digest from ERN/CWR export"></label>' +
+            '<label>Exact Payload SHA-256 (64 hex chars)<input name="payload_sha256" minlength="64" maxlength="64" placeholder="Optional 64-char SHA-256 digest from ERN/CWR export"></label>' +
             '<div style="display:flex;gap:8px;margin-top:4px">' +
-              '<button type="submit" data-decision="approve" class="primary">✓ Approve Submission</button>' +
-              '<button type="submit" data-decision="reject" class="danger">✕ Reject Submission</button>' +
+              '<button type="submit" data-decision="approve" class="primary">Approve Submission</button>' +
+              '<button type="submit" data-decision="reject" class="danger">Reject Submission</button>' +
             '</div>' +
             '<output id="approveOut"></output>' +
           '</form></section>';
       } else {
-        html += '<p class="note">External dispatch and final accounting approvals are reserved exclusively for Global Admin (Giacomo Zavattoni).</p>';
+        html += '<p class="note">External dispatch and final accounting approvals are reserved for Global Admin.</p>';
       }
     }
 
@@ -1460,7 +1472,7 @@ function openCwrExportModal(prefillWorks = []) {
 
 function openCwrAckModal() {
   resetModalHistory();
-  modal('Process Society CWR ACK File', '<form id="cwrAckForm"><p class="note">Upload or paste a CISAC CWR acknowledgement (.ACK / .V22). Malformed headers/trailers or cross-tenant works are automatically quarantined with zero DB mutations.</p><label class="picker" style="margin-bottom:8px">📂 Load .ACK file from disk<input type="file" id="ackFilePicker" accept=".ack,.v22,.txt"></label><label>Raw CWR ACK Records<textarea name="ack_text" rows="7" required placeholder="HDR...&#10;GRH...&#10;ACK...&#10;GRT...&#10;TRL..."></textarea></label><output id="ackOut"></output><button type="submit" class="primary">Validate & Apply ACK</button></form><div id="ackResultBox"></div>');
+  modal('Process Society CWR ACK File', '<form id="cwrAckForm"><p class="note">Upload or paste a CISAC CWR acknowledgement (.ACK / .V22). Malformed headers/trailers or cross-tenant works are quarantined with zero DB mutations.</p><label class="picker" style="margin-bottom:8px">Load .ACK file from disk<input type="file" id="ackFilePicker" accept=".ack,.v22,.txt"></label><label>Raw CWR ACK Records<textarea name="ack_text" rows="7" required placeholder="HDR...&#10;GRH...&#10;ACK...&#10;GRT...&#10;TRL..."></textarea></label><output id="ackOut"></output><button type="submit" class="primary">Validate &amp; Apply ACK</button></form><div id="ackResultBox"></div>');
   const f = $('cwrAckForm');
   $('ackFilePicker').onchange = async (e) => {
     const file = e.target.files[0];
@@ -1482,7 +1494,7 @@ function openCwrAckModal() {
 
 function openEmitZavModal(prefill = {}) {
   resetModalHistory();
-  modal('Emit Official ZAV Package (.zav / .zavlight / .zavdelta)', '<form id="emitZavForm"><p class="note">Fail-Closed Double-Check Gate: Every revision must pass both <strong>DDEX ERN 4.3.2 XMLSchema</strong> and <strong>CISAC CWR v2.2</strong> validation before Ed25519 manifest signing and AES-256-GCM private encryption.</p><div class="fields"><label>Package ID (leave blank for new, or specify to increment revision)<input name="package_id" value="' + esc(prefill.package_id || '') + '" placeholder="Auto-generated e.g. ZAV-C-00001-..."></label><label>Container Profile<select name="package_type"><option value="full"' + (prefill.package_type === 'full' ? ' selected' : '') + '>Full (.zav · Encrypted payload and encrypted WAV/FLAC masters)</option><option value="light"' + (!prefill.package_type || prefill.package_type === 'light' ? ' selected' : '') + '>Light (.zavlight · SHA-256 master references)</option><option value="delta"' + (prefill.package_type === 'delta' ? ' selected' : '') + '>Mandate Delta (.zavdelta · 0 audio bytes)</option></select></label></div><div class="fields"><label>Release IDs (comma-separated)<input name="release_ids" value="' + esc((prefill.release_ids || []).join(', ')) + '" placeholder="e.g. U-00001"></label><label>Work IDs (optional, auto-resolved from tracklist if blank)<input name="work_ids" value="' + esc((prefill.work_ids || []).join(', ')) + '" placeholder="e.g. O-00001"></label></div><div class="fields"><label>Partner / Recipient ID<input name="recipient" required value="' + esc(prefill.recipient || 'PARTNER-SUBPUB-EU') + '"></label><label>Deal Territory (ISO-2)<input name="territory" required minlength="2" maxlength="2" value="FR"></label><label>CWR Society Profile<select name="recipient_society"><option>SIAE</option><option>SACEM</option><option>GEMA</option></select></label></div><output id="emitZavOut"></output><button type="submit" class="primary">Run Double-Check Gate & Emit Signed Package</button></form><div id="emitZavReceipts"></div>');
+  modal('Emit ZAV Package (.zav / .zavlight / .zavdelta)', '<form id="emitZavForm"><p class="note">Every revision must pass both <strong>DDEX ERN 4.3.2 XMLSchema</strong> and <strong>CISAC CWR v2.2</strong> validation before Ed25519 signing and AES-256-GCM encryption.</p><div class="fields"><label>Package ID (leave blank for new, or specify to increment revision)<input name="package_id" value="' + esc(prefill.package_id || '') + '" placeholder="Auto-generated e.g. ZAV-C-00007-..."></label><label>Container Profile<select name="package_type"><option value="full"' + (prefill.package_type === 'full' ? ' selected' : '') + '>Full (.zav · Encrypted payload and encrypted WAV/FLAC masters)</option><option value="light"' + (!prefill.package_type || prefill.package_type === 'light' ? ' selected' : '') + '>Light (.zavlight · SHA-256 master references)</option><option value="delta"' + (prefill.package_type === 'delta' ? ' selected' : '') + '>Mandate Delta (.zavdelta · 0 audio bytes)</option></select></label></div><div class="fields"><label>Release IDs (comma-separated)<input name="release_ids" value="' + esc((prefill.release_ids || []).join(', ')) + '" placeholder="e.g. U-DS-..."></label><label>Work IDs (optional, auto-resolved from tracklist if blank)<input name="work_ids" value="' + esc((prefill.work_ids || []).join(', ')) + '" placeholder="e.g. O-DS-..."></label></div><div class="fields"><label>Partner / Recipient ID<input name="recipient" required value="' + esc(prefill.recipient || 'PARTNER-SUBPUB-EU') + '"></label><label>Deal Territory (ISO-2)<input name="territory" required minlength="2" maxlength="2" value="FR"></label><label>CWR Society Profile<select name="recipient_society"><option>SIAE</option><option>SACEM</option><option>GEMA</option></select></label></div><output id="emitZavOut"></output><button type="submit" class="primary">Validate &amp; Emit Signed Package</button></form><div id="emitZavReceipts"></div>');
   $('emitZavForm').onsubmit = async (e) => {
     e.preventDefault();
     const f = e.currentTarget, out = $('emitZavOut'), rbox = $('emitZavReceipts');
@@ -1528,7 +1540,7 @@ function renderWorkstationDecoderPanel() {
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px">' +
         '<form id="decodeFileForm" class="receipt-box" style="margin:0">' +
           '<strong style="display:block;margin-bottom:8px">1. Decode Local Container File (Public SHA-256 Verify)</strong>' +
-          '<label class="picker">📂 Select .zav / .zavlight / .zavdelta<input type="file" id="zavFileInput" accept=".zav,.zavlight,.zavdelta,.zip"></label>' +
+          '<label class="picker">Select .zav / .zavlight / .zavdelta<input type="file" id="zavFileInput" accept=".zav,.zavlight,.zavdelta,.zip"></label>' +
           '<p class="note" id="selectedZavFileName" style="margin:8px 0">No file selected.</p>' +
           '<button type="submit" class="primary" id="decodeFileSubmitBtn">Verify &amp; Open Container</button>' +
         '</form>' +
@@ -1583,18 +1595,18 @@ function renderWorkstationDecoderPanel() {
 
     const actions = [];
     if (ins.public_update_url && ins.has_update && !isPkgRevoked) {
-      actions.push('<button type="button" id="wdPublicUpdateBtn" data-testid="wd-public-update-btn">⬇ Download Public Update (r' + esc(revLatest) + ')</button>');
+      actions.push('<button type="button" id="wdPublicUpdateBtn" data-testid="wd-public-update-btn">Download Public Update (r' + esc(revLatest) + ')</button>');
     }
     const authDlUrl = ins.target_authenticated_download_url || ins.authenticated_download_url || ('/api/zav/packages/' + encodeURIComponent(ins.package_id || '') + '/' + encodeURIComponent(revLocal) + '/download');
     if (ins.package_id && !isPkgRevoked) {
-      actions.push('<button type="button" class="primary" id="wdAuthDownloadBtn" data-testid="wd-auth-download-btn">🔐 Download Authenticated Copy (r' + esc(revLocal) + ')</button>');
+      actions.push('<button type="button" class="primary" id="wdAuthDownloadBtn" data-testid="wd-auth-download-btn">Download Authenticated Copy (r' + esc(revLocal) + ')</button>');
     }
     const archDlUrl = ins.target_historical_archive_download_url || ins.historical_archive_download_url;
     if (archDlUrl && ins.package_id) {
-      actions.push('<button type="button" id="wdArchiveDownloadBtn" data-testid="wd-archive-download-btn">🏛 Operator Historical Archive (?archive_access=1)</button>');
+      actions.push('<button type="button" id="wdArchiveDownloadBtn" data-testid="wd-archive-download-btn">Operator Historical Archive (?archive_access=1)</button>');
     }
     if (ins.package_id) {
-      actions.push('<button type="button" id="wdPrivateReadBtn" data-testid="wd-private-read-btn">🔑 Open Private Gateway</button>');
+      actions.push('<button type="button" id="wdPrivateReadBtn" data-testid="wd-private-read-btn">Open Private Gateway</button>');
     }
 
     const coversList = pm.authorized_covers || pm.covers || [];
@@ -1844,7 +1856,7 @@ async function openHistoricalAgreementModal() {
     '<label>Agreement Form<select name="form_type">' + forms.map((f) => '<option value="' + esc(f.id) + '">' + esc(f.id + ' — ' + f.title) + '</option>').join('') + '</select></label>' +
     '<div class="fields"><label>Party A (Subject ID)<input name="initiator_id" required placeholder="S-00001"></label><label>Party B (Subject ID)<input name="partner_id" required placeholder="S-00007"></label></div>' +
     '<div class="fields"><label>Effective From<input type="date" name="effective_from" required value="2024-01-01"></label><label>Effective To<input type="date" name="effective_to"></label></div>' +
-    '<label class="picker">📎 Attach Signed Original PDF / Document (computed locally + hashed)<input type="file" id="histDocFile" required></label>' +
+    '<label class="picker">Attach Signed Original PDF / Document (computed locally + hashed)<input type="file" id="histDocFile" required></label>' +
     '<label>Structured Transcript (JSON or summary)<textarea name="transcript" rows="3" required placeholder=\'{"territories":"IT","share_pct":50}\'></textarea></label>' +
     '<output id="histOut"></output><button type="submit" class="primary">Register Signed Historical Agreement</button></form>');
 
@@ -2076,7 +2088,7 @@ async function openImportRoyaltyCsvModal() {
     '<label>DSP / Provider<input name="provider" required value="Spotify"></label>' +
     '<label>Account Ref<input name="account" required value="oma-main"></label>' +
     '<label>Competence (YYYY-MM)<input name="period" required value="2026-07" pattern="\\d{4}-\\d{2}"></label></div>' +
-    '<label class="picker" style="margin:6px 0">📂 Load .CSV from disk<input type="file" id="csvFileInput" accept=".csv,text/csv"></label>' +
+    '<label class="picker" style="margin:6px 0">Load .CSV from disk<input type="file" id="csvFileInput" accept=".csv,text/csv"></label>' +
     '<label>CSV Content (<code>isrc,netto_eur</code>)<textarea name="csv_text" rows="6" required>isrc,netto_eur\nZZTST2600001,100.00\nZZTST2600007,100.00</textarea></label>' +
     '<output id="impCsvOut"></output><button type="submit" class="primary">Ingest & Reconcile Statement</button></form>');
 
@@ -2284,15 +2296,15 @@ async function showOverview() {
         '<div class="overview-heading" style="margin-top:20px">' +
           '<h2>Catalog Intelligence &amp; Reconciliation (' + esc(ca.dominant_publisher || 'Catalog') + ')</h2>' +
           '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
-            '<span class="pill" data-tone="success">Spotify: ' + esc(ca.spotify_tracks) + ' brani · ' + esc(ca.spotify_albums) + ' album</span>' +
-            (rv.total > 0 ? '<button type="button" class="primary" id="ovGoReconciliation">Revisione Dubbi (' + esc(rv.decided) + '/' + esc(rv.total) + ') ↗</button>' : '') +
+            '<span class="pill" data-tone="success">Spotify: ' + esc(Number(ca.spotify_tracks || 0).toLocaleString('en-US')) + ' tracks · ' + esc(Number(ca.spotify_albums || 0).toLocaleString('en-US')) + ' albums</span>' +
+            (rv.total > 0 ? '<button type="button" class="primary" id="ovGoReconciliation">Review Queue (' + esc(rv.decided) + '/' + esc(rv.total) + ') ↗</button>' : '') +
           '</div>' +
         '</div>' +
         '<div class="analytics-grid">' +
-          '<div class="analytics-card"><h3>Distribuzione Quote Editore (' + esc(ca.dominant_publisher) + ')</h3>' + renderBarsHtml(ca.share_distribution || [], ca.total_works) + '</div>' +
-          '<div class="analytics-card"><h3>Matching Master Believe ↔ Opere SIAE</h3>' + renderBarsHtml(ca.matching_breakdown || [], ca.total_recordings) + '</div>' +
-          '<div class="analytics-card"><h3>Principali Co-Editori in Catalogo</h3>' + (ca.top_copublishers && ca.top_copublishers.length ? renderBarsHtml(ca.top_copublishers.map((c, idx) => ({ ...c, color: ['#1d5ce5', '#3b82f6', '#16a34a', '#10b981', '#d97706', '#7c3aed'][idx % 6] })), ca.total_works) : '<p class="note">Nessun co-editore registrato.</p>') + '</div>' +
-          '<div class="analytics-card"><h3>Salute &amp; Conformità Repertorio SIAE / CWR</h3>' + renderBarsHtml(ca.siae_health || [], ca.total_works) + '</div>' +
+          '<div class="analytics-card"><h3>Publisher Share Distribution (' + esc(ca.dominant_publisher) + ')</h3>' + renderBarsHtml(ca.share_distribution || [], ca.total_works) + '</div>' +
+          '<div class="analytics-card"><h3>Masters ↔ Musical Works Matching</h3>' + renderBarsHtml(ca.matching_breakdown || [], ca.total_recordings) + '</div>' +
+          '<div class="analytics-card"><h3>Top Co-Publishers in Catalog</h3>' + (ca.top_copublishers && ca.top_copublishers.length ? renderBarsHtml(ca.top_copublishers.map((c, idx) => ({ ...c, color: ['#1d5ce5', '#3b82f6', '#16a34a', '#10b981', '#d97706', '#7c3aed'][idx % 6] })), ca.total_works) : '<p class="note">No co-publishers recorded.</p>') + '</div>' +
+          '<div class="analytics-card"><h3>Repertoire &amp; CWR Compliance Health</h3>' + renderBarsHtml(ca.siae_health || [], ca.total_works) + '</div>' +
         '</div>';
     }
     sec.innerHTML = secHtml;
@@ -2326,11 +2338,11 @@ async function showOverview() {
   } catch {
     box.innerHTML =
       '<div class="guest-hero-card">' +
-      '<div><h2>OMA Sovereign Workstation · Accesso Richiesto</h2>' +
-      '<p>Accedi con le tue credenziali per gestire catalogo, opere CWR v2.2, pacchetti ZAV firmati, contratti cifrati e contabilità. In modalità ospite puoi comunque verificare qualsiasi pacchetto ZAV dal Workstation Decoder.</p></div>' +
+      '<div><h2>Omni Music Admin · Sign In Required</h2>' +
+      '<p>Sign in with your operator or administrator credentials to manage catalog releases, musical works, CWR splits, ZAV packages, agreements and royalties. Guest mode allows verifying any ZAV container via the Decoder.</p></div>' +
       '<div class="guest-hero-actions">' +
-      '<button type="button" class="primary" onclick="openLoginModal()">Accedi / Gestisci Sessione</button>' +
-      '<button type="button" onclick="navigate(\'ZAV Packages\', \'Workstation decoder\')">Apri ZAV Decoder (Guest)</button>' +
+      '<button type="button" class="primary" onclick="openLoginModal()">Sign In / Account</button>' +
+      '<button type="button" onclick="navigate(\'ZAV Packages\', \'Workstation decoder\')">Open ZAV Decoder (Guest)</button>' +
       '</div></div>';
     latest.textContent = '';
   }
@@ -2352,7 +2364,7 @@ async function showOverview() {
     if (editClient && [...clientSel.options].some((o) => o.value === editClient)) {
       clientSel.value = editClient;
     }
-    $('mode').textContent = sample ? 'Design preview' : (isGlobalAdmin ? 'Global Admin · Sovereign' : (editClient ? ('Tenant · ' + editClient) : 'Authenticated workspace'));
+    $('mode').textContent = sample ? 'Design preview' : (isGlobalAdmin ? 'Global Admin' : (editClient ? ('Tenant · ' + editClient) : 'Authenticated workspace'));
     updateSessionTelemetryUI();
   } catch {
     $('mode').textContent = 'Sign in required';
@@ -2471,7 +2483,7 @@ function openPrivateGatewayModal(defaultType) {
 }
 
 /* ==========================================================================
-   Spotify Embed Drawer & Master Catalog Reconciliation Queue (494 Dubbi)
+   Spotify Embed Drawer & Master Catalog Reconciliation Queue
    ========================================================================== */
 function openSpotifyDrawer(kind, spotifyId, title) {
   if (!spotifyId) return;
@@ -2486,7 +2498,7 @@ function openSpotifyDrawer(kind, spotifyId, title) {
     drawer.innerHTML =
       '<div class="spotify-drawer-head">' +
         '<strong id="omaSpotifyTitle">Spotify Preview</strong>' +
-        '<button type="button" id="omaSpotifyClose" aria-label="Close Spotify player">Chiudi</button>' +
+        '<button type="button" id="omaSpotifyClose" aria-label="Close Spotify player">Close</button>' +
       '</div>' +
       '<iframe id="omaSpotifyFrame" width="100%" height="152" frameborder="0" allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"></iframe>';
     document.body.appendChild(drawer);
@@ -2507,7 +2519,8 @@ let reconState = { q: '', category: 'ALL', status: 'pending', offset: 0, limit: 
 async function renderReconciliationPanel() {
   $('gridSection').hidden = true;
   const box = $('contextSummary');
-  box.innerHTML = '<section class="panel" style="padding:20px 24px"><p class="note">Caricamento coda Revisione Dubbi…</p></section>';
+  box.hidden = false;
+  box.innerHTML = '<section class="panel" style="padding:20px 24px"><p class="note">Loading catalog reconciliation queue…</p></section>';
   const client = $('client').value;
   try {
     const data = await api('zav/reviews', {
@@ -2527,25 +2540,25 @@ async function renderReconciliationPanel() {
       '<section class="panel recon-panel" data-testid="reconciliation-panel">' +
         '<div class="recon-head">' +
           '<div>' +
-            '<h2 style="margin:0 0 4px">Revisione Dubbi Catalogo (Persistente su Brody)</h2>' +
-            '<p class="note" style="margin:0">Ogni decisione viene salvata direttamente su SQLite (<code>zav_catalog_reviews</code>) con utente e timestamp. Clicca Opzione 1 o Opzione 2 per selezionare (riclicca per annullare).</p>' +
+            '<h2 style="margin:0 0 4px">Catalog Reconciliation Queue</h2>' +
+            '<p class="note" style="margin:0">Every decision is persisted directly to the server database with actor and timestamp. Click Option 1 or Option 2 to select (click again to clear).</p>' +
           '</div>' +
           '<div class="recon-kpis">' +
-            '<span class="pill" data-tone="' + (sum.decided > 0 ? 'success' : 'warning') + '">Decisi: ' + esc(sum.decided) + ' / ' + esc(sum.total) + ' (' + pct + '%)</span>' +
-            '<span class="pill">In sospeso: ' + esc(sum.pending) + '</span>' +
-            '<button type="button" id="reconExportCsv">⬇ Export CSV decisi</button>' +
+            '<span class="pill" data-tone="' + (sum.decided > 0 ? 'success' : 'warning') + '">Decided: ' + esc(sum.decided) + ' / ' + esc(sum.total) + ' (' + pct + '%)</span>' +
+            '<span class="pill">Pending: ' + esc(sum.pending) + '</span>' +
+            '<button type="button" id="reconExportCsv">Export Decided CSV</button>' +
           '</div>' +
         '</div>' +
         '<div class="recon-toolbar">' +
-          '<input type="search" id="reconSearch" placeholder="Cerca ID dubbio, artista, ISRC, codice opera, titolo…" value="' + esc(reconState.q) + '">' +
+          '<input type="search" id="reconSearch" placeholder="Search review ID, artist, ISRC, work code or title…" value="' + esc(reconState.q) + '">' +
           '<select id="reconCat">' +
-            '<option value="ALL">Tutte le categorie (' + esc(sum.total) + ')</option>' +
+            '<option value="ALL">All categories (' + esc(sum.total) + ')</option>' +
             cats.map((c) => '<option value="' + esc(c.category) + '"' + (reconState.category === c.category ? ' selected' : '') + '>' + esc(c.category) + ' (' + esc(c.decided) + '/' + esc(c.total) + ')</option>').join('') +
           '</select>' +
           '<select id="reconStatus">' +
-            '<option value="pending"' + (reconState.status === 'pending' ? ' selected' : '') + '>Solo da decidere (' + esc(sum.pending) + ')</option>' +
-            '<option value="decided"' + (reconState.status === 'decided' ? ' selected' : '') + '>Già decisi (' + esc(sum.decided) + ')</option>' +
-            '<option value="all"' + (reconState.status === 'all' ? ' selected' : '') + '>Tutti (' + esc(sum.total) + ')</option>' +
+            '<option value="pending"' + (reconState.status === 'pending' ? ' selected' : '') + '>Pending only (' + esc(sum.pending) + ')</option>' +
+            '<option value="decided"' + (reconState.status === 'decided' ? ' selected' : '') + '>Decided only (' + esc(sum.decided) + ')</option>' +
+            '<option value="all"' + (reconState.status === 'all' ? ' selected' : '') + '>All items (' + esc(sum.total) + ')</option>' +
           '</select>' +
         '</div>' +
         '<div class="recon-list">' +
@@ -2569,21 +2582,21 @@ async function renderReconciliationPanel() {
                   '<p class="recon-question">' + esc(d.question) + '</p>' +
                   '<div class="recon-opts">' +
                     '<button type="button" class="recon-opt' + (dec === 'option_1' ? ' is-selected' : '') + '" data-rid="' + esc(d.review_id) + '" data-opt="option_1">' +
-                      '<span class="recon-opt-tag">' + (dec === 'option_1' ? '✓ OPZIONE 1 SCELTA' : 'OPZIONE 1 (SIAE / Azione A)') + '</span>' +
+                      '<span class="recon-opt-tag">' + (dec === 'option_1' ? '✓ OPTION 1 SELECTED' : 'OPTION 1 (SIAE / Action A)') + '</span>' +
                       '<span>' + esc(d.option_1) + '</span>' +
                     '</button>' +
                     '<button type="button" class="recon-opt' + (dec === 'option_2' ? ' is-selected' : '') + '" data-rid="' + esc(d.review_id) + '" data-opt="option_2">' +
-                      '<span class="recon-opt-tag">' + (dec === 'option_2' ? '✓ OPZIONE 2 SCELTA' : 'OPZIONE 2 (Believe / Spotify / Azione B)') + '</span>' +
+                      '<span class="recon-opt-tag">' + (dec === 'option_2' ? '✓ OPTION 2 SELECTED' : 'OPTION 2 (Distributor / Spotify / Action B)') + '</span>' +
                       '<span>' + esc(d.option_2) + '</span>' +
                     '</button>' +
                   '</div>' +
-                  (d.decided_by ? '<div class="recon-audit">Salvato da <strong>' + esc(d.decided_by) + '</strong> · ' + esc(d.decided_at || '') + '</div>' : '') +
+                  (d.decided_by ? '<div class="recon-audit">Saved by <strong>' + esc(d.decided_by) + '</strong> · ' + esc(d.decided_at || '') + '</div>' : '') +
                 '</article>';
               }).join('')
-            : '<p class="note" style="padding:18px 0">Nessun caso corrispondente ai filtri selezionati.</p>') +
+            : '<p class="note" style="padding:18px 0">No reconciliation items match the current filters.</p>') +
         '</div>' +
         '<div class="recon-pager">' +
-          '<span class="muted">' + (data.total ? ((reconState.offset + 1) + '–' + Math.min(reconState.offset + reconState.limit, data.total) + ' di ' + data.total + ' casi') : '0 casi') + '</span>' +
+          '<span class="muted">' + (data.total ? ((reconState.offset + 1) + '–' + Math.min(reconState.offset + reconState.limit, data.total) + ' of ' + data.total + ' items') : '0 items') + '</span>' +
           '<div style="display:flex;gap:8px">' +
             '<button type="button" id="reconPrev"' + (reconState.offset <= 0 ? ' disabled' : '') + '>Previous</button>' +
             '<button type="button" id="reconNext"' + (reconState.offset + reconState.limit >= data.total ? ' disabled' : '') + '>Next</button>' +
@@ -2612,7 +2625,7 @@ async function renderReconciliationPanel() {
           renderReconciliationPanel();
         } catch (err) {
           btn.disabled = false;
-          alert(err.message || 'Errore salvataggio decisione');
+          alert(err.message || 'Failed to save decision');
         }
       };
     });
@@ -2636,11 +2649,11 @@ async function renderReconciliationPanel() {
         a.click();
         setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       } catch (err) {
-        alert(err.message || 'Export CSV fallito');
+        alert(err.message || 'CSV export failed');
       }
     };
   } catch (err) {
-    box.innerHTML = '<section class="panel" style="padding:20px 24px"><p class="note">Impossibile caricare la coda Revisione Dubbi: ' + esc(err.message || 'Accedi come operatore catalogo o Global Admin.') + '</p></section>';
+    box.innerHTML = '<section class="panel" style="padding:20px 24px"><p class="note">Unable to load reconciliation queue: ' + esc(err.message || 'Sign in as a catalog operator or Global Admin.') + '</p></section>';
   }
 }
 

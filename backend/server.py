@@ -668,6 +668,14 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                             oids,
                         ).fetchall():
                             alt_by_work[ar["opera_id"]].append(ar["alt_title"])
+                    def _clean_party_label(raw_name: str) -> str:
+                        s = re.sub(r"\s+", " ", str(raw_name or "")).strip()
+                        # Remove duplicated trailing first name after parenthetical tag, e.g. "PIETRO BERSELLI (NON AMMINISTRATO) PIETRO"
+                        m_dup = re.match(r"^([A-Za-zÀ-ÿ'’\-]+)\s+(.+\([^)]+\))\s+\1$", s, flags=re.IGNORECASE)
+                        if m_dup:
+                            s = f"{m_dup.group(1)} {m_dup.group(2)}"
+                        return s
+
                     pub_roles = {"E", "SE", "AM", "ES", "PA", "AQ"}
                     for r in rows:
                         items_w = shares_by_work.get(r["opera_id"], [])
@@ -678,13 +686,13 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                         missing_ipi_cnt = sum(1 for x in own_items if not re.fullmatch(r"\d{11}", str(x.get("ipi") or "").strip()))
                         warns = []
                         if str(r.get("stato_deposito") or "").startswith("Irregolare"):
-                            warns.append("SIAE Irregolare")
+                            warns.append("Irregular (SIAE)")
                         if items_w and (pr_sum != 10000 or mr_sum != 10000):
                             warns.append(f"Unbalanced PR {pr_sum / 100:.2f}% / MR {mr_sum / 100:.2f}%")
                         if pub_pr_sum > 5000:
-                            warns.append(f"Pub PR {pub_pr_sum / 100:.2f}% > 50% CISAC cap")
+                            warns.append(f"Pub PR {pub_pr_sum / 100:.2f}% > 50% cap")
                         if missing_ipi_cnt > 0:
-                            warns.append(f"{missing_ipi_cnt} senza IPI")
+                            warns.append(f"{missing_ipi_cnt} missing IPI")
                         r["alt_titles"] = alt_by_work.get(r["opera_id"], [])
                         r["num_aventi_diritto"] = len(items_w)
                         r["pr_totale_bps"] = pr_sum
@@ -694,10 +702,10 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                         r["cwr_warnings"] = warns
                         r["cwr_splits_pct"] = f"PR {pr_sum / 100:.2f}% · MR {mr_sum / 100:.2f}%" if items_w else "—"
                         r["cwr_parties_summary"] = " · ".join(
-                            f"{(x.get('party_name') or x.get('soggetto_id') or '').strip()} [{x.get('role') or ''} {(int(x['pr']) / 100):.2f}%]"
-                            for x in own_items[:4]
+                            f"{_clean_party_label(x.get('party_name') or x.get('soggetto_id') or '')} [{x.get('role') or ''} {(int(x['pr']) / 100):.2f}%]"
+                            for x in own_items[:3]
                             if x.get("pr") is not None
-                        ) + (f" +{len(own_items) - 4}" if len(own_items) > 4 else "")
+                        ) + (f" +{len(own_items) - 3} more" if len(own_items) > 3 else "")
                 self.send_json({"total": total, "limit": limit, "offset": offset, "items": rows})
                 return
 

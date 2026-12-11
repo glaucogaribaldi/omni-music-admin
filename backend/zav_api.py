@@ -579,12 +579,12 @@ def enrich_overview_metrics(conn: sqlite3.Connection, client_filter: str, metric
 
     # 1. Publisher share brackets (preferring primary tenant publisher when multiple exist, else max publisher share per work)
     share_brackets = [
-        {"label": "Quota editore = 50,00% (Editore Unico)", "val": 0, "color": "#16a34a"},
-        {"label": "Quota editore = 33,33%", "val": 0, "color": "#10b981"},
-        {"label": "Quota editore = 25,00% (Co-edizione 50%)", "val": 0, "color": "#1d5ce5"},
-        {"label": "Quota editore = 12,50% – 20,84%", "val": 0, "color": "#3b82f6"},
-        {"label": "Quota editore = 8,33% (Co-edizione 1/6)", "val": 0, "color": "#7c3aed"},
-        {"label": "Altre quote frazionarie (< 8,33% o > 50%)", "val": 0, "color": "#64748b"},
+        {"label": "Publisher share = 50.00% (Sole Publisher)", "val": 0, "color": "#16a34a"},
+        {"label": "Publisher share = 33.33%", "val": 0, "color": "#10b981"},
+        {"label": "Publisher share = 25.00% (50/50 Co-Publishing)", "val": 0, "color": "#1d5ce5"},
+        {"label": "Publisher share = 12.50% - 20.84%", "val": 0, "color": "#3b82f6"},
+        {"label": "Publisher share = 8.33% (1/6 Co-Publishing)", "val": 0, "color": "#7c3aed"},
+        {"label": "Other fractional shares (< 8.33% or > 50%)", "val": 0, "color": "#64748b"},
     ]
     if _has_table(conn, "cwr_interests") and total_works > 0:
         # Detect dominant tenant publisher (most works in cwr_interests with publisher role)
@@ -599,7 +599,7 @@ def enrich_overview_metrics(conn: sqlite3.Connection, client_filter: str, metric
             cli_p,
         ).fetchone()
         dom_sid = dom_row[0] if dom_row else None
-        dom_name = (dom_row[1] or "Editore principale") if dom_row else "Editore principale"
+        dom_name = (dom_row[1] or "Primary Publisher") if dom_row else "Primary Publisher"
         if dom_sid:
             work_shares_rows = conn.execute(
                 f"""SELECT ci.opera_id, SUM(ci.pr) pr_bps
@@ -637,7 +637,7 @@ def enrich_overview_metrics(conn: sqlite3.Connection, client_filter: str, metric
         ).fetchall()
         top_copubs = [{"label": r[0], "val": int(r[1])} for r in copub_rows]
     else:
-        dom_name = "Editore principale"
+        dom_name = "Primary Publisher"
         top_copubs = []
 
     # 2. Master <-> Work matching breakdown
@@ -705,15 +705,15 @@ def enrich_overview_metrics(conn: sqlite3.Connection, client_filter: str, metric
         "share_distribution": share_brackets,
         "top_copublishers": top_copubs,
         "matching_breakdown": [
-            {"label": "Match confermati / alta confidenza", "val": int(match_approved), "color": "#16a34a"},
-            {"label": "Match dubbi da revisionare (fuzzy / omonimi)", "val": int(match_review), "color": "#d97706"},
-            {"label": "Solo Master / senza opera collegata", "val": int(match_unlinked), "color": "#dc2626"},
+            {"label": "Confirmed / high-confidence matches", "val": int(match_approved), "color": "#16a34a"},
+            {"label": "Pending review (fuzzy / homonym)", "val": int(match_review), "color": "#d97706"},
+            {"label": "Master only / unlinked to work", "val": int(match_unlinked), "color": "#dc2626"},
         ],
         "siae_health": [
-            {"label": "Opere SIAE in stato 'Regolare'", "val": int(w_regular), "color": "#16a34a"},
-            {"label": "Opere con codice ISWC assegnato", "val": int(w_iswc), "color": "#1d5ce5"},
-            {"label": "Opere con co-autori non amministrati / senza IPI", "val": int(w_non_isc), "color": "#d97706"},
-            {"label": "Opere SIAE in stato 'Irregolare'", "val": int(w_irreg), "color": "#dc2626"},
+            {"label": "Works in Regular status (SIAE)", "val": int(w_regular), "color": "#16a34a"},
+            {"label": "Works with assigned ISWC", "val": int(w_iswc), "color": "#1d5ce5"},
+            {"label": "Works with unadministered / missing IPI writers", "val": int(w_non_isc), "color": "#d97706"},
+            {"label": "Works in Irregular status (SIAE)", "val": int(w_irreg), "color": "#dc2626"},
         ],
         "spotify_tracks": int(spotify_tracks),
         "spotify_albums": int(spotify_albums),

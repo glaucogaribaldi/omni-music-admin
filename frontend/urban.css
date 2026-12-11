@@ -158,16 +158,16 @@ body {
   font-size: 10px;
   font-weight: 500;
   letter-spacing: 0.1em;
-  color: #7c8781;
+  color: #93a0aa;
   margin-top: 6px;
 }
 
 .nav-caption {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: 10.5px;
   font-weight: 600;
   letter-spacing: 0.12em;
-  color: #6b7670;
+  color: #8f9ba6;
   padding: 0 11px;
   margin: 0 0 8px;
 }
@@ -215,14 +215,14 @@ body {
 
 .sidebar nav button[aria-current=true] {
   background: var(--sidebar-active);
-  border-color: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.1);
   color: var(--sidebar-ink-active);
   font-weight: 600;
-  box-shadow: inset 3px 0 0 var(--brand-dot);
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
 .sidebar nav button[aria-current=true]:before {
-  color: var(--brand-dot);
+  color: #7aa7ff;
 }
 
 .sidebar-bottom {
@@ -575,7 +575,12 @@ input::placeholder, textarea::placeholder {
   padding: 14px 16px;
   border-bottom: 1px solid var(--line);
   background: var(--bg-elevated);
-  align-items: end;
+  align-items: flex-end;
+}
+
+.bar > button {
+  height: 36px;
+  align-self: flex-end;
 }
 
 .bar label {
