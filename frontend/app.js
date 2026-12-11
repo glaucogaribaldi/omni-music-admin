@@ -319,7 +319,7 @@ const config = {
   Products: ['releases', 'uscita_id', [['Product', 'titolo'], ['Product ID', 'uscita_id'], ['Type', 'formato'], ['Barcode', 'upc_ean'], ['Release date', 'data_uscita'], ['Tracks', 'num_tracce'], ['Client', 'cliente_id'], ['Delivery status', 'stato_ddex']]],
   Recordings: ['recordings', 'registrazione_id', [['Recording', 'titolo'], ['ISRC', 'isrc_normalized'], ['Artist', 'artista_nome'], ['Duration', 'durata_sec'], ['Version', 'versione'], ['Client', 'cliente_id'], ['Products', 'num_uscite']]],
   Subjects: ['subjects', 'soggetto_id', [['Subject / Party', 'nome_fittizio'], ['Subject ID', 'soggetto_id'], ['IPI Code', 'ipi_code'], ['Enabled roles', 'ruoli_abilitati'], ['Client', 'cliente_id']]],
-  Works: ['works', 'opera_id', [['Work', 'titolo'], ['Work ID', 'opera_id'], ['ISWC', 'iswc_test'], ['Society code', 'codice_collecting_test'], ['Recordings', 'num_incisioni'], ['Client', 'cliente_id']]],
+  Works: ['works', 'opera_id', [['Work', 'titolo'], ['Work ID', 'opera_id'], ['ISWC', 'iswc_test'], ['Society code', 'codice_collecting_test'], ['CWR Splits (%)', 'cwr_splits_pct'], ['Recordings', 'num_incisioni'], ['Client', 'cliente_id']]],
   'Issued revisions': ['zav/packages', 'package_id', [['Package ID', 'package_id'], ['Rev', 'revision'], ['Profile', 'profile'], ['Recipient', 'recipient'], ['State', 'state'], ['Size (bytes)', 'byte_size'], ['Package SHA-256', 'package_sha256'], ['Client', 'cliente_id'], ['Issued at', 'created_at']]],
   'Workstation decoder': ['', '', [['Field', 'field'], ['Value', 'val']]],
   'Contracts (7 forms)': ['zav/agreements', 'agreement_id', [['Agreement ID', 'agreement_id'], ['Ver', 'version'], ['Form', 'agreement_type'], ['Initiator', 'initiator_name'], ['Partner', 'partner_name'], ['Status', 'status'], ['Effective from', 'effective_from'], ['Effective to', 'effective_to'], ['Client', 'cliente_id']]],
@@ -719,6 +719,16 @@ function paint() {
         const v = value(r, key);
         return '<td><span class="pill" data-tone="' + statusTone(v) + '">' + esc(v) + '</span></td>';
       }
+      if (key === 'cwr_splits_pct') {
+        const prSum = Number(r.pr_totale_bps || 0);
+        const mrSum = Number(r.mr_totale_bps || 0);
+        const partiesCount = Number(r.num_aventi_diritto || 0);
+        if (!partiesCount) return '<td><span class="pill" data-tone="warning">No splits</span></td>';
+        const tone = (prSum === 10000 && mrSum === 10000) ? 'success' : (prSum > 0 || mrSum > 0 ? 'warning' : 'danger');
+        const label = 'PR ' + (prSum / 100).toFixed(2) + '% · MR ' + (mrSum / 100).toFixed(2) + '% (' + partiesCount + ')';
+        const sub = r.cwr_parties_summary ? '<div class="muted" style="font-size:11px;margin-top:3px;max-width:340px;white-space:normal;line-height:1.35">' + esc(r.cwr_parties_summary) + '</div>' : '';
+        return '<td><span class="pill" data-tone="' + tone + '">' + esc(label) + '</span>' + sub + '</td>';
+      }
       if (['isrc_normalized', 'isrc_test', 'iswc_test', 'upc_ean', 'codice_collecting_test', 'ipi_code', 'package_sha256', 'file_hash', 'commitment_hash', 'profile', 'agreement_type'].includes(key)) {
         const v = value(r, key);
         return '<td>' + (v !== '—' ? '<span class="pill-code">' + esc(v) + '</span>' : '—') + '</td>';
@@ -803,7 +813,7 @@ function related(section, row, id, label) {
 }
 
 function share(v) {
-  return v == null ? 'Unknown' : (v / 100).toFixed(2) + '% · ' + String(v).padStart(5, '0');
+  return v == null ? '—' : (v / 100).toFixed(2) + '% · ' + String(v).padStart(5, '0');
 }
 
 async function downloadAuthenticatedBinary(endpoint, fallbackFilename) {
@@ -909,14 +919,23 @@ async function details(r, skipHistoryPush = false) {
       if (selected === 'Works') {
         workShares = sample ? [{ party_name: 'Field Notes', role: 'C', basis: 'ownership', pr: 5000, mr: 1667, sr: null }] : (d.quote_editoriali || []);
         linkedRecordings = sample ? fixture.Recordings : (d.incisioni_collegate || []);
-        html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0">' +
+        const ownShares = workShares.filter((x) => x.basis === 'ownership');
+        const sumPool = ownShares.length ? ownShares : workShares;
+        const totPr = sumPool.reduce((acc, x) => acc + (x.pr != null ? Number(x.pr) : 0), 0);
+        const totMr = sumPool.reduce((acc, x) => acc + (x.mr != null ? Number(x.mr) : 0), 0);
+        const splitTone = (workShares.length && totPr === 10000 && totMr === 10000) ? 'success' : (totPr > 0 || totMr > 0 ? 'warning' : 'danger');
+        html += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">' +
+          '<span class="pill" data-tone="' + splitTone + '">CWR Total · PR ' + (totPr / 100).toFixed(2) + '% · MR ' + (totMr / 100).toFixed(2) + '%</span>' +
           ((editClient === r.cliente_id || isGlobalAdmin) ? '<button type="button" id="editwork">✎ Edit work & splits</button>' : '') +
           '<button type="button" class="primary" id="exportSingleCwr">📄 Export CWR .V22</button>' +
           '<button type="button" id="emitZavFromWork">◈ Emit .zav Package</button>' +
         '</div>';
         html += listing('Publishing interests (' + workShares.length + ')', workShares, (x) =>
-          '<div><strong>' + esc(x.party_name || x.party_id) + '</strong> · <span class="pill">' + esc(x.role) + '</span> · ' + esc(x.basis) + ' ' + esc(x.territory || '') + '</div>' +
-          '<div class="track-row-right"><span class="pill-code">PR ' + share(x.pr) + '</span> <span class="pill-code">MR ' + share(x.mr) + '</span> <span class="pill-code">SR ' + share(x.sr) + '</span></div>'
+          '<div><strong>' + esc(x.party_name || x.party_id) + '</strong> · <span class="pill">' + esc(x.role) + '</span>' +
+          (x.ipi ? ' <span class="pill-code">IPI ' + esc(x.ipi) + '</span>' : '') +
+          ' · <span class="muted">' + esc(x.basis) + (x.territory ? (' ' + esc(x.territory)) : '') + '</span></div>' +
+          '<div class="track-row-right"><span class="pill-code">PR ' + share(x.pr) + '</span> <span class="pill-code">MR ' + share(x.mr) + '</span>' +
+          (x.sr != null ? (' <span class="pill-code">SR ' + share(x.sr) + '</span>') : '') + '</div>'
         );
         html += listing('Linked recordings (' + linkedRecordings.length + ')', linkedRecordings, (x, idx) => {
           const tk = x.registrazione_id || x.isrc_normalized || x.titolo;

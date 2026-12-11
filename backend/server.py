@@ -591,6 +591,33 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     ORDER BY CASE WHEN w.opera_id IN ('O-00001','O-00005','O-00007','O-00100','O-00106') THEN 0 ELSE 1 END, w.opera_id
                     LIMIT ? OFFSET ?
                 """, params + [limit, offset]).fetchall())
+                if rows:
+                    oids = [r["opera_id"] for r in rows]
+                    q_marks = ",".join("?" for _ in oids)
+                    shares_by_work = {oid: [] for oid in oids}
+                    if conn.execute("PRAGMA user_version").fetchone()[0] >= 2:
+                        for sr in cur.execute(f"""
+                            SELECT ci.opera_id, ci.soggetto_id, s.nome_fittizio AS party_name, ci.role, ci.basis, ci.pr, ci.mr, ci.sr
+                            FROM cwr_interests ci
+                            LEFT JOIN subjects s ON s.soggetto_id = ci.soggetto_id
+                            WHERE ci.opera_id IN ({q_marks})
+                            ORDER BY ci.id
+                        """, oids).fetchall():
+                            shares_by_work[sr["opera_id"]].append(dict(sr))
+                    for r in rows:
+                        items_w = shares_by_work.get(r["opera_id"], [])
+                        own_items = [x for x in items_w if x.get("basis") == "ownership"] or items_w
+                        pr_sum = sum(int(x["pr"]) for x in own_items if x.get("pr") is not None)
+                        mr_sum = sum(int(x["mr"]) for x in own_items if x.get("mr") is not None)
+                        r["num_aventi_diritto"] = len(items_w)
+                        r["pr_totale_bps"] = pr_sum
+                        r["mr_totale_bps"] = mr_sum
+                        r["cwr_splits_pct"] = f"PR {pr_sum / 100:.2f}% · MR {mr_sum / 100:.2f}%" if items_w else "—"
+                        r["cwr_parties_summary"] = " · ".join(
+                            f"{(x.get('party_name') or x.get('soggetto_id') or '').strip()} [{x.get('role') or ''} {(int(x['pr']) / 100):.2f}%]"
+                            for x in own_items[:4]
+                            if x.get("pr") is not None
+                        ) + (f" +{len(own_items) - 4}" if len(own_items) > 4 else "")
                 self.send_json({"total": total, "limit": limit, "offset": offset, "items": rows})
                 return
 
