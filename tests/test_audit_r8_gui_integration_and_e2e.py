@@ -879,10 +879,12 @@ class AuditR8GuiIntegrationAndE2ETests(unittest.TestCase):
             # 4. Verify interactive ZAV GUI Visual Mockup Proposal renders all 6 states with 0 JS errors
             mockup_url = (ROOT / "docs" / "mockups" / "zav_gui_mockup_proposal.html").resolve().as_uri()
             browser.navigate(mockup_url)
-            browser.wait_for("document.querySelectorAll('#tabs button').length === 6")
-            for idx in range(6):
+            browser.wait_for("document.querySelectorAll('#tabs button').length === 7")
+            for idx in range(7):
                 browser.eval_js(f"document.querySelectorAll('#tabs button')[{idx}].click();")
-                self.assertTrue(browser.eval_js("document.querySelectorAll('.card').length === 4"))
+                src = browser.eval_js("document.getElementById('liveFrame').getAttribute('src')")
+                self.assertTrue(src and src.startswith("stitch/") and src.endswith(".html"), f"Unexpected mockup iframe src: {src}")
+                self.assertTrue((ROOT / "docs" / "mockups" / src).is_file(), f"Missing Stitch HTML asset: {src}")
             self.assertEqual(browser.console_errors, [])
         finally:
             browser.close()

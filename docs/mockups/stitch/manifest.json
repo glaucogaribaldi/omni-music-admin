@@ -1,0 +1,83 @@
+{
+  "project_id": "14129450989082307720",
+  "screens": [
+    {
+      "slug": "01_oma_catalog_delivery",
+      "screen_id": "5a50688e086e4439a2755887f7468561",
+      "title": "OMA Workstation \u00b7 Catalog & ZAV Delivery",
+      "stitch_title": "Catalog & ZAV Delivery \u2014 Omni Music Admin",
+      "benchmark": "Believe Backstage / FUGA Next",
+      "width": "2560",
+      "height": "2048",
+      "html_file": "01_oma_catalog_delivery.html",
+      "html_bytes": 35888,
+      "shot_file": "01_oma_catalog_delivery.png",
+      "shot_bytes": 538836
+    },
+    {
+      "slug": "02_oma_zav_inspector_gateway",
+      "screen_id": "83d2aa8de4704fa9b8cba8d500dde3db",
+      "title": "OMA Workstation \u00b7 ZAV Inspector & Private Vault",
+      "stitch_title": "ZAV Package Inspector & Private Vault Gateway \u2014 Omni Music Admin",
+      "benchmark": "The Orchard / FUGA Next",
+      "width": "2560",
+      "height": "2048",
+      "html_file": "02_oma_zav_inspector_gateway.html",
+      "html_bytes": 26773,
+      "shot_file": "02_oma_zav_inspector_gateway.png",
+      "shot_bytes": 470890
+    },
+    {
+      "slug": "03_oma_rights_chain_splits",
+      "screen_id": "81e46097ad9c4cc29edcb6894c7e90b5",
+      "title": "OMA Workstation \u00b7 Rights Chain, Splits & Disputes",
+      "stitch_title": "Rights Chain, Publishing Splits & Disputes \u2014 Omni Music Admin",
+      "benchmark": "SIAE / GEMA / FUGA",
+      "width": "2560",
+      "height": "2048",
+      "html_file": "03_oma_rights_chain_splits.html",
+      "html_bytes": 30594,
+      "shot_file": "03_oma_rights_chain_splits.png",
+      "shot_bytes": 550211
+    },
+    {
+      "slug": "04_oma_royalties_statements",
+      "screen_id": "b0b6864ca6cc42909dcff801abfbf3ad",
+      "title": "OMA Workstation \u00b7 Royalties & Beneficiary Statements",
+      "stitch_title": "Royalties, Accounting & Beneficiary Statements \u2014 Omni Music Admin",
+      "benchmark": "Believe / GEMA / SIAE",
+      "width": "2560",
+      "height": "2874",
+      "html_file": "04_oma_royalties_statements.html",
+      "html_bytes": 34408,
+      "shot_file": "04_oma_royalties_statements.png",
+      "shot_bytes": 611102
+    },
+    {
+      "slug": "05_zav_player_authorized_vault",
+      "screen_id": "720e64b77bb84e2ebf912d080d58e076",
+      "title": "ZAV Player \u00b7 Authorized Rightsholder & Private Vault",
+      "stitch_title": "Authorized Rightsholder & Private Vault \u2014 ZAV Player",
+      "benchmark": "Editorial Record-Sleeve",
+      "width": "2560",
+      "height": "2048",
+      "html_file": "05_zav_player_authorized_vault.html",
+      "html_bytes": 11798,
+      "shot_file": "05_zav_player_authorized_vault.png",
+      "shot_bytes": 698286
+    },
+    {
+      "slug": "06_zav_player_guest_artwork_revoked",
+      "screen_id": "67d260a362c7499384a35267baadb1de",
+      "title": "ZAV Player \u00b7 Guest Auth-Required & Artwork Withdrawn",
+      "stitch_title": "ZAV Player \u2014 Artwork Withdrawn & Guest Auth-Required",
+      "benchmark": "Editorial Record-Sleeve",
+      "width": "2560",
+      "height": "2048",
+      "html_file": "06_zav_player_guest_artwork_revoked.html",
+      "html_bytes": 15059,
+      "shot_file": "06_zav_player_guest_artwork_revoked.png",
+      "shot_bytes": 408047
+    }
+  ]
+}

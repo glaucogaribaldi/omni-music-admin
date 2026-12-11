@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>ZAV Player — Afterimage · Private Vault</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#FF7950",
+            "background-light": "#f8f6f5",
+            "background-dark": "#23140f",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+        },
+      },
+    }
+  </script>
+<style>
+    :root {
+      --surface: #101311;
+      --surface-container-low: #151916;
+      --surface-container: #1B211D;
+      --surface-container-high: #252B27;
+      --on-surface: #F4F3ED;
+      --on-surface-variant: #A7ADA8;
+      --outline: #444944;
+      --outline-variant: #303632;
+      --secondary: #86D6AE;
+      --on-primary: #151813;
+    }
+
+    body {
+      background-color: var(--surface);
+      color: var(--on-surface);
+      font-family: 'DM Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .font-mono-tech {
+      font-family: 'IBM Plex Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bg-stage { background-color: var(--surface); }
+    .bg-transport { background-color: var(--surface-container-low); }
+    .bg-sheet { background-color: var(--surface-container); }
+    .bg-notice { background-color: var(--surface-container-high); }
+    .text-ivory { color: var(--on-surface); }
+    .text-sage { color: var(--on-surface-variant); }
+    .text-mint { color: var(--secondary); }
+    .bg-mint { background-color: var(--secondary); }
+    .border-hairline { border-color: var(--outline-variant); }
+    .border-outline-mid { border-color: var(--outline); }
+    .text-on-coral { color: var(--on-primary); }
+
+    .sleeve-shadow {
+      box-shadow: 0 28px 64px -16px rgba(0, 0, 0, 0.72), 0 8px 24px -8px rgba(0, 0, 0, 0.45);
+    }
+
+    .title-display {
+      font-size: clamp(2.5rem, 4.5vw, 4.25rem);
+      font-weight: 600;
+      line-height: 1.05;
+      letter-spacing: -0.04em;
+    }
+
+    .vault-row {
+      transition: background-color 100ms ease-out, border-color 100ms ease-out;
+    }
+    .vault-row:hover {
+      background-color: rgba(255, 255, 255, 0.02);
+    }
+
+    .btn-editorial {
+      border: 1px solid var(--outline);
+      color: var(--on-surface);
+      background-color: transparent;
+      transition: background-color 100ms ease-out, border-color 100ms ease-out, color 100ms ease-out;
+    }
+    .btn-editorial:hover {
+      background-color: var(--surface-container-high);
+      border-color: var(--on-surface-variant);
+    }
+
+    .wave-bar {
+      transition: background-color 100ms ease-out, transform 100ms ease-out;
+    }
+  </style>
+</head>
+<body class="bg-stage text-ivory min-h-screen flex flex-col selection:bg-primary selection:text-on-coral">
+<header class="w-full border-b border-hairline bg-stage sticky top-0 z-40">
+<div class="flex justify-between items-center w-full h-[76px] px-6 md:px-12 max-w-7xl mx-auto">
+<div class="flex items-center gap-2.5">
+<a class="flex items-center gap-1.5 text-xl tracking-tight text-ivory" href="#">
+<span class="italic font-semibold">ZAV</span>
+<span class="inline-block w-1.5 h-1.5 bg-primary"></span>
+<span class="font-normal text-sage">Player</span>
+</a>
+</div>
+<div class="hidden md:flex items-center px-3.5 py-1.5 rounded bg-transport border border-hairline">
+<span class="font-mono-tech text-xs text-sage tracking-tight">Elia Nord — Afterimage.zav · r4</span>
+</div>
+<div class="flex items-center gap-5">
+<div class="hidden sm:flex items-center gap-2 text-xs text-sage">
+<span class="w-2 h-2 rounded-full bg-mint inline-block shrink-0"></span>
+<span>Elena Rossi · Rightsholder (RAM session)</span>
+</div>
+<button class="text-xs font-medium text-sage hover:text-ivory transition-all duration-100 ease-out px-3 py-1.5 rounded border border-hairline hover:border-outline-mid" type="button">
+          Sign out
+        </button>
+</div>
+</div>
+</header>
+<main class="flex-1 w-full max-w-6xl mx-auto px-6 md:px-12 pt-10 md:pt-14 pb-32">
+<div class="flex flex-col lg:flex-row gap-10 lg:gap-16 items-start">
+<section class="w-full lg:w-[38%] shrink-0">
+<div class="aspect-square w-full bg-transport sleeve-shadow overflow-hidden">
+<img class="w-full h-full object-cover" data-alt="Minimalist atmospheric coastal architectural photography for an electronic ambient vinyl record sleeve titled Afterimage by Elia Nord, featuring brutalist concrete sea walls emerging from dark misty slate-olive ocean water at dusk, muted warm ivory horizon light, subtle film grain, quiet editorial dark-mode aesthetic matching deep graphite and olive tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCjuFRnqirhdpGXuSP6hqAQ4XcA4y6m1zHIUSamxMwXBE0sy7ucf0tfGfBcTCpX-QRZsVzgVXWCd0P6joIvoJCyLZ2jihjVnzZBVf28Xe9MUIEebyVFdXxwSzDRRvDT70LF1_Oqun2QF_j_RUyY21MP7hf3dq0BBsfP2LadYxsno7avHNElxHvNX_-F4f0YArDKQURbaVjy4fUar67p9Q7xBU6lYJPmRmxgJj5HMOdbzE83W65Xtr-5CMXgQ-0O2Q0"/>
+</div>
+<div class="mt-5 space-y-2.5">
+<div class="flex items-center gap-2 text-xs text-mint font-medium">
+<span class="material-symbols-outlined text-[15px]" data-icon="verified" style="font-variation-settings: 'FILL' 1;">verified</span>
+<span>Verified by OMA · Revision 4 · Master Base R3 Compatible</span>
+</div>
+<div>
+<button class="text-xs text-sage hover:text-ivory transition-all duration-100 ease-out underline underline-offset-4 decoration-hairline hover:decoration-sage" type="button">
+              Revision History &amp; Rollback (r4 → r3 → r1)
+            </button>
+</div>
+</div>
+</section>
+<section class="w-full lg:w-[62%] min-w-0">
+<div class="mb-8">
+<h1 class="title-display text-ivory">Afterimage</h1>
+<p class="mt-2.5 text-base md:text-lg text-sage tracking-tight">Elia Nord · Dischi Sotterranei · 2026</p>
+</div>
+<nav aria-label="Release sections" class="flex items-center gap-7 border-b border-hairline">
+<button class="tab-btn pb-3 text-sm font-medium text-sage hover:text-ivory transition-all duration-100 ease-out border-b-2 border-transparent -mb-px" data-tab="tracks" type="button">
+            Tracks (3)
+          </button>
+<button class="tab-btn pb-3 text-sm font-medium text-sage hover:text-ivory transition-all duration-100 ease-out border-b-2 border-transparent -mb-px" data-tab="credits" type="button">
+            Credits &amp; Rights
+          </button>
+<button class="tab-btn pb-3 text-sm font-medium text-ivory border-b-2 border-primary -mb-px transition-all duration-100 ease-out" data-tab="vault" type="button">
+            Private Vault
+          </button>
+</nav>
+<div class="mt-2" id="vault-panel">
+<div class="divide-y divide-hairline border-b border-hairline">
+<div class="vault-row py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<div class="space-y-1">
+<div class="text-[15px] font-medium text-ivory">Master Audio · 44.1 kHz 24-bit WAV (3 tracks)</div>
+<div class="font-mono-tech text-xs text-sage">Authorized Worldwide</div>
+</div>
+<button class="btn-editorial px-4 py-2 rounded text-xs font-medium shrink-0 self-start sm:self-center" type="button">
+                Export Master
+              </button>
+</div>
+<div class="vault-row py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<div class="space-y-1">
+<div class="text-[15px] font-medium text-ivory">Recording Agreement ROY-2026-004.pdf</div>
+<div class="font-mono-tech text-xs text-sage">AES-256-GCM · Verified SHA-256</div>
+</div>
+<button class="btn-editorial px-4 py-2 rounded text-xs font-medium shrink-0 self-start sm:self-center" type="button">
+                Download PDF
+              </button>
+</div>
+<div class="vault-row py-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<div class="space-y-1">
+<div class="text-[15px] font-medium text-ivory">Q3 2026 Beneficiary Statement Extract</div>
+<div class="font-mono-tech text-xs text-sage">Net €4,820.00 · Isolated View</div>
+</div>
+<button class="btn-editorial px-4 py-2 rounded text-xs font-medium shrink-0 self-start sm:self-center" type="button">
+                Download CSV
+              </button>
+</div>
+</div>
+<p class="mt-5 text-xs text-sage leading-relaxed">
+            Session token held in RAM only. Signing out purges all keys immediately.
+          </p>
+</div>
+</section>
+</div>
+</main>
+<footer class="fixed bottom-0 left-0 w-full z-50 bg-transport border-t border-hairline">
+<div class="max-w-7xl mx-auto px-6 md:px-12 py-3 flex items-center justify-between gap-6">
+<div class="flex items-center gap-4 min-w-0">
+<button aria-label="Play or Pause" class="w-10 h-10 rounded-full bg-primary text-on-coral flex items-center justify-center shrink-0 hover:opacity-90 transition-all duration-100 ease-out" id="play-toggle" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="play_arrow" id="play-icon" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+<div class="truncate">
+<div class="text-sm font-medium text-ivory truncate">01 · Notte sul Porto · 44.1 kHz Master</div>
+</div>
+</div>
+<div aria-label="Playback progress" aria-valuemax="100" aria-valuemin="0" aria-valuenow="40" class="hidden md:flex items-center gap-[3px] flex-1 max-w-md h-8 cursor-pointer select-none" id="waveform-scrubber" role="slider">
+</div>
+<div class="flex items-center gap-2 shrink-0">
+<span class="material-symbols-outlined text-[16px] text-sage hidden sm:inline-block" data-icon="schedule">schedule</span>
+<span class="font-mono-tech text-xs text-sage" id="transport-timer">01:42 / 04:18</span>
+</div>
+</div>
+</footer>
+<script>
+    (function () {
+      const playBtn = document.getElementById('play-toggle');
+      const playIcon = document.getElementById('play-icon');
+      let isPlaying = false;
+
+      if (playBtn && playIcon) {
+        playBtn.addEventListener('click', function () {
+          isPlaying = !isPlaying;
+          playIcon.textContent = isPlaying ? 'pause' : 'play_arrow';
+        });
+      }
+
+      const scrubber = document.getElementById('waveform-scrubber');
+      const heights = [28, 45, 62, 38, 78, 92, 54, 68, 42, 85, 96, 60, 48, 74, 88, 52, 36, 64, 82, 46, 58, 90, 70, 40, 62, 76, 48, 34, 56, 72, 44, 30, 50, 66, 38, 26];
+      let activeIndex = Math.floor(heights.length * 0.4);
+
+      function renderWaveform() {
+        if (!scrubber) return;
+        scrubber.innerHTML = '';
+        heights.forEach(function (h, idx) {
+          const bar = document.createElement('span');
+          bar.className = 'wave-bar flex-1 rounded-sm ' + (idx <= activeIndex ? 'bg-primary' : 'bg-sage/35');
+          bar.style.height = h + '%';
+          bar.addEventListener('click', function () {
+            activeIndex = idx;
+            renderWaveform();
+          });
+          scrubber.appendChild(bar);
+        });
+      }
+      renderWaveform();
+    })();
+  </script>
+</body></html>

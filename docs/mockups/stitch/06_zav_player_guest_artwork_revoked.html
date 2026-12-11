@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>ZAV Player — Afterimage (Artwork Withdrawn &amp; Guest Auth-Required)</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..600&amp;family=IBM+Plex+Mono:wght@400;500&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#FF7950",
+            "background-light": "#f8f6f5",
+            "background-dark": "#23140f",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.125rem", "lg": "0.25rem", "xl": "0.5rem", "full": "0.75rem"},
+        },
+      },
+    }
+  </script>
+<style>
+    :root {
+      --surface: #101311;
+      --on-surface: #F4F3ED;
+      --on-surface-variant: #A7ADA8;
+      --surface-container-low: #151916;
+      --surface-container: #1B211D;
+      --surface-container-high: #252B27;
+      --outline: #444944;
+      --outline-variant: #303632;
+      --primary: #FF7950;
+      --on-primary: #151813;
+      --secondary: #86D6AE;
+      --on-secondary: #0A2016;
+      --ink-button: #F4F3ED;
+      --on-ink-button: #151714;
+    }
+
+    body {
+      background-color: var(--surface);
+      color: var(--on-surface);
+      font-family: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .font-dm {
+      font-family: "DM Sans", -apple-system, BlinkMacSystemFont, sans-serif;
+    }
+
+    .font-mono-tech {
+      font-family: "IBM Plex Mono", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .bg-stage { background-color: var(--surface); }
+    .bg-transport { background-color: var(--surface-container-low); }
+    .bg-sleeve { background-color: var(--surface-container-low); }
+    .bg-notice { background-color: var(--surface-container-high); }
+    .bg-pill { background-color: var(--surface-container); }
+    .bg-ink-btn { background-color: var(--ink-button); color: var(--on-ink-button); }
+    .bg-ink-btn:hover { opacity: 0.92; }
+
+    .text-ivory { color: var(--on-surface); }
+    .text-sage { color: var(--on-surface-variant); }
+    .text-mint { color: var(--secondary); }
+    .text-coral { color: var(--primary); }
+
+    .border-hairline { border-color: var(--outline-variant); }
+    .border-accent-coral { border-left: 2px solid var(--primary); }
+
+    .mint-badge {
+      background-color: rgba(134, 214, 174, 0.08);
+      border: 1px solid rgba(134, 214, 174, 0.24);
+      color: var(--secondary);
+    }
+
+    .sleeve-shadow {
+      box-shadow: 0 24px 64px -16px rgba(0, 0, 0, 0.65);
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-stage text-ivory min-h-screen flex flex-col justify-between selection:bg-primary selection:text-black">
+<!-- TopNavBar (76px) -->
+<header class="sticky top-0 z-40 w-full h-[76px] px-6 md:px-12 bg-stage flex items-center justify-between">
+<!-- Left: Brand -->
+<div class="flex items-center gap-2.5">
+<a class="font-dm text-xl font-semibold tracking-tight text-ivory flex items-center gap-1.5" href="#">
+<span>ZAV</span>
+<span aria-hidden="true" class="inline-block w-2 h-2 rounded-full bg-primary"></span>
+<span>Player</span>
+</a>
+</div>
+<!-- Center: Package Pill -->
+<div class="hidden md:flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-pill border border-hairline">
+<span class="w-1.5 h-1.5 rounded-full bg-secondary" style="background-color: var(--secondary);"></span>
+<span class="font-mono-tech text-xs text-ivory tracking-tight">Elia Nord — Afterimage.zav · r4 (Public)</span>
+</div>
+<!-- Right: Actions -->
+<div class="flex items-center gap-3">
+<button class="px-3.5 py-2 rounded-lg text-sm font-medium text-sage hover:text-ivory transition-colors duration-100 ease-out" type="button">
+        Open file
+      </button>
+<button class="px-4 py-2 rounded-lg text-sm font-medium bg-ink-btn transition-all duration-100 ease-out" type="button">
+        Sign in to OMA
+      </button>
+</div>
+</header>
+<!-- Main Editorial Record-Sleeve Stage -->
+<main class="flex-1 w-full max-w-[1220px] mx-auto px-6 md:px-12 pt-6 pb-28 flex flex-col lg:flex-row items-start gap-10 lg:gap-14">
+<!-- Left Column (~38%): Withdrawn Artwork Placeholder & Streaming Links -->
+<section class="w-full lg:w-[38%] flex-shrink-0 flex flex-col gap-5">
+<!-- Architectural Square Sleeve Placeholder -->
+<div class="w-full aspect-square bg-sleeve border border-hairline rounded-lg sleeve-shadow p-8 flex flex-col justify-between relative overflow-hidden">
+<!-- Top-left technical marker -->
+<div class="flex items-center justify-between">
+<span class="font-mono-tech text-[11px] uppercase tracking-[1.2px] text-sage">OMA · R4</span>
+<span class="material-symbols-outlined text-sage text-lg" data-icon="visibility_off">visibility_off</span>
+</div>
+<!-- Minimal Geometric Vinyl / Sleeve Emblem -->
+<div class="my-auto flex items-center justify-center py-4">
+<div class="relative w-36 h-36 flex items-center justify-center">
+<!-- Outer sleeve frame -->
+<div class="absolute inset-0 border border-hairline rounded-md"></div>
+<!-- Concentric vinyl disc -->
+<div class="w-24 h-24 rounded-full border border-hairline flex items-center justify-center">
+<div class="w-10 h-10 rounded-full border border-hairline flex items-center justify-center">
+<div class="w-2 h-2 rounded-full bg-primary opacity-75"></div>
+</div>
+</div>
+<!-- Diagonal withdrawal hairline -->
+<div class="absolute w-32 h-px bg-hairline rotate-45" style="background-color: var(--outline-variant);"></div>
+</div>
+</div>
+<!-- Calm Editorial Caption -->
+<div class="pt-4 border-t border-hairline">
+<p class="font-dm text-[13px] leading-[19px] text-sage">
+            Artwork withdrawn by rights holder — suppressed locally (cached from OMA). Package Revision 4 remains authentic.
+          </p>
+</div>
+</div>
+<!-- Streaming Links -->
+<div class="flex flex-col gap-2.5 pt-1">
+<span class="font-mono-tech text-[11px] uppercase tracking-[1.2px] text-sage">External Releases</span>
+<div class="grid grid-cols-3 gap-2">
+<a class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-sleeve border border-hairline text-xs font-medium text-ivory hover:border-outline transition-colors duration-100 ease-out" href="#">
+<span>Spotify</span>
+<span class="material-symbols-outlined text-[14px] text-sage" data-icon="north_east">north_east</span>
+</a>
+<a class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-sleeve border border-hairline text-xs font-medium text-ivory hover:border-outline transition-colors duration-100 ease-out" href="#">
+<span>Apple Music</span>
+<span class="material-symbols-outlined text-[14px] text-sage" data-icon="north_east">north_east</span>
+</a>
+<a class="flex items-center justify-center gap-1.5 py-2.5 px-3 rounded-lg bg-sleeve border border-hairline text-xs font-medium text-ivory hover:border-outline transition-colors duration-100 ease-out" href="#">
+<span>Bandcamp</span>
+<span class="material-symbols-outlined text-[14px] text-sage" data-icon="north_east">north_east</span>
+</a>
+</div>
+</div>
+</section>
+<!-- Right Column (~62%): Release Header, Verification, Auth Notice & Tracklist -->
+<section class="w-full lg:w-[62%] flex flex-col">
+<!-- Release Header -->
+<div class="flex flex-col gap-3">
+<div class="flex flex-wrap items-center gap-3">
+<span class="mint-badge inline-flex items-center gap-1.5 px-2.5 py-1 rounded text-xs font-medium">
+<span class="material-symbols-outlined text-[15px]" data-icon="verified">verified</span>
+<span>Verified by OMA · Revision 4 (Delta)</span>
+</span>
+</div>
+<h1 class="font-dm text-4xl sm:text-5xl lg:text-[64px] font-semibold tracking-[-2.2px] leading-[1.06] text-ivory mt-1">
+          Afterimage
+        </h1>
+<p class="font-dm text-lg sm:text-[20px] font-normal tracking-[-0.3px] text-sage">
+          Elia Nord · Dischi Sotterranei · 2026
+        </p>
+</div>
+<!-- Calm Tonal Inline Notice (#252B27 with 2px coral #FF7950 left accent) -->
+<div class="mt-7 bg-notice border-accent-coral rounded-r-lg p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-5">
+<div class="flex flex-col gap-1.5 max-w-xl">
+<div class="flex items-center gap-2">
+<span class="material-symbols-outlined text-[18px] text-coral" data-icon="lock">lock</span>
+<h2 class="font-dm text-[15px] font-medium text-ivory">
+              Master Base Full R3 requires sign-in
+            </h2>
+</div>
+<p class="font-dm text-[14px] leading-[20px] text-sage">
+            You are viewing verified public metadata from Revision 4. Sign in with an authorized OMA account to retrieve Base Full R3 and unlock master playback &amp; private documents.
+          </p>
+</div>
+<button class="flex-shrink-0 px-4 py-2.5 rounded-lg text-sm font-medium bg-ink-btn transition-all duration-100 ease-out self-start sm:self-center" type="button">
+          Sign in to unlock R3 Master
+        </button>
+</div>
+<!-- Horizontal Tabs -->
+<div class="mt-9 border-b border-hairline flex items-center gap-7">
+<button class="pb-3 text-sm font-medium text-ivory border-b-2 border-primary transition-colors duration-100 ease-out" type="button">
+          Tracks (3)
+        </button>
+<button class="pb-3 text-sm font-medium text-sage hover:text-ivory transition-colors duration-100 ease-out" type="button">
+          Credits
+        </button>
+<button class="pb-3 text-sm font-medium text-sage hover:text-ivory transition-colors duration-100 ease-out" type="button">
+          Provenance
+        </button>
+</div>
+<!-- Tracklist Table Header -->
+<div class="grid grid-cols-12 items-center px-3 py-3 border-b border-hairline font-mono-tech text-[11px] uppercase tracking-[1.2px] text-sage">
+<div class="col-span-1">#</div>
+<div class="col-span-5 sm:col-span-5">Title</div>
+<div class="col-span-3 hidden sm:block">ISRC</div>
+<div class="col-span-2 text-right">Time</div>
+<div class="col-span-4 sm:col-span-1 text-right">Access</div>
+</div>
+<!-- 3 Clean Hairline Track Rows -->
+<div class="divide-y divide-[#303632]">
+<!-- Track 01 -->
+<div class="grid grid-cols-12 items-center px-3 py-4 hover:bg-[#151916] transition-colors duration-100 ease-out group">
+<div class="col-span-1 font-mono-tech text-[13px] text-sage">01</div>
+<div class="col-span-5 sm:col-span-5 font-dm text-[15px] font-medium text-ivory pr-2">Notte sul Porto</div>
+<div class="col-span-3 hidden sm:block font-mono-tech text-[13px] text-sage">IT-ZAV-26-00401</div>
+<div class="col-span-2 text-right font-mono-tech text-[13px] text-sage">04:18</div>
+<div class="col-span-4 sm:col-span-1 flex items-center justify-end gap-1.5 text-sage" title="Sign in for Master">
+<span class="material-symbols-outlined text-[16px]" data-icon="lock">lock</span>
+<span class="sm:hidden font-dm text-xs">Sign in for Master</span>
+</div>
+</div>
+<!-- Track 02 -->
+<div class="grid grid-cols-12 items-center px-3 py-4 hover:bg-[#151916] transition-colors duration-100 ease-out group">
+<div class="col-span-1 font-mono-tech text-[13px] text-sage">02</div>
+<div class="col-span-5 sm:col-span-5 font-dm text-[15px] font-medium text-ivory pr-2">Marea di Quarzo</div>
+<div class="col-span-3 hidden sm:block font-mono-tech text-[13px] text-sage">IT-ZAV-26-00402</div>
+<div class="col-span-2 text-right font-mono-tech text-[13px] text-sage">05:02</div>
+<div class="col-span-4 sm:col-span-1 flex items-center justify-end gap-1.5 text-sage" title="Sign in for Master">
+<span class="material-symbols-outlined text-[16px]" data-icon="lock">lock</span>
+<span class="sm:hidden font-dm text-xs">Sign in for Master</span>
+</div>
+</div>
+<!-- Track 03 -->
+<div class="grid grid-cols-12 items-center px-3 py-4 hover:bg-[#151916] transition-colors duration-100 ease-out group">
+<div class="col-span-1 font-mono-tech text-[13px] text-sage">03</div>
+<div class="col-span-5 sm:col-span-5 font-dm text-[15px] font-medium text-ivory pr-2">Afterimage</div>
+<div class="col-span-3 hidden sm:block font-mono-tech text-[13px] text-sage">IT-ZAV-26-00403</div>
+<div class="col-span-2 text-right font-mono-tech text-[13px] text-sage">06:14</div>
+<div class="col-span-4 sm:col-span-1 flex items-center justify-end gap-1.5 text-sage" title="Sign in for Master">
+<span class="material-symbols-outlined text-[16px]" data-icon="lock">lock</span>
+<span class="sm:hidden font-dm text-xs">Sign in for Master</span>
+</div>
+</div>
+</div>
+<!-- Subtle inline footer note for desktop access column -->
+<div class="mt-3 flex items-center justify-end gap-1.5 text-sage">
+<span class="material-symbols-outlined text-[14px]" data-icon="lock">lock</span>
+<span class="font-mono-tech text-[11px]">Sign in for Master</span>
+</div>
+</section>
+</main>
+<!-- Persistent Bottom Dark-Olive Transport Bar (#151916) in Quiet Locked State -->
+<footer class="fixed bottom-0 left-0 w-full z-50 bg-transport px-6 md:px-12 py-3 flex items-center justify-between">
+<!-- Left: Quiet Locked Status -->
+<div class="flex items-center gap-3">
+<div class="w-9 h-9 rounded bg-notice border border-hairline flex items-center justify-center text-sage">
+<span class="material-symbols-outlined text-[18px]" data-icon="lock">lock</span>
+</div>
+<div class="flex flex-col">
+<span class="font-dm text-sm font-medium text-ivory">Public Metadata Mode</span>
+<span class="font-mono-tech text-xs text-sage">Sign in for 44.1 kHz Master Audio</span>
+</div>
+</div>
+<!-- Center: Locked Transport Controls -->
+<div aria-disabled="true" class="flex items-center gap-4 opacity-45 cursor-not-allowed">
+<button aria-label="Previous" class="p-1.5 text-sage" disabled="" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="skip_previous">skip_previous</span>
+</button>
+<button aria-label="Play" class="w-9 h-9 rounded-full bg-notice border border-hairline flex items-center justify-center text-sage" disabled="" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="play_arrow">play_arrow</span>
+</button>
+<button aria-label="Next" class="p-1.5 text-sage" disabled="" type="button">
+<span class="material-symbols-outlined text-[22px]" data-icon="skip_next">skip_next</span>
+</button>
+</div>
+<!-- Right: Timecode -->
+<div class="hidden sm:flex items-center gap-2 font-mono-tech text-xs text-sage">
+<span>--:--</span>
+<span>/</span>
+<span>15:34</span>
+</div>
+</footer>
+</body></html>

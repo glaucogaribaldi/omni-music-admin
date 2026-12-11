@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Royalties &amp; Statements — Omni Music Admin</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "outline": "#747686",
+            "surface-dim": "#d8dbd7",
+            "primary-fixed-dim": "#b7c4ff",
+            "secondary": "#006c4a",
+            "on-error": "#ffffff",
+            "surface-tint": "#2151da",
+            "primary-container": "#1d4ed8",
+            "surface-container": "#ecefeb",
+            "outline-variant": "#c4c5d7",
+            "tertiary": "#822200",
+            "inverse-surface": "#2d312f",
+            "on-tertiary-fixed-variant": "#862300",
+            "error-container": "#ffdad6",
+            "on-tertiary-container": "#ffc9b9",
+            "error": "#ba1a1a",
+            "tertiary-fixed": "#ffdbd1",
+            "on-secondary-fixed-variant": "#005137",
+            "on-secondary-fixed": "#002114",
+            "on-error-container": "#93000a",
+            "surface-variant": "#e0e3df",
+            "primary-fixed": "#dce1ff",
+            "on-primary-container": "#cad3ff",
+            "on-primary": "#ffffff",
+            "surface-container-high": "#e6e9e5",
+            "on-primary-fixed-variant": "#0039b5",
+            "on-secondary": "#ffffff",
+            "on-surface-variant": "#434655",
+            "on-tertiary": "#ffffff",
+            "on-background": "#181c1a",
+            "inverse-on-surface": "#eef2ee",
+            "surface-bright": "#f7faf6",
+            "secondary-fixed": "#85f8c4",
+            "secondary-container": "#82f5c1",
+            "on-tertiary-fixed": "#3a0a00",
+            "inverse-primary": "#b7c4ff",
+            "surface": "#f7faf6",
+            "surface-container-low": "#f1f4f0",
+            "background": "#f7faf6",
+            "secondary-fixed-dim": "#68dba9",
+            "surface-container-highest": "#e0e3df",
+            "primary": "#0037b0",
+            "tertiary-container": "#a43713",
+            "on-primary-fixed": "#001551",
+            "surface-container-lowest": "#ffffff",
+            "on-surface": "#181c1a",
+            "on-secondary-container": "#00714e",
+            "tertiary-fixed-dim": "#ffb59f"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "margin": "2rem",
+            "space-md": "1rem",
+            "gutter": "1.25rem",
+            "space-sm": "0.5rem",
+            "space-xs": "0.25rem",
+            "space-xl": "2rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "mono-sm": ["IBM Plex Mono"],
+            "headline-lg": ["DM Sans"],
+            "mono-md": ["IBM Plex Mono"],
+            "body-md": ["Inter"],
+            "headline-sm": ["DM Sans"],
+            "headline-lg-mobile": ["DM Sans"],
+            "body-lg": ["Inter"],
+            "label-md": ["Inter"],
+            "label-sm": ["Inter"],
+            "body-sm": ["Inter"],
+            "title-md": ["DM Sans"],
+            "headline-md": ["DM Sans"]
+          },
+          "fontSize": {
+            "mono-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-sm": ["18px", { "lineHeight": "26px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "title-md": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased">
+<!-- SideNavBar -->
+<aside class="fixed left-0 top-0 z-50 flex flex-col w-60 h-screen py-space-md px-space-md bg-inverse-surface dark:bg-on-surface border-r border-outline-variant dark:border-outline">
+<div class="flex items-center gap-3 px-2 py-3 mb-4"><div class="flex flex-col min-w-0"><div class="flex items-center gap-1.5"><span class="text-headline-sm font-headline-sm font-semibold text-inverse-on-surface dark:text-on-surface leading-none">OMA</span><span class="w-2 h-2 bg-[#FF7950] inline-block"></span></div><span class="font-body-sm text-body-sm text-outline-variant truncate mt-1">Omni Music Admin</span></div></div>
+<nav aria-label="Main Navigation" class="flex-1 flex flex-col gap-1">
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">dashboard</span>
+<span class="font-label-md text-label-md">Overview</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">album</span>
+<span class="font-label-md text-label-md">Catalog</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">inventory_2</span>
+<span class="font-label-md text-label-md">ZAV Packages &amp; Delivery</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">gavel</span>
+<span class="font-label-md text-label-md">Rights &amp; Splits</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 px-3 py-2.5 rounded-lg bg-on-surface/40 text-inverse-on-surface dark:text-on-surface font-semibold transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">payments</span>
+<span class="font-label-md text-label-md font-semibold">Royalties &amp; Statements</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<span class="font-label-md text-label-md">Operations</span>
+</a>
+</nav>
+<div class="pt-4 mt-auto border-t border-outline/30 px-2">
+<div class="flex items-center justify-between text-outline-variant">
+<span class="font-label-sm text-label-sm">SIAE / GEMA Sync</span>
+<span class="w-2 h-2 rounded-full bg-secondary-fixed-dim"></span>
+</div>
+<p class="font-mono-sm text-mono-sm text-outline-variant/80 mt-1">v4.12.0 · Milan Node</p>
+</div>
+</aside>
+<!-- Main Wrapper -->
+<div class="pl-60 min-h-screen flex flex-col">
+<!-- TopNavBar -->
+<header class="sticky top-0 z-40 flex items-center justify-between w-full h-16 px-space-lg bg-surface-container-lowest dark:bg-inverse-surface border-b border-outline-variant dark:border-outline">
+<div class="flex items-center gap-6">
+<div class="relative w-72">
+<span class="material-symbols-outlined text-[18px] text-outline absolute left-3 top-1/2 -translate-y-1/2">search</span>
+<input class="w-full h-9 pl-9 pr-3 bg-surface-container-low border border-outline-variant rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/15" placeholder="Search ISRC, IPI, or beneficiary..." type="text"/>
+</div>
+</div>
+<div class="flex items-center gap-3">
+<!-- Period Selector -->
+<div class="flex items-center gap-2 h-9 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg">
+<span class="material-symbols-outlined text-[16px] text-secondary">lock</span>
+<select aria-label="Accounting Period" class="bg-transparent border-0 p-0 font-label-md text-label-md text-on-surface focus:ring-0 cursor-pointer pr-7">
+<option selected="">Q3 2026 · Closed &amp; Locked</option>
+<option>Q2 2026 · Closed &amp; Locked</option>
+<option>Q1 2026 · Closed &amp; Locked</option>
+</select>
+</div>
+<!-- Currency Selector -->
+<div class="flex items-center h-9 px-3 bg-surface-container-lowest border border-outline-variant rounded-lg">
+<select aria-label="Currency" class="bg-transparent border-0 p-0 font-mono-sm text-mono-sm text-on-surface focus:ring-0 cursor-pointer pr-7">
+<option selected="">EUR</option>
+<option>USD</option>
+<option>GBP</option>
+</select>
+</div>
+<!-- Primary Action -->
+<button class="h-9 px-4 bg-primary-container hover:bg-primary text-on-primary rounded-lg font-label-md text-label-md flex items-center gap-2 transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[18px]">picture_as_pdf</span>
+<span>Export Verified Statement PDF</span>
+</button>
+<div class="h-5 w-px bg-outline-variant mx-1"></div>
+<button aria-label="notifications" class="p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+</button>
+<button aria-label="account_circle" class="p-2 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">account_circle</span>
+</button>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 p-space-xl max-w-[1600px] w-full mx-auto space-y-6">
+<!-- Page Header -->
+<div class="flex items-end justify-between">
+<div>
+<h1 class="font-headline-md text-headline-md text-on-surface">Royalties, Accounting &amp; Beneficiary Statements</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">Period Q3 2026 (01 Jul – 30 Sep 2026) · Finalized settlement ledger across Master, Publishing &amp; Neighboring Rights.</p>
+</div>
+<div class="flex items-center gap-2 px-3 py-1.5 bg-surface-container-lowest border border-outline-variant rounded-lg">
+<span class="font-label-sm text-label-sm text-on-surface-variant">LEDGER HASH</span>
+<span class="font-mono-sm text-mono-sm text-on-surface tabular-nums">0x9F4A...82C1</span>
+</div>
+</div>
+<!-- 1. 4 KPI Summary Cards -->
+<section class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-gutter">
+<!-- KPI 1 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">Net Distributable Revenue</span>
+<span class="material-symbols-outlined text-[18px] text-outline">account_balance_wallet</span>
+</div>
+<div class="mt-3">
+<p class="font-mono-md text-headline-md text-on-surface tabular-nums font-semibold">€48,920.40</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">After DSP &amp; CMO collection fees</p>
+</div>
+</div>
+<!-- KPI 2 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">Allocated to Beneficiaries</span>
+<span class="material-symbols-outlined text-[18px] text-outline">group</span>
+</div>
+<div class="mt-3">
+<p class="font-mono-md text-headline-md text-on-surface tabular-nums font-semibold">€46,670.40</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">95.40% cleared for payout</p>
+</div>
+</div>
+<!-- KPI 3 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-on-surface-variant">Surgical Dispute Escrow Hold</span>
+<span class="material-symbols-outlined text-[18px] text-tertiary">gavel</span>
+</div>
+<div class="mt-3">
+<p class="font-mono-md text-headline-md text-on-surface tabular-nums font-semibold">€2,250.00</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">2 active split claims isolated</p>
+</div>
+</div>
+<!-- KPI 4 -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between">
+<div class="flex items-center justify-between"><span class="font-label-md text-label-md text-on-surface-variant truncate">Reconciliation Variance</span><span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-secondary-fixed/40 text-on-secondary-fixed-variant font-label-sm text-label-sm whitespace-nowrap shrink-0"><span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">verified</span>Cent-Exact</span></div>
+<div class="mt-3">
+<p class="font-mono-md text-headline-md text-secondary tabular-nums font-semibold">€0.00</p>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-1">Zero-sum double-entry balanced</p>
+</div>
+</div>
+</section>
+<!-- 2. Two-Column Analytics Grid (7 cols / 5 cols) -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter">
+<!-- Left White Card (7 cols): Earnings by Exploitation Channel & Market -->
+<div class="lg:col-span-7 bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between">
+<div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+<div>
+<h2 class="font-title-md text-title-md text-on-surface">Earnings by Exploitation Channel &amp; Market</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Net EUR distribution across top 5 territories (IT, DE, FR, US, UK)</p>
+</div>
+<div class="flex flex-wrap items-center gap-3 font-label-sm text-label-sm text-on-surface-variant">
+<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-primary-container"></span>DSP Streaming</span>
+<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-secondary"></span>Broadcasting</span>
+<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-outline"></span>Live Setlists</span>
+<span class="flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-tertiary-container"></span>Neighboring</span>
+</div>
+</div>
+<!-- Clean Grouped Bar Chart -->
+<div class="grid grid-cols-5 gap-4 items-end h-56 pt-4 pb-2 border-b border-outline-variant">
+<!-- IT -->
+<div class="flex flex-col items-center h-full justify-end group">
+<div class="w-full flex items-end justify-center gap-1.5 h-44">
+<div class="w-3.5 bg-primary-container rounded-t-sm h-[88%]" title="DSP Streaming: €11,420.00"></div>
+<div class="w-3.5 bg-secondary rounded-t-sm h-[42%]" title="Broadcasting: €4,850.00"></div>
+<div class="w-3.5 bg-outline rounded-t-sm h-[28%]" title="Live Setlists: €3,120.00"></div>
+<div class="w-3.5 bg-tertiary-container rounded-t-sm h-[34%]" title="Neighboring (SCF/Nuovo IMAIE): €3,910.00"></div>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface mt-2">IT</span>
+</div>
+<!-- DE -->
+<div class="flex flex-col items-center h-full justify-end">
+<div class="w-full flex items-end justify-center gap-1.5 h-44">
+<div class="w-3.5 bg-primary-container rounded-t-sm h-[64%]" title="DSP Streaming: €7,840.00"></div>
+<div class="w-3.5 bg-secondary rounded-t-sm h-[30%]" title="Broadcasting: €3,100.00"></div>
+<div class="w-3.5 bg-outline rounded-t-sm h-[18%]" title="Live Setlists: €1,640.00"></div>
+<div class="w-3.5 bg-tertiary-container rounded-t-sm h-[16%]" title="Neighboring: €1,420.00"></div>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface mt-2">DE</span>
+</div>
+<!-- FR -->
+<div class="flex flex-col items-center h-full justify-end">
+<div class="w-full flex items-end justify-center gap-1.5 h-44">
+<div class="w-3.5 bg-primary-container rounded-t-sm h-[46%]" title="DSP Streaming: €4,920.00"></div>
+<div class="w-3.5 bg-secondary rounded-t-sm h-[22%]" title="Broadcasting: €2,150.00"></div>
+<div class="w-3.5 bg-outline rounded-t-sm h-[14%]" title="Live Setlists: €1,180.00"></div>
+<div class="w-3.5 bg-tertiary-container rounded-t-sm h-[12%]" title="Neighboring: €980.00"></div>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface mt-2">FR</span>
+</div>
+<!-- US -->
+<div class="flex flex-col items-center h-full justify-end">
+<div class="w-full flex items-end justify-center gap-1.5 h-44">
+<div class="w-3.5 bg-primary-container rounded-t-sm h-[38%]" title="DSP Streaming: €4,120.00"></div>
+<div class="w-3.5 bg-secondary rounded-t-sm h-[8%]" title="Broadcasting: €640.00"></div>
+<div class="w-3.5 bg-outline rounded-t-sm h-[6%]" title="Live Setlists: €420.00"></div>
+<div class="w-3.5 bg-tertiary-container rounded-t-sm h-[5%]" title="Neighboring: €310.00"></div>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface mt-2">US</span>
+</div>
+<!-- UK -->
+<div class="flex flex-col items-center h-full justify-end">
+<div class="w-full flex items-end justify-center gap-1.5 h-44">
+<div class="w-3.5 bg-primary-container rounded-t-sm h-[32%]" title="DSP Streaming: €3,240.00"></div>
+<div class="w-3.5 bg-secondary rounded-t-sm h-[14%]" title="Broadcasting: €1,220.00"></div>
+<div class="w-3.5 bg-outline rounded-t-sm h-[10%]" title="Live Setlists: €780.00"></div>
+<div class="w-3.5 bg-tertiary-container rounded-t-sm h-[9%]" title="Neighboring: €660.40"></div>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface mt-2">UK</span>
+</div>
+</div>
+<div class="flex items-center justify-between pt-3 font-body-sm text-body-sm text-on-surface-variant">
+<span>Sources: Spotify, Apple Music, RAI/ARD Radio, SIAE Live, SCF, Nuovo IMAIE</span>
+<span class="font-mono-sm text-mono-sm text-on-surface tabular-nums">Total: €48,920.40</span>
+</div>
+</div>
+<!-- Right White Card (5 cols): Revenue by Rights Domain -->
+<div class="lg:col-span-5 bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between">
+<div>
+<h2 class="font-title-md text-title-md text-on-surface">Revenue by Rights Domain</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Q3 2026 net distributable split</p>
+</div>
+<div class="flex items-center gap-6 my-6">
+<!-- Minimal Donut Chart -->
+<div class="relative w-36 h-36 shrink-0 flex items-center justify-center"><svg class="w-full h-full -rotate-90" viewbox="0 0 160 160"><circle cx="80" cy="80" fill="none" r="60" stroke="#1d4ed8" stroke-dasharray="180.96 376.99" stroke-dashoffset="0" stroke-width="24"></circle><circle cx="80" cy="80" fill="none" r="60" stroke="#006c4a" stroke-dasharray="90.48 376.99" stroke-dashoffset="-180.96" stroke-width="24"></circle><circle cx="80" cy="80" fill="none" r="60" stroke="#747686" stroke-dasharray="52.78 376.99" stroke-dashoffset="-271.44" stroke-width="24"></circle><circle cx="80" cy="80" fill="none" r="60" stroke="#a43713" stroke-dasharray="52.78 376.99" stroke-dashoffset="-324.22" stroke-width="24"></circle></svg><div class="absolute inset-0 flex flex-col items-center justify-center pointer-events-none"><span class="font-label-sm text-label-sm text-on-surface-variant">NET</span><span class="font-mono-sm text-mono-sm text-on-surface font-semibold tabular-nums">€48.92k</span></div></div>
+<!-- Legend with Right-Aligned Monospace EUR -->
+<div class="flex-1 space-y-3">
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm bg-primary-container"></span>
+<span class="font-body-sm text-body-sm text-on-surface">Master (48%)</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface tabular-nums">€23,481.79</span>
+</div>
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm bg-secondary"></span>
+<span class="font-body-sm text-body-sm text-on-surface">Pub. Performing (24%)</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface tabular-nums">€11,740.90</span>
+</div>
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm bg-outline"></span>
+<span class="font-body-sm text-body-sm text-on-surface">Pub. Mechanical (14%)</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface tabular-nums">€6,848.86</span>
+</div>
+<div class="flex items-center justify-between">
+<div class="flex items-center gap-2">
+<span class="w-2.5 h-2.5 rounded-sm bg-tertiary-container"></span>
+<span class="font-body-sm text-body-sm text-on-surface">Neighboring (14%)</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-surface tabular-nums">€6,848.85</span>
+</div>
+</div>
+</div>
+<div class="pt-3 border-t border-outline-variant flex items-center justify-between font-body-sm text-body-sm text-on-surface-variant">
+<span>4 rights domains reconciled</span>
+<span class="font-mono-sm text-mono-sm text-secondary">100.00%</span>
+</div>
+</div>
+</section>
+<!-- 3. Full-Width White Card: Beneficiary Statements & Private Extracts -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden">
+<div class="p-space-lg border-b border-outline-variant flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<div>
+<h2 class="font-title-md text-title-md text-on-surface">Beneficiary Statements &amp; Private Extracts</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Individual rightsholder settlement lines for Q3 2026</p>
+</div>
+<!-- Domain Filter Tabs -->
+<div aria-label="Rights Domain Filter" class="flex flex-wrap items-center gap-1 p-1 bg-surface-container-low border border-outline-variant rounded-lg" role="tablist">
+<button class="filter-tab px-3 py-1.5 rounded-md font-label-md text-label-md bg-surface-container-lowest text-on-surface border border-outline-variant transition-colors" data-filter="All" type="button">All</button>
+<button class="filter-tab px-3 py-1.5 rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" data-filter="Master" type="button">Master</button>
+<button class="filter-tab px-3 py-1.5 rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" data-filter="Publishing" type="button">Publishing</button>
+<button class="filter-tab px-3 py-1.5 rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" data-filter="SCF" type="button">SCF</button>
+<button class="filter-tab px-3 py-1.5 rounded-md font-label-md text-label-md text-on-surface-variant hover:text-on-surface transition-colors" data-filter="Nuovo IMAIE" type="button">Nuovo IMAIE</button>
+</div>
+</div>
+<!-- Quiet Privacy Notice Bar -->
+<div class="px-space-lg py-2.5 bg-surface-container-low border-b border-outline-variant flex items-center gap-2 text-on-surface-variant">
+<span class="material-symbols-outlined text-[16px] text-secondary">shield_lock</span>
+<span class="font-body-sm text-body-sm">Strict rightsholder isolation active — each beneficiary accesses only their own lines.</span>
+</div>
+<!-- Table -->
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant font-label-sm text-label-sm text-on-surface-variant">
+<th class="py-3 px-space-lg">Beneficiary &amp; IPI / Role</th>
+<th class="py-3 px-4">Rights Domain</th>
+<th class="py-3 px-4 text-right">Gross EUR</th>
+<th class="py-3 px-4 text-right">Escrow Hold</th>
+<th class="py-3 px-4 text-right">Net Payable EUR</th>
+<th class="py-3 px-4">Period Lock</th>
+<th class="py-3 px-space-lg text-right">Action</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant font-body-sm text-body-sm" id="beneficiary-rows">
+<tr class="hover:bg-surface-container-low/60 transition-colors" data-domain="Master">
+<td class="py-3.5 px-space-lg">
+<div class="font-medium text-on-surface">Dischi Sotterranei S.r.l.</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">IPI 00482910421 · Record Label</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-primary-fixed/40 text-on-primary-fixed-variant font-label-sm text-label-sm">Master</span>
+</td>
+<td class="py-3.5 px-4 text-right font-mono-md text-mono-md text-on-surface tabular-nums">€19,840.20</td>
+<td class="py-3.5 px-4 text-right font-mono-md text-mono-md text-on-surface-variant tabular-nums">€0.00</td>
+<td class="py-3.5 px-4 text-right font-mono-md text-mono-md font-semibold text-on-surface tabular-nums">€19,840.20</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[13px]">lock</span>
+                    Closed · Immutable
+                  </span>
+</td>
+<td class="py-3.5 px-space-lg text-right">
+<button class="inline-flex items-center gap-1.5 h-8 px-3 bg-surface-container-lowest hover:bg-surface-container-low border border-outline-variant rounded-lg font-label-md text-label-md text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">download</span>
+<span>Private Extract</span>
+</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors" data-domain="Publishing">
+<td class="py-3.5 px-space-lg">
+<div class="font-medium text-on-surface">Lorenzo Bellini</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">IPI 00619384712 · Composer / Author</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-secondary-fixed/40 text-on-secondary-fixed-variant font-label-sm text-label-sm">Publishing</span>
+</td>
+<td class="py-3.5 px-4 text-right font-mono-md text-mono-md text-on-surface tabular-nums">€10,420.50</td>
+<td class="py-3.5 px-4 text-right font-mono-md text-mono-md text-tertiary tabular-nums">€1,250.00</td>
+<td class="py-3.5 px-4 text-right font-mono-md text-mono-md font-semibold text-on-surface tabular-nums">€9,170.50</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[13px]">lock</span>
+                    Closed · Immutable
+                  </span>
+</td>
+<td class="py-3.5 px-space-lg text-right">
+<button class="inline-flex items-center gap-1.5 h-8 px-3 bg-surface-container-lowest hover:bg-surface-container-low border border-outline-variant rounded-lg font-label-md text-label-md text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">download</span>
+<span>Private Extract</span>
+</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors" data-domain="Publishing">
+<td class="py-3.5 px-space-lg">
+<div class="font-medium text-on-surface">Chiara Ferri</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">IPI 00741209384 · Lyricist / Publisher</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-secondary-fixed/40 text-on-secondary-fixed-variant font-label-sm text-label-sm">Publishing</span>
+</td>
+<td class="py-3.5 px-4 text-right font-mono-md text-mono-md text-on-surface tabular-nums">€8,169.26</td>
+<td class="py-3.5 px-4 text-right font-mono-md text-mono-md text-on-surface-variant tabular-nums">€0.00</td>
+<td class="py-3.5 px-4 text-right font-mono-md text-mono-md font-semibold text-on-surface tabular-nums">€8,169.26</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[13px]">lock</span>
+                    Closed · Immutable
+                  </span>
+</td>
+<td class="py-3.5 px-space-lg text-right">
+<button class="inline-flex items-center gap-1.5 h-8 px-3 bg-surface-container-lowest hover:bg-surface-container-low border border-outline-variant rounded-lg font-label-md text-label-md text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">download</span>
+<span>Private Extract</span>
+</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors" data-domain="SCF">
+<td class="py-3.5 px-space-lg">
+<div class="font-medium text-on-surface">Quartetto Nord</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">IPI 00391048271 · Featured Ensemble</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-tertiary-fixed/50 text-on-tertiary-fixed-variant font-label-sm text-label-sm">SCF</span>
+</td>
+<td class="py-3.5 px-4 text-right font-mono-md text-mono-md text-on-surface tabular-nums">€5,641.59</td>
+<td class="py-3.5 px-4 text-right font-mono-md text-mono-md text-tertiary tabular-nums">€1,000.00</td>
+<td class="py-3.5 px-4 text-right font-mono-md text-mono-md font-semibold text-on-surface tabular-nums">€4,641.59</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[13px]">lock</span>
+                    Closed · Immutable
+                  </span>
+</td>
+<td class="py-3.5 px-space-lg text-right">
+<button class="inline-flex items-center gap-1.5 h-8 px-3 bg-surface-container-lowest hover:bg-surface-container-low border border-outline-variant rounded-lg font-label-md text-label-md text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">download</span>
+<span>Private Extract</span>
+</button>
+</td>
+</tr>
+<tr class="hover:bg-surface-container-low/60 transition-colors" data-domain="Nuovo IMAIE">
+<td class="py-3.5 px-space-lg">
+<div class="font-medium text-on-surface">Marco Valeri</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant">IPI 00528193044 · Session Performer</div>
+</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-tertiary-fixed/50 text-on-tertiary-fixed-variant font-label-sm text-label-sm">Nuovo IMAIE</span>
+</td>
+<td class="py-3.5 px-4 text-right font-mono-md text-mono-md text-on-surface tabular-nums">€4,848.85</td>
+<td class="py-3.5 px-4 text-right font-mono-md text-mono-md text-on-surface-variant tabular-nums">€0.00</td>
+<td class="py-3.5 px-4 text-right font-mono-md text-mono-md font-semibold text-on-surface tabular-nums">€4,848.85</td>
+<td class="py-3.5 px-4">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface-variant font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[13px]">lock</span>
+                    Closed · Immutable
+                  </span>
+</td>
+<td class="py-3.5 px-space-lg text-right">
+<button class="inline-flex items-center gap-1.5 h-8 px-3 bg-surface-container-lowest hover:bg-surface-container-low border border-outline-variant rounded-lg font-label-md text-label-md text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[16px]">download</span>
+<span>Private Extract</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</main>
+</div>
+<script>
+    const tabs = document.querySelectorAll('.filter-tab');
+    const rows = document.querySelectorAll('#beneficiary-rows tr');
+
+    tabs.forEach(tab => {
+      tab.addEventListener('click', () => {
+        const filter = tab.getAttribute('data-filter');
+
+        tabs.forEach(t => {
+          t.classList.remove('bg-surface-container-lowest', 'text-on-surface', 'border', 'border-outline-variant');
+          t.classList.add('text-on-surface-variant');
+        });
+        tab.classList.add('bg-surface-container-lowest', 'text-on-surface', 'border', 'border-outline-variant');
+        tab.classList.remove('text-on-surface-variant');
+
+        rows.forEach(row => {
+          const domain = row.getAttribute('data-domain');
+          row.style.display = (filter === 'All' || domain === filter) ? '' : 'none';
+        });
+      });
+    });
+  </script>
+</body></html>

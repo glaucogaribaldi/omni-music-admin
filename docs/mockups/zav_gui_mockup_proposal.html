@@ -1,340 +1,466 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="it">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OMA · ZAV GUI Visual Mockup Proposal (Stati Motore R7/R8)</title>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OMA &amp; ZAV — Google Stitch Redesign Proposal</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --bg-canvas: #0e110f;
-      --bg-surface: #151916;
-      --bg-elevated: #1c221e;
-      --bg-input: #111512;
-      --ink: #f2f4f0;
-      --ink-secondary: #b9c3bb;
-      --muted: #7f8b82;
-      --line: #262e28;
-      --line-strong: #364139;
-      --accent: #f16b42;
-      --amber: #e9a963;
-      --amber-soft: rgba(233, 169, 99, 0.16);
-      --teal: #289e86;
-      --teal-soft: rgba(40, 158, 134, 0.18);
-      --danger: #e5534b;
-      --danger-soft: rgba(229, 83, 75, 0.16);
+      --bg: #0f1210;
+      --bar: #151916;
+      --surface: #1b201d;
+      --border: #2c332f;
+      --ink: #f4f3ed;
+      --muted: #9da49f;
+      --coral: #ff7950;
+      --mint: #86d6ae;
+      --cobalt: #3b82f6;
+      --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     }
     * { box-sizing: border-box; }
-    body {
+    html, body {
       margin: 0;
-      background: var(--bg-canvas);
+      padding: 0;
+      height: 100%;
+      overflow-x: clip;
+      background: var(--bg);
       color: var(--ink);
-      font: 14px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "DM Sans", sans-serif;
+      font-family: var(--font-sans);
+      -webkit-font-smoothing: antialiased;
+    }
+    body {
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
     }
     header {
-      padding: 20px 28px;
-      background: #0a0c0b;
-      border-bottom: 1px solid var(--line);
+      background: var(--bar);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 20px;
       display: flex;
-      justify-content: space-between;
       align-items: center;
+      justify-content: space-between;
+      gap: 16px;
       flex-wrap: wrap;
-      gap: 14px;
     }
-    h1 { margin: 0; font-family: Georgia, "Instrument Serif", serif; font-size: 30px; font-weight: 400; }
-    h1 span { color: var(--accent); }
-    .subtitle { color: var(--muted); font-size: 12.5px; }
-    .state-tabs {
+    .brand {
       display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-      padding: 16px 28px;
-      background: #111512;
-      border-bottom: 1px solid var(--line);
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
     }
-    .state-tabs button {
-      border: 1px solid var(--line-strong);
-      background: var(--bg-elevated);
-      color: var(--ink-secondary);
-      padding: 8px 13px;
-      border-radius: 999px;
-      font: inherit;
-      font-size: 12.5px;
-      font-weight: 600;
+    .wordmark {
+      font-weight: 700;
+      font-size: 19px;
+      letter-spacing: -0.04em;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 4px;
+    }
+    .wordmark-dot {
+      display: inline-block;
+      width: 7px;
+      height: 7px;
+      background: var(--coral);
+      border-radius: 1px;
+    }
+    .subtitle {
+      font-size: 13px;
+      color: var(--muted);
+      border-left: 1px solid var(--border);
+      padding-left: 12px;
+      white-space: nowrap;
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .seg {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 2px;
+    }
+    .seg button {
+      border: 0;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: 5px;
       cursor: pointer;
     }
-    .state-tabs button.active {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #0e110f;
+    .seg button.active {
+      background: var(--surface);
+      color: var(--ink);
     }
-    main { max-width: 1120px; margin: 0 auto; padding: 24px 28px 64px; }
-    .mock-frame {
-      background: var(--bg-surface);
-      border: 1px solid var(--line-strong);
-      border-radius: 16px;
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--ink);
+      text-decoration: none;
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 6px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .btn:hover { border-color: var(--coral); }
+    .btn.primary {
+      background: var(--ink);
+      color: #111513;
+      border-color: var(--ink);
+    }
+    .btn.primary:hover {
+      background: var(--coral);
+      border-color: var(--coral);
+      color: #111513;
+    }
+    nav.screen-bar {
+      background: #121613;
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      overflow-x: auto;
+      scrollbar-width: thin;
+    }
+    .group-sep {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+      margin: 0 4px;
+      flex: 0 0 auto;
+    }
+    .tab {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid transparent;
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-sans);
+      font-size: 13px;
+      font-weight: 500;
+      padding: 7px 12px;
+      border-radius: 7px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .tab:hover {
+      color: var(--ink);
+      background: rgba(255, 255, 255, 0.04);
+    }
+    .tab.active {
+      color: var(--ink);
+      background: var(--surface);
+      border-color: var(--border);
+    }
+    .tab .num {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      color: var(--coral);
+    }
+    .tab.player-tab .num { color: var(--mint); }
+    .meta-strip {
+      padding: 10px 20px;
+      background: var(--bg);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    .meta-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .bench-pill {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 5px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--mint);
+    }
+    .meta-desc { color: var(--muted); }
+    main {
+      flex: 1 1 auto;
+      display: flex;
+      flex-direction: column;
+      min-height: 0;
+      padding: 16px 20px 24px;
+    }
+    .viewport-shell {
+      flex: 1 1 auto;
+      min-height: 760px;
+      border: 1px solid var(--border);
+      border-radius: 10px;
       overflow: hidden;
-      box-shadow: 0 24px 64px rgba(0,0,0,.55);
-    }
-    .mock-bar {
-      padding: 13px 20px;
-      background: #0a0c0b;
-      border-bottom: 1px solid var(--line);
+      background: #ffffff;
       display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
+      flex-direction: column;
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
     }
-    .mock-body { padding: 22px 24px; display: grid; gap: 16px; }
-    .banner {
-      padding: 13px 16px;
-      border-radius: 10px;
-      border: 1px solid var(--line-strong);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      gap: 14px;
-      flex-wrap: wrap;
+    .viewport-shell.dark-bg { background: #101311; }
+    iframe#liveFrame {
+      width: 100%;
+      flex: 1 1 auto;
+      min-height: 760px;
+      border: 0;
+      display: block;
+      background: inherit;
     }
-    .banner.success { background: var(--teal-soft); border-color: rgba(40,158,134,.55); color: #c7f7eb; }
-    .banner.warning { background: var(--amber-soft); border-color: rgba(233,169,99,.55); color: #ffe6c4; }
-    .banner.danger  { background: var(--danger-soft); border-color: rgba(229,83,75,.55); color: #ffd4d1; }
-    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
-    .card {
-      background: var(--bg-elevated);
-      border: 1px solid var(--line);
-      border-radius: 10px;
-      padding: 13px 15px;
+    .png-wrap {
+      display: none;
+      width: 100%;
+      overflow: auto;
+      background: #0b0d0c;
+      padding: 16px;
+      text-align: center;
     }
-    .card .k { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
-    .card .v { font-size: 16px; font-weight: 700; margin-top: 4px; }
-    .card .s { font-size: 12px; color: var(--ink-secondary); margin-top: 3px; }
-    .stage { display: grid; grid-template-columns: 180px 1fr; gap: 20px; align-items: start; }
-    @media (max-width: 680px) { .stage { grid-template-columns: 1fr; } }
-    .art {
-      width: 180px; height: 180px; border-radius: 12px;
-      border: 1px solid var(--line-strong);
-      display: flex; flex-direction: column; align-items: center; justify-content: center;
-      text-align: center; padding: 14px;
+    .png-wrap img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      display: inline-block;
     }
-    .art.valid { background: linear-gradient(135deg, #1b4d89 0%, #289e86 100%); color: #fff; }
-    .art.revoked { background: #181314; border-color: rgba(229,83,75,.6); color: #ff9a94; }
-    .pill {
-      display: inline-flex; align-items: center; padding: 4px 10px; border-radius: 999px;
-      font-size: 12px; font-weight: 600; border: 1px solid var(--line-strong); background: var(--bg-elevated);
-    }
-    .pill.success { background: var(--teal-soft); border-color: rgba(40,158,134,.45); color: #67e0c5; }
-    .pill.warning { background: var(--amber-soft); border-color: rgba(233,169,99,.45); color: #f6c98e; }
-    .pill.danger  { background: var(--danger-soft); border-color: rgba(229,83,75,.5); color: #ff9a94; }
-    .cta {
-      border: 0; border-radius: 7px; padding: 8px 14px; font-weight: 700; font-size: 12.5px;
-      background: var(--accent); color: #0e110f; cursor: default;
-    }
-    .meta-list { display: grid; gap: 8px; }
-    .meta-row {
-      background: var(--bg-elevated); border: 1px solid var(--line); border-radius: 8px;
-      padding: 10px 12px; display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap;
-    }
-    code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 12px; }
-    .note-box {
-      margin-top: 20px; padding: 14px 16px; border-radius: 10px;
-      background: #111512; border: 1px dashed var(--line-strong); color: var(--ink-secondary); font-size: 13px;
+    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+    button:focus-visible, a:focus-visible {
+      outline: 2px solid var(--coral);
+      outline-offset: 2px;
     }
   </style>
 </head>
 <body>
   <header>
-    <div>
-      <h1>oma<span>.</span> · Proposta Visiva GUI ZAV (Mockup Stati Motore)</h1>
-      <div class="subtitle">Fixture sintetiche · Copertura 1:1 degli stati reali restituiti da <code>zav_player.py</code> e <code>zav_api.py</code> · Da approvare prima di estensioni grafiche</div>
+    <div class="brand">
+      <span class="wordmark">OMA <span class="wordmark-dot"></span> ZAV</span>
+      <span class="subtitle">Google Stitch Redesign · Believe · FUGA · The Orchard · SIAE · GEMA</span>
     </div>
-    <span class="pill warning">Proposta Visiva · Dati Sintetici</span>
+    <div class="controls">
+      <div class="seg" role="group" aria-label="View mode">
+        <button id="modeHtml" class="active" type="button">Interactive HTML</button>
+        <button id="modePng" type="button">Retina PNG</button>
+      </div>
+      <a id="openStandalone" class="btn" href="stitch/01_oma_catalog_delivery.html" target="_blank" rel="noopener">Open Fullscreen ↗</a>
+      <a class="btn primary" href="https://stitch.google.com/projects/14129450989082307720" target="_blank" rel="noopener">Open in Google Stitch ↗</a>
+    </div>
   </header>
 
-  <nav class="state-tabs" id="tabs"></nav>
+  <nav class="screen-bar" id="tabs" aria-label="Stitch Screens"></nav>
+
+  <div class="meta-strip">
+    <div class="meta-left">
+      <strong id="metaTitle">OMA Workstation · Catalog &amp; ZAV Delivery</strong>
+      <span id="metaBench" class="bench-pill">Ref: Believe Backstage · FUGA Next</span>
+      <span id="metaDesc" class="meta-desc"></span>
+    </div>
+    <div style="font-family: var(--font-mono); font-size: 11px; color: var(--muted);">
+      Keys ← / → to switch screens · Stitch Project #14129450989082307720
+    </div>
+  </div>
+
   <main>
-    <div id="stage"></div>
-    <div class="note-box">
-      <strong>Nota operativa (R7 / #7614129637):</strong> quando un Delta sostitutivo dipende da un Full con copertina revocata, chi possiede già la base può continuare a usarla. Per un nuovo destinatario autorizzato privo della base occorre emettere un <strong>Full sostitutivo distribuibile</strong>, così il blocco della vecchia copertina non impedisce la consegna del master.
+    <div id="viewportShell" class="viewport-shell">
+      <iframe id="liveFrame" title="Google Stitch Mockup Preview" src="stitch/01_oma_catalog_delivery.html"></iframe>
+      <div id="pngWrap" class="png-wrap">
+        <img id="pngImg" alt="Google Stitch Retina Screenshot" src="" />
+      </div>
     </div>
   </main>
 
   <script>
-    const STATES = [
+    const SCREENS = [
       {
-        id: "guest_delta_auth_req",
-        label: "1 · Ospite · Delta R4 (Base Full R3 richiede login)",
-        userPill: { tone: "warning", text: "Guest · Public View" },
-        banner: {
-          tone: "warning",
-          title: "Master Base Requires Authorized Full (Full r3)",
-          detail: "Metadati pubblici aggiornati a r4 (Delta). La base audio Full r3 è diversa dalla copia locale r1: autenticati come avente diritto autorizzato per scaricare e verificare Full r3. Copia locale r1 preservata intatta.",
-          cta: "Sign In to Unlock Master Base"
-        },
-        cards: [
-          ["Firma Crittografica", "✓ Authentic", "Verified Online · Ed25519"],
-          ["Revisione (Locale / Disp.)", "r4 / r4", "Public Delta applicato"],
-          ["Compatibilità Base Master", "auth_required", "Required Full: r3 · Local: r1"],
-          ["Distribuzione & Artwork", "Active / Cleared", "Copia per-path isolata"]
-        ],
-        art: { kind: "valid", title: "Synthetic Single R4", sub: "600×600 JPEG · Verified" },
-        rows: [
-          ["Release · Synthetic Single R4", "UPC 8089000000011 · Singolo"],
-          ["Recording · Master Track (ISRC ITWIN2600001)", "Base Full r3 richiesta per decifratura"],
-          ["Private Gateway", "Bloccato per ospite · HTTP 401 AUTH_REQUIRED"]
-        ]
+        id: "oma_catalog",
+        num: "01",
+        group: "oma",
+        label: "OMA · Catalog & Delivery",
+        title: "OMA Workstation · Catalog & ZAV Delivery",
+        bench: "Ref: Believe Backstage · FUGA Next · The Orchard",
+        desc: "Workstation light B2B con sidebar graphite OMA, switcher multi-tenant (Dischi Sotterranei · C-00007), stato DDEX ERN 4.3.2 & CISAC CWR v2.2 e lineage ZAV.",
+        html: "stitch/01_oma_catalog_delivery.html",
+        png: "stitch/01_oma_catalog_delivery.png",
+        dark: false
       },
       {
-        id: "auth_converged",
-        label: "2 · Autorizzato · Convergenza Full R3 + Delta R4 + Gateway",
-        userPill: { tone: "success", text: "Authenticated · rh.gui@oma.internal (C-00001)" },
-        banner: {
-          tone: "success",
-          title: "Base Master Verificata & Convergente (Full r3 + Delta r4)",
-          detail: "La copia partita da R1 e la copia partita da R3 convergono esattamente sullo stesso master WAV R3. Gateway Privato abilitato con soggetto verificato S-GUI-RH.",
-          cta: "Authorized"
-        },
-        cards: [
-          ["Firma Crittografica", "✓ Authentic", "Verified Online · Ed25519"],
-          ["Revisione (Locale / Disp.)", "r4 / r4", "Status: current"],
-          ["Compatibilità Base Master", "✓ Compatible", "Required Full: r3 · Local Base: r3"],
-          ["Gateway Privato", "✓ 200 OK", "PDF + Estratto verificati SHA-256"]
-        ],
-        art: { kind: "valid", title: "Synthetic Single R4", sub: "600×600 JPEG · Verified" },
-        rows: [
-          ["agreement_document · AGR-GUI-01 v1", "200 OK · Salvato atomicamente · SHA-256 verificato"],
-          ["statement_extract · 2026-06", "200 OK · Solo righe soggetto S-GUI-RH"],
-          ["Rollback per copia", "Attivo (r4 → r3 → r1) · Isolato da altre copie"]
-        ]
+        id: "oma_inspector",
+        num: "02",
+        group: "oma",
+        label: "OMA · ZAV Inspector & Vault",
+        title: "OMA Workstation · ZAV Package Inspector & Private Vault Gateway",
+        bench: "Ref: The Orchard Workstation · FUGA Next",
+        desc: "Distinzione netta tra Artwork Revoked e pacchetto autentico (Full R3 + Delta R4), CTA Emit Replacement Full, accesso operatore ?archive_access=1 e Private Gateway verificato SHA-256.",
+        html: "stitch/02_oma_zav_inspector_gateway.html",
+        png: "stitch/02_oma_zav_inspector_gateway.png",
+        dark: false
       },
       {
-        id: "denied_and_html_guard",
-        label: "3 · Diniego 403 & Protezione Risposta HTML 200",
-        userPill: { tone: "success", text: "Authenticated · rh.gui@oma.internal" },
-        banner: {
-          tone: "danger",
-          title: "Denied / Blocked · UNEXPECTED_HTML_RESPONSE / 403 ARCHIVE_ACCESS_DENIED",
-          detail: "Risposta HTML 200 priva di X-Payload-SHA256 respinta prima della sostituzione atomica: file PDF preesistente preservato byte-per-byte con 0 file temporanei. Accesso ?archive_access=1 negato all'avente diritto ordinario (403).",
-          cta: "File Preserved"
-        },
-        cards: [
-          ["Gateway HTTP 200 HTML", "✕ UNEXPECTED_HTML_RESPONSE", "File locale preservato intatto"],
-          ["Accesso Archivio Storico", "✕ 403 ARCHIVE_ACCESS_DENIED", "Riservato a Owner / Operator"],
-          ["File Temporanei Residui", "0", "Swap atomico os.replace() solo su OK"],
-          ["Credenziali su Disco", "0", "Sessione tenuta solo in RAM"]
-        ],
-        art: { kind: "valid", title: "Synthetic Single", sub: "Copertina non alterata" },
-        rows: [
-          ["existing_contract.pdf", "SHA-256 invariato dopo risposta HTML ostile e 403"],
-          ["GET /download?archive_access=1 (Rightsholder)", "HTTP 403 ARCHIVE_ACCESS_DENIED"],
-          ["GET /download?archive_access=1 (Operator)", "HTTP 200 · X-OMA-Historical-Archive: true + Audit"]
-        ]
+        id: "oma_rights",
+        num: "03",
+        group: "oma",
+        label: "OMA · Rights Chain & Splits",
+        title: "OMA Workstation · Catena del Diritto, Split & Dispute Escrow",
+        bench: "Ref: SIAE Portale Autori ed Editori · GEMA Online Portal",
+        desc: "Barre 100% stacked per Master, Publishing (Performing/Mechanical), SCF e Nuovo IMAIE, matrice deleghe territoriali con IPI/ISWC/ISRC e quarantena chirurgica 15% FR.",
+        html: "stitch/03_oma_rights_chain_splits.html",
+        png: "stitch/03_oma_rights_chain_splits.png",
+        dark: false
       },
       {
-        id: "artwork_revoked",
-        label: "4 · Copertina Revocata (Pacchetto Valido + Nota Full Sostitutivo)",
-        userPill: { tone: "warning", text: "Online / Offline Remembered" },
-        banner: {
-          tone: "warning",
-          title: "Artwork Revoked — Cover Suppressed (Package Remains Valid)",
-          detail: "Nuove consegne pubbliche e autenticate ordinarie fermate (403 ARTWORK_REVOKED_DISTRIBUTION_HALTED). Immagine soppressa localmente (ricordata anche offline: cached_from_oma). Per nuovi destinatari senza base, emettere un Full sostitutivo distribuibile.",
-          cta: "Fetch Replacement R6"
-        },
-        cards: [
-          ["Firma Crittografica", "✓ Authentic", "Archivio storico intatto"],
-          ["Stato Pacchetto", "Active (NOT Revoked)", "is_revoked = false"],
-          ["Stato Copertina", "ARTWORK REVOKED", "Source: cached_from_oma / oma_live"],
-          ["Base Full per Nuovi Utenti", "base_artwork_revoked", "Serve Full sostitutivo distribuibile"]
-        ],
-        art: { kind: "revoked", title: "Artwork Revoked", sub: "Suppressed locally · 0 JPEG rendered" },
-        rows: [
-          ["GET /api/zav/public/updates/.../2", "HTTP 403 ARTWORK_REVOKED_DISTRIBUTION_HALTED"],
-          ["GET /api/zav/packages/.../3/download", "HTTP 403 ARTWORK_REVOKED_DISTRIBUTION_HALTED"],
-          ["Sostituzioni R5 (senza cover) / R6 (nuova cover)", "Distribuibili e verificabili online & offline"]
-        ]
+        id: "oma_royalties",
+        num: "04",
+        group: "oma",
+        label: "OMA · Royalties & Statements",
+        title: "OMA Workstation · Royalties, Accounting & Beneficiary Extracts",
+        bench: "Ref: Believe Backstage Financials · GEMA My Royalties · SIAE",
+        desc: "Riconciliazione cent-exact (€0.00 variance), canali/territori, donut domini diritti e estratti conto isolati per singolo avente diritto via Private Gateway.",
+        html: "stitch/04_oma_royalties_statements.html",
+        png: "stitch/04_oma_royalties_statements.png",
+        dark: false
       },
       {
-        id: "package_revoked",
-        label: "5 · Pacchetto Revocato / Ritirato (is_revoked=true)",
-        userPill: { tone: "danger", text: "Package Withdrawn" },
-        banner: {
-          tone: "danger",
-          title: "PACKAGE REVOKED / WITHDRAWN",
-          detail: "L'intera revisione del pacchetto è stata revocata dal Global Admin OMA. Motivo: Administrative revocation. Nuovi aggiornamenti e accesso master bloccati.",
-          cta: "Revoked"
-        },
-        cards: [
-          ["Firma Crittografica", "✕ Revoked", "is_signature_valid = false"],
-          ["Revisione (Locale / Disp.)", "r3 / r3", "Status: revoked"],
-          ["Stato Pacchetto", "PACKAGE REVOKED", "package_revoked = true"],
-          ["Accesso Privato / Master", "Bloccato", "Chiavi di decifratura eliminate"]
-        ],
-        art: { kind: "revoked", title: "Package Revoked", sub: "Revision withdrawn by OMA" },
-        rows: [
-          ["stato snapshot", "state='revoked' · motivo registrato in ledger OMA"],
-          ["Download pubblico / autenticato", "Bloccato (HTTP 410 / 403)"]
-        ]
+        id: "zav_public",
+        num: "05",
+        group: "player",
+        label: "ZAV Player · Public Release",
+        title: "ZAV Player · Editorial Record-Sleeve (Public Release)",
+        bench: "Stitch Design System · Editorial Record-Sleeve",
+        desc: "Schermata base del tuo progetto Stitch originale (Omni Music Admin Redesign): copertina quadrata tattile, verifica OMA mint, transport audio persistente.",
+        html: "stitch/00_zav_player_public_release.html",
+        png: null,
+        dark: true
       },
       {
-        id: "offline_fallback",
-        label: "6 · Offline / Servizio OMA Non Raggiungibile",
-        userPill: { tone: "warning", text: "Offline · Local Verification" },
-        banner: {
-          tone: "warning",
-          title: "OMA Service Temporarily Unreachable (Offline Fallback)",
-          detail: "Verifica crittografica eseguita con le chiavi pubbliche Ed25519 fidate locali. Le revoche copertina già apprese restano applicate (cached_from_oma); il gateway privato segnala service_unreachable in modo controllato.",
-          cta: "Retry Online"
-        },
-        cards: [
-          ["Firma Crittografica", "✓ Authentic", "Verified Offline · trusted_keys.json"],
-          ["Revisione Locale", "r4 (overlay locale)", "Online check non disponibile"],
-          ["Compatibilità Base Master", "✓ Compatible", "Full r3 verificato in locale"],
-          ["Gateway Privato", "service_unreachable", "Zero crash · File locali protetti"]
-        ],
-        art: { kind: "valid", title: "Offline Verified Cover", sub: "Verificata SHA-256 dal container" },
-        rows: [
-          ["Verifica chiave pubblica", "trusted_keys.json (0 chiavi private nel bundle)"],
-          ["Stato per copia", "package_state/<pkg>/copies/<copy_key>/state.json"]
-        ]
+        id: "zav_auth",
+        num: "06",
+        group: "player",
+        label: "ZAV Player · Authorized Vault",
+        title: "ZAV Player · Authorized Rightsholder & Private Vault (R6 Replacement)",
+        bench: "Stitch Design System · Editorial Record-Sleeve",
+        desc: "Destinatario autenticato (sessione RAM-only): Full R3 + R6 convergenti, riproduzione Master 44.1 kHz, rollback r6→r3→r1 e Private Vault integrato senza clutter tecnico.",
+        html: "stitch/05_zav_player_authorized_vault.html",
+        png: "stitch/05_zav_player_authorized_vault.png",
+        dark: true
+      },
+      {
+        id: "zav_guest_revoked",
+        num: "07",
+        group: "player",
+        label: "ZAV Player · Guest & Cover Withdrawn",
+        title: "ZAV Player · Guest Auth-Required & Artwork Withdrawn",
+        bench: "Stitch Design System · Editorial Record-Sleeve",
+        desc: "Ospite su Delta R4 con copertina revocata soppressa localmente (cached_from_oma) e invito editoriale a firmare l'accesso OMA per sbloccare il Master Full R3.",
+        html: "stitch/06_zav_player_guest_artwork_revoked.html",
+        png: "stitch/06_zav_player_guest_artwork_revoked.png",
+        dark: true
       }
     ];
 
-    const tabs = document.getElementById("tabs");
-    const stage = document.getElementById("stage");
-    let current = STATES[0].id;
+    let activeIdx = 0;
+    let viewMode = "html";
 
-    function render() {
-      tabs.innerHTML = STATES.map((s) =>
-        '<button type="button" class="' + (s.id === current ? "active" : "") + '" data-id="' + s.id + '">' + s.label + "</button>"
-      ).join("");
-      tabs.querySelectorAll("button").forEach((b) => {
-        b.onclick = () => { current = b.dataset.id; render(); };
+    const tabsEl = document.getElementById("tabs");
+    const frameEl = document.getElementById("liveFrame");
+    const pngWrapEl = document.getElementById("pngWrap");
+    const pngImgEl = document.getElementById("pngImg");
+    const shellEl = document.getElementById("viewportShell");
+    const openLinkEl = document.getElementById("openStandalone");
+    const modeHtmlBtn = document.getElementById("modeHtml");
+    const modePngBtn = document.getElementById("modePng");
+
+    function buildTabs() {
+      tabsEl.innerHTML = "";
+      let prevGroup = null;
+      SCREENS.forEach((s, idx) => {
+        if (prevGroup && prevGroup !== s.group) {
+          const sep = document.createElement("span");
+          sep.className = "group-sep";
+          sep.setAttribute("aria-hidden", "true");
+          tabsEl.appendChild(sep);
+        }
+        prevGroup = s.group;
+        const btn = document.createElement("button");
+        btn.type = "button";
+        btn.className = "tab" + (s.group === "player" ? " player-tab" : "");
+        btn.dataset.screenId = s.id;
+        btn.innerHTML = `<span class="num">${s.num}</span><span>${s.label}</span>`;
+        btn.addEventListener("click", () => selectScreen(idx));
+        tabsEl.appendChild(btn);
       });
-      const st = STATES.find((s) => s.id === current) || STATES[0];
-      stage.innerHTML =
-        '<div class="mock-frame">' +
-          '<div class="mock-bar">' +
-            '<div><strong>oma.</strong> <span style="color:var(--muted);font-size:12px">ZAV Free Desktop Player · ' + st.label + '</span></div>' +
-            '<span class="pill ' + st.userPill.tone + '">' + st.userPill.text + '</span>' +
-          '</div>' +
-          '<div class="mock-body">' +
-            '<div class="banner ' + st.banner.tone + '">' +
-              '<div><strong>' + st.banner.title + '</strong><div>' + st.banner.detail + '</div></div>' +
-              '<span class="cta">' + st.banner.cta + '</span>' +
-            '</div>' +
-            '<div class="cards">' +
-              st.cards.map(([k, v, s]) => '<div class="card"><div class="k">' + k + '</div><div class="v">' + v + '</div><div class="s">' + s + '</div></div>').join("") +
-            '</div>' +
-            '<div class="stage">' +
-              '<div class="art ' + st.art.kind + '"><strong>' + st.art.title + '</strong><span style="font-size:12px;margin-top:6px;opacity:.9">' + st.art.sub + '</span></div>' +
-              '<div class="meta-list">' +
-                st.rows.map(([a, b]) => '<div class="meta-row"><strong>' + a + '</strong><span style="color:var(--ink-secondary)">' + b + '</span></div>').join("") +
-              '</div>' +
-            '</div>' +
-          '</div>' +
-        '</div>';
     }
-    render();
+
+    function renderView() {
+      const s = SCREENS[activeIdx];
+      document.getElementById("metaTitle").textContent = s.title;
+      document.getElementById("metaBench").textContent = s.bench;
+      document.getElementById("metaDesc").textContent = s.desc;
+      openLinkEl.href = s.html;
+      shellEl.classList.toggle("dark-bg", !!s.dark);
+
+      modePngBtn.disabled = !s.png;
+      modePngBtn.style.opacity = s.png ? "1" : "0.4";
+      if (viewMode === "png" && !s.png) viewMode = "html";
+
+      modeHtmlBtn.classList.toggle("active", viewMode === "html");
+      modePngBtn.classList.toggle("active", viewMode === "png");
+
+      if (viewMode === "html") {
+        frameEl.style.display = "block";
+        pngWrapEl.style.display = "none";
+        if (frameEl.getAttribute("src") !== s.html) {
+          frameEl.setAttribute("src", s.html);
+        }
+      } else {
+        frameEl.style.display = "none";
+        pngWrapEl.style.display = "block";
+        pngImgEl.src = s.png;
+        pngImgEl.alt = s.title;
+      }
+
+      document.querySelectorAll("#tabs button.tab").forEach((b, i) => {
+        b.classList.toggle("active", i === activeIdx);
+      });
+    }
+
+    function selectScreen(idx) {
+      activeIdx = (idx + SCREENS.length) % SCREENS.length;
+      renderView();
+    }
+
+    modeHtmlBtn.addEventListener("click", () => { viewMode = "html"; renderView(); });
+    modePngBtn.addEventListener("click", () => { if (SCREENS[activeIdx].png) { viewMode = "png"; renderView(); } });
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "ArrowRight") selectScreen(activeIdx + 1);
+      if (ev.key === "ArrowLeft") selectScreen(activeIdx - 1);
+    });
+
+    buildTabs();
+    renderView();
   </script>
 </body>
 </html>
