@@ -17,6 +17,7 @@ from typing import Any, Dict, Optional
 from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 PLAYER_SRC = Path(__file__).resolve().parent / "zav_player" / "zav_player.py"
+PLAYER_GUI_SRC = Path(__file__).resolve().parent / "zav_player" / "zav_player_gui.py"
 
 MACOS_INFO_PLIST = """<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -82,6 +83,7 @@ $Src = Split-Path -Parent $MyInvocation.MyCommand.Path
 $InstallDir = Join-Path $env:LOCALAPPDATA "OMA-ZAV-Player"
 New-Item -ItemType Directory -Force -Path $InstallDir | Out-Null
 Copy-Item -Force "$Src\\zav_player.py" "$InstallDir\\zav_player.py"
+Copy-Item -Force "$Src\\zav_player_gui.py" "$InstallDir\\zav_player_gui.py"
 Copy-Item -Force "$Src\\zav-player.bat" "$InstallDir\\zav-player.bat"
 Copy-Item -Force "$Src\\zav-player.ps1" "$InstallDir\\zav-player.ps1"
 Copy-Item -Force "$Src\\trusted_keys.json" "$InstallDir\\trusted_keys.json"
@@ -126,6 +128,7 @@ SHARE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/oma-zav-player"
 BIN_DIR="$HOME/.local/bin"
 mkdir -p "$SHARE_DIR" "$BIN_DIR" "${XDG_DATA_HOME:-$HOME/.local/share}/applications"
 cp "$SRC_DIR/zav_player.py" "$SHARE_DIR/zav_player.py"
+cp "$SRC_DIR/zav_player_gui.py" "$SHARE_DIR/zav_player_gui.py"
 cp "$SRC_DIR/trusted_keys.json" "$SHARE_DIR/trusted_keys.json"
 cp "$SRC_DIR/player_config.json" "$SHARE_DIR/player_config.json"
 cp "$SRC_DIR/zav-player.sh" "$BIN_DIR/zav-player"
@@ -174,6 +177,7 @@ def build_all_distributions(
     out = Path(output_dir)
     out.mkdir(parents=True, exist_ok=True)
     player_bytes = PLAYER_SRC.read_bytes()
+    player_gui_bytes = PLAYER_GUI_SRC.read_bytes()
     keys_bytes = _sanitize_public_keyring(public_keyring)
     config_bytes = json.dumps({"default_server_url": default_server_url}, indent=2).encode("utf-8")
 
@@ -185,6 +189,7 @@ def build_all_distributions(
         _add_zip_file(zf, "ZAV Player.app/Contents/Info.plist", MACOS_INFO_PLIST.encode("utf-8"))
         _add_zip_file(zf, "ZAV Player.app/Contents/MacOS/zav-player", MACOS_LAUNCHER.encode("utf-8"), executable=True)
         _add_zip_file(zf, "ZAV Player.app/Contents/Resources/zav_player.py", player_bytes, executable=True)
+        _add_zip_file(zf, "ZAV Player.app/Contents/Resources/zav_player_gui.py", player_gui_bytes, executable=True)
         _add_zip_file(zf, "ZAV Player.app/Contents/Resources/trusted_keys.json", keys_bytes)
         _add_zip_file(zf, "ZAV Player.app/Contents/Resources/player_config.json", config_bytes)
         _add_zip_file(zf, "Install-ZAV-Player-macOS.command", MACOS_INSTALLER.encode("utf-8"), executable=True)
@@ -199,6 +204,7 @@ def build_all_distributions(
     win_zip = out / "ZAV-Player-Windows.zip"
     with ZipFile(win_zip, "w") as zf:
         _add_zip_file(zf, "zav_player.py", player_bytes)
+        _add_zip_file(zf, "zav_player_gui.py", player_gui_bytes)
         _add_zip_file(zf, "zav-player.bat", WINDOWS_BAT.encode("utf-8"))
         _add_zip_file(zf, "zav-player.ps1", WINDOWS_PS1.encode("utf-8"))
         _add_zip_file(zf, "install-windows.ps1", WINDOWS_INSTALLER.encode("utf-8"))
@@ -216,6 +222,7 @@ def build_all_distributions(
     with tarfile.open(lin_tgz, "w:gz") as tf:
         for name, data, mode in (
             ("zav-player-linux/zav_player.py", player_bytes, 0o755),
+            ("zav-player-linux/zav_player_gui.py", player_gui_bytes, 0o755),
             ("zav-player-linux/zav-player.sh", LINUX_SH.encode("utf-8"), 0o755),
             ("zav-player-linux/zav-player.desktop", LINUX_DESKTOP.encode("utf-8"), 0o644),
             ("zav-player-linux/install-linux.sh", LINUX_INSTALLER.encode("utf-8"), 0o755),

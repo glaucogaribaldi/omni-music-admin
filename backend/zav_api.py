@@ -220,20 +220,10 @@ def serve_public_keys(handler):
     handler.send_json(ks.export_public_keyring())
 
 
-def serve_public_status(handler, conn: sqlite3.Connection, qs: dict):
-    """Public read-only package revision & revocation check for free desktop players."""
-    pkg_id = (qs.get("package_id", [""])[0] or "").strip()
-    if not pkg_id:
-        handler.send_json({"error": "package_id query parameter is required"}, 400)
-        return
-    try:
-        client_rev = int(qs.get("client_revision", ["1"])[0])
-    except ValueError:
-        handler.send_json({"error": "client_revision must be an integer"}, 400)
-        return
+def _build_public_package_status(conn: sqlite3.Connection, pkg_id: str, client_rev: int) -> Dict[str, Any]:
+    """Compute canonical public revision, base-Full compatibility, and revocation state."""
     if not _has_table(conn, "package_snapshots"):
-        handler.send_json({"status": "unknown_package", "package_id": pkg_id})
-        return
+        return {"status": "unknown_package", "package_id": pkg_id}
     revs = _rows(
         conn.execute(
             """SELECT s.package_id, s.cliente_id, s.revision, s.state, s.package_sha256, s.manifest_sha256,
@@ -245,18 +235,17 @@ def serve_public_status(handler, conn: sqlite3.Connection, qs: dict):
         ).fetchall()
     )
     if not revs:
-        handler.send_json({"status": "unknown_package", "package_id": pkg_id})
-        return
+        return {"status": "unknown_package", "package_id": pkg_id}
     released_revs = [r for r in revs if r["state"] == "released"]
     latest_row = released_revs[-1] if released_revs else revs[-1]
     latest_rev = int(latest_row["revision"])
     target_row = next((r for r in revs if int(r["revision"]) == client_rev), None)
     if not target_row:
-        handler.send_json({"status": "unknown_package", "package_id": pkg_id, "client_revision": client_rev})
-        return
+        return {"status": "unknown_package", "package_id": pkg_id, "client_revision": client_rev}
     is_revoked = target_row["state"] != "released"
     has_update = (latest_rev > client_rev) and not is_revoked and latest_row["state"] == "released"
     pkg_type = latest_row.get("package_type") or "light"
+    target_pkg_type = target_row.get("package_type") or "light"
 
     def _parse_manifest_json(row_obj):
         raw_mj = row_obj.get("public_manifest_json")
@@ -297,6 +286,7 @@ def serve_public_status(handler, conn: sqlite3.Connection, qs: dict):
 
     # R7-4: Halt BOTH new public AND ordinary authenticated deliveries of any revision embedding revoked artwork!
     dist_halted_artwork = bool(latest_art_rev["has_embedded_revoked_artwork"])
+    target_dist_halted_artwork = bool(target_art_rev["has_embedded_revoked_artwork"])
     public_dl = (
         f"/api/zav/public/updates/{urllib.parse.quote(pkg_id)}/{latest_rev}"
         if (pkg_type in ("light", "delta") and not dist_halted_artwork)
@@ -307,14 +297,20 @@ def serve_public_status(handler, conn: sqlite3.Connection, qs: dict):
         if dist_halted_artwork
         else f"/api/zav/packages/{urllib.parse.quote(pkg_id)}/{latest_rev}/download"
     )
+    target_auth_dl = (
+        None
+        if (is_revoked or target_dist_halted_artwork)
+        else f"/api/zav/packages/{urllib.parse.quote(pkg_id)}/{client_rev}/download"
+    )
     req_full_dl = (
         f"/api/zav/packages/{urllib.parse.quote(pkg_id)}/{int(req_full_row['revision'])}/download"
         if (req_full_row and not req_full_art_rev["has_embedded_revoked_artwork"])
         else None
     )
-    handler.send_json({
+    return {
         "package_id": pkg_id,
         "client_revision": client_rev,
+        "package_type": target_pkg_type,
         "latest_revision": latest_rev,
         "latest_package_type": pkg_type,
         "latest_package_sha256": latest_row["package_sha256"],
@@ -327,8 +323,11 @@ def serve_public_status(handler, conn: sqlite3.Connection, qs: dict):
         "public_update_url": public_dl,
         "public_distribution_blocked_reason": "ARTWORK_REVOKED" if dist_halted_artwork else None,
         "ordinary_distribution_blocked_reason": "ARTWORK_REVOKED" if dist_halted_artwork else None,
+        "target_distribution_blocked_reason": "ARTWORK_REVOKED" if target_dist_halted_artwork else ("REVOKED" if is_revoked else None),
         "authenticated_download_url": auth_dl,
+        "target_authenticated_download_url": target_auth_dl,
         "historical_archive_download_url": f"/api/zav/packages/{urllib.parse.quote(pkg_id)}/{latest_rev}/download?archive_access=1",
+        "target_historical_archive_download_url": f"/api/zav/packages/{urllib.parse.quote(pkg_id)}/{client_rev}/download?archive_access=1",
         "has_update": has_update,
         "is_revoked": is_revoked,
         "package_revoked": is_revoked,
@@ -339,7 +338,21 @@ def serve_public_status(handler, conn: sqlite3.Connection, qs: dict):
         "revoked_artwork_release_ids": target_art_rev["revoked_release_ids"],
         "revocation_reason": target_row.get("revocation_reason"),
         "status": "revoked" if is_revoked else ("update_available" if has_update else "current"),
-    })
+    }
+
+
+def serve_public_status(handler, conn: sqlite3.Connection, qs: dict):
+    """Public read-only package revision & revocation check for free desktop players."""
+    pkg_id = (qs.get("package_id", [""])[0] or "").strip()
+    if not pkg_id:
+        handler.send_json({"error": "package_id query parameter is required"}, 400)
+        return
+    try:
+        client_rev = int(qs.get("client_revision", ["1"])[0])
+    except ValueError:
+        handler.send_json({"error": "client_revision must be an integer"}, 400)
+        return
+    handler.send_json(_build_public_package_status(conn, pkg_id, client_rev))
 
 
 def serve_public_update(handler, conn: sqlite3.Connection, path: str):
@@ -426,15 +439,72 @@ def verify_public_copy(handler, conn, digest):
         handler.send_json({"error": "Envelope requires reissue"}, 409)
         return
     manifest = check["manifest"]
-    latest = conn.execute("SELECT max(revision) FROM package_snapshots WHERE package_id=?",
-                          (row["package_id"],)).fetchone()[0]
+    status_info = _build_public_package_status(conn, row["package_id"], int(row["revision"]))
     revoked = row["state"] != "released"
-    fields = ("profile","issuer","issued_at","package_id","revision","releases","recordings","works")
-    handler.send_json(dict(package_id=row["package_id"], revision=row["revision"], latest_revision=latest,
-                           has_update=not revoked and latest > row["revision"], is_revoked=revoked,
-                           is_signature_valid=not revoked, key_id=check["key_id"],
-                           diagnostics="Revision withdrawn" if revoked else check["diagnostics"],
-                           public_manifest={k:manifest[k] for k in fields if k in manifest}))
+    target_pkg_type = status_info.get("package_type") or (manifest.get("profile") or "light")
+    req_full_rev = status_info.get("required_base_full_revision")
+    req_full_sha = status_info.get("required_base_full_sha256")
+    req_full_art_rev = bool(status_info.get("required_base_full_artwork_revoked"))
+
+    if target_pkg_type == "full":
+        if req_full_rev is None or (int(req_full_rev) == int(row["revision"]) and (not req_full_sha or req_full_sha == digest)):
+            master_base_compatible = True
+            master_base_status = "compatible"
+        elif req_full_art_rev:
+            master_base_compatible = False
+            master_base_status = "base_artwork_revoked"
+        else:
+            master_base_compatible = False
+            master_base_status = "auth_required"
+    elif target_pkg_type == "delta":
+        signed_rbf = manifest.get("required_base_full")
+        if req_full_art_rev:
+            master_base_compatible = False
+            master_base_status = "base_artwork_revoked"
+        elif isinstance(signed_rbf, dict) or req_full_rev is not None:
+            master_base_compatible = False
+            master_base_status = "auth_required"
+        else:
+            master_base_compatible = False
+            master_base_status = "unconfirmed"
+    else:
+        master_base_compatible = False
+        master_base_status = "light_metadata_only"
+
+    fields = (
+        "profile",
+        "issuer",
+        "issued_at",
+        "package_id",
+        "revision",
+        "releases",
+        "recordings",
+        "works",
+        "credits",
+        "authorized_covers",
+        "covers",
+        "dsp_links",
+        "required_base_full",
+    )
+    resp = dict(status_info)
+    # Public copy verification must never expose internal administrative revocation notes
+    resp.pop("revocation_reason", None)
+    resp.update(
+        package_id=row["package_id"],
+        revision=int(row["revision"]),
+        package_sha256=digest,
+        latest_revision=status_info.get("latest_revision", int(row["revision"])),
+        has_update=bool(status_info.get("has_update", False)),
+        is_revoked=revoked,
+        package_revoked=revoked,
+        is_signature_valid=not revoked,
+        key_id=check["key_id"],
+        master_base_compatible=master_base_compatible,
+        master_base_status=master_base_status,
+        diagnostics="Revision withdrawn" if revoked else check["diagnostics"],
+        public_manifest={k: manifest[k] for k in fields if k in manifest},
+    )
+    handler.send_json(resp)
 
 
 def _rows(cursor_rows):

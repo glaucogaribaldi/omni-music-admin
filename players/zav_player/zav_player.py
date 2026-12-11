@@ -1491,6 +1491,13 @@ def open_or_update_package(
         history = list((saved_state or {}).get("history") or [])
         if not history:
             history.append(_build_initial_full_history_entry(prev_snap, pkg_dir, cur_b_rev, cur_b_sha))
+        # Remove any stale pre-upgrade delta entry for delta_rev (e.g. guest public-only R4)
+        # before recording the newly retrieved required Full base and compatible Delta, so
+        # rollback history stays strictly monotonic (e.g. R1 -> R3 -> R4).
+        history = [
+            h for h in history
+            if not (h.get("kind") == "delta" and int(h.get("revision") or -1) == delta_rev)
+        ]
         if not any(h.get("kind") in ("base_full", "full") and int(h.get("revision") or -1) == req_rev for h in history):
             history.append({
                 "revision": req_rev,
@@ -1511,10 +1518,7 @@ def open_or_update_package(
             "base_full_sha256": new_full_sha,
             "required_base_full": req_rbf,
         }
-        if history and history[-1].get("kind") == "delta" and int(history[-1].get("revision") or -1) == delta_rev:
-            history[-1] = delta_entry
-        else:
-            history.append(delta_entry)
+        history.append(delta_entry)
 
         active_base_path = target_full_dest
         active_path = target_full_dest
@@ -2369,6 +2373,13 @@ def main(argv=None) -> int:
     p_pr.add_argument("--subject", default=None)
     p_pr.add_argument("--output", type=Path, default=None)
 
+    p_gui = sub.add_parser("gui", help="Launch local loopback graphical interface for ZAV Player")
+    p_gui.add_argument("file", nargs="?", type=Path, default=None)
+    p_gui.add_argument("--server", default=None)
+    p_gui.add_argument("--offline", action="store_true")
+    p_gui.add_argument("--port", type=int, default=0)
+    p_gui.add_argument("--no-browser", action="store_true")
+
     args = parser.parse_args(argv)
     keys_path = args.keys or (args.storage_dir / "trusted_keys.json")
     # Also check bundled trusted_keys.json next to executable/script if user storage has none
@@ -2423,6 +2434,24 @@ def main(argv=None) -> int:
             domain=args.domain,
             subject_id=args.subject,
             output_file=args.output,
+        )
+    elif args.cmd == "gui":
+        import importlib.util
+        gui_mod_path = Path(__file__).resolve().parent / "zav_player_gui.py"
+        spec = importlib.util.spec_from_file_location("zav_player_gui", gui_mod_path)
+        if not spec or not spec.loader:
+            raise RuntimeError(f"Unable to load GUI module from {gui_mod_path}")
+        gui_mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(gui_mod)
+        srv = "" if args.offline else ((args.server or player_cfg.get("default_server_url") or "").strip())
+        return gui_mod.launch_gui(
+            storage_dir=args.storage_dir,
+            keys_path=keys_path,
+            default_server_url=srv,
+            initial_file=args.file,
+            port=args.port,
+            open_browser=not args.no_browser,
+            offline=args.offline,
         )
     else:
         return 2

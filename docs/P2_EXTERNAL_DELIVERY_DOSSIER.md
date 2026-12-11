@@ -213,4 +213,36 @@ A seguito della terza controverifica di Astra su PR #4 (`#issuecomment-755734866
 | Blocco | Rilievo Astra Chiuso | Commit su `incubator/zav-agent-kit` | Suite Dedicata |
 |---:|---|---|---|
 | **1** | **Separazione tempo di autorizzazione (orologio UTC server) e periodo contabile + zero connessioni SQLite non chiuse:** rimosso `on_date` lato client dagli endpoint di autorizzazione (`/api/zav/private/read`, `/api/zav/delegations`); introdotto `get_server_utc_now()` come unica fonte temporale per validità mandato, rappresentanza, permessi master ed eccezioni operatore; filtro storico `periodo` applicato solo ai dati richiesti dopo l'autorizzazione attiva; un mandato scaduto non può più leggere un rendiconto storico nemmeno con `?on_date=...` spoofed; chiuse tutte le connessioni `sqlite3.connect` nei test con `contextlib.closing` (`UNCLOSED_DB_COUNT=0`) | `610607d` | `tests/test_audit_r3_step1_server_clock_auth.py` |
-| **2** | **Vincolo controparte sull'import (`zav_tenant_identities` + `zav_import_delegations`, Schema v14):** introdotto legame server-side attestato dal Global Admin tra tenant ricevente e DPID ufficiale (con unicità attiva sul DPID) più delega esplicita temporizzata e revocabile (`grant_import_delegation`/`revoke_import_delegation`); `import_zav_package_roundtrip` verifica il DPID attestato nel pacchetto firmato PRIMA di qualsiasi validazione o scrittura su DB (`403 RECIPIENT_TENANT_MISMATCH`, zero scritture negli altri cataloghi); verificato scenario con mittente + due distinti partner validi (uno solo destinatario) + delegato temporaneo con scadenza UTC server e revoca | *(commit corrente)* | `tests/test_audit_r3_step2_recipient_binding.py` |
+| **2** | **Vincolo controparte sull'import (`zav_tenant_identities` + `zav_import_delegations`, Schema v14):** introdotto legame server-side attestato dal Global Admin tra tenant ricevente e DPID ufficiale (con unicità attiva sul DPID) più delega esplicita temporizzata e revocabile (`grant_import_delegation`/`revoke_import_delegation`); `import_zav_package_roundtrip` verifica il DPID attestato nel pacchetto firmato PRIMA di qualsiasi validazione o scrittura su DB (`403 RECIPIENT_TENANT_MISMATCH`, zero scritture negli altri cataloghi); verificato scenario con mittente + due distinti partner validi (uno solo destinatario) + delegato temporaneo con scadenza UTC server e revoca | `4b09891` | `tests/test_audit_r3_step2_recipient_binding.py` |
+
+---
+
+## 10. Chiusura Controverifiche Indipendenti Astra R4–R7 & Nota Operativa Copertine Revocate (10–11 dicembre 2026)
+
+I cicli di controverifica Astra R4, R5, R6 e R7 su PR #4 (chiusi positivamente da Astra in `#issuecomment-7614129637` su commit `da2ff6db63f40e40d03e0edbabd8c6ac0733810d`) hanno consolidato le garanzie di integrità del player cross-platform e del backend (verificate sia su macOS da Astra sia su VM isolata Windows Server 2025 `OMA-WIN-R7-20261210-DA2FF6D`, **160/160 test OK**, `UNCLOSED_DB_COUNT=0`):
+
+| Round | Rilievi Chiusi | Commit | Suite & Evidenza |
+|---|---|---|---|
+| **R4** | `player_config.json` bundlato e copiato dagli installer per doppio clic / ShellExecute senza `--server` | `d771cfba` | `tests/test_audit_r4_windows_player_config.py` |
+| **R5** | Aggiornamenti Full autenticati, copertine verificate offline nei container Full/Light/Delta, gestione controllata `service_unreachable` sul gateway `private-read` | `1a8a8895` | `tests/test_audit_r5_full_update_offline_covers_network.py` + `OMA-WIN-R5-20261210-1A8A889-FINAL` |
+| **R6** | Protezione atomica `private-read --output`, rollback lossless `Full R1 → Delta R2 → Full R3 → R2 → R1` scrivibile/RO, recupero pulito da interruzioni/503/416, ciclo vita revoca copertine distinto dal ritiro pacchetto | `d25b4f8c` | `tests/test_audit_r6_file_safety_rollback_interrupt_cover_revoke.py` + `OMA-WIN-R6-20261210-D25B4F8` |
+| **R7** | Vincolo firmato `required_base_full` (Delta ↔ Full base), rifiuto rigoroso HTML/missing-digest/empty/partial/JSON in `private-read --output`, isolamento stato per-copia (`copies/<copy_key>/`), stop consegne autenticate ordinarie su artwork revocato + accesso archivio `?archive_access=1` solo per operatore con audit + persistenza locale offline della revoca (`revocations.json`) + compatibilità Python ≤ 3.12 | `da2ff6db` | `tests/test_audit_r7_base_binding_gateway_isolation_cover_revoke.py` + `OMA-WIN-R7-20261210-DA2FF6D` |
+
+### Nota Operativa Obbligatoria · Delta Sostitutivo su Base Full con Copertina Revocata
+
+> **Regola operativa per gli operatori di catalogo OMA:**
+> Quando una copertina incorporata in una revisione Full (es. `Full R3`) viene revocata (`revoke_artwork`), le nuove consegne pubbliche e autenticate ordinarie di `Full R3` vengono bloccate (`403 ARTWORK_REVOKED_DISTRIBUTION_HALTED`), mentre l'archivio storico firmato resta intatto.
+> Se successivamente viene emesso un **Delta sostitutivo** (senza copertina oppure con una nuova copertina autorizzata) che dipende ancora da `Full R3` come `required_base_full`:
+> 1. **Destinatari che possiedono già la base `Full R3`** possono continuare a utilizzarla localmente combinata al Delta sostitutivo (con soppressione della vecchia copertina revocata).
+> 2. **Nuovi destinatari autorizzati privi della base `Full R3`** non possono scaricare ordinariamente `Full R3` a causa del blocco della vecchia copertina (`required_base_full_artwork_revoked=true`): per consegnare il master ai nuovi destinatari l'operatore **deve emettere un nuovo Full sostitutivo distribuibile** (privo della copertina revocata o con nuova copertina autorizzata).
+
+---
+
+## 11. Integrazione GUI, Proposta Visiva Mockup ZAV e Collaudo End-to-End (Passaggio Post-R7)
+
+In esecuzione del passaggio successivo consigliato da Astra (`#issuecomment-7614129637`):
+
+- **Proposta visiva da approvare (mockup interattivo degli stati motore):** [`docs/mockups/zav_gui_mockup_proposal.html`](mockups/zav_gui_mockup_proposal.html) — presenta i 6 stati chiave del flusso destinatario (Ospite con base Full `auth_required`, Autorizzato convergente + Gateway Privato, Diniego `403` + protezione HTML 200, Copertina revocata con nota Full sostitutivo, Pacchetto ritirato, Offline / Service Unreachable).
+- **GUI Desktop del Free ZAV Player:** `players/zav_player/zav_player_gui.py` (comando `zav_player.py gui [file]`, bundlato in macOS, Windows e Linux tramite `players/build_players.py`, vincolato esclusivamente a `127.0.0.1` con token CSRF per sessione, credenziali OMA tenute solo in RAM, zero dipendenze GUI terze, nessuna chiave privata nel bundle).
+- **Workstation Web OMA (`frontend/app.js` + `backend/zav_api.py`):** pannello `ZAV Packages → Workstation decoder` e modale `Unified Private Online Read Gateway` collegati direttamente allo stato completo del motore (`verify_public_copy` allineato a `_build_public_package_status`), con visualizzazione esplicita di compatibilità base master, revisione locale/disponibile, autenticazione, diniego (`401`/`403`), revoca pacchetto vs revoca copertina, accesso archivio operatore (`?archive_access=1`) e validazione Content-Type/SHA-256 sul gateway.
+- **Collaudo end-to-end automatizzato su fixture sintetiche (incluso browser reale headless Chrome):** `tests/test_audit_r8_gui_integration_and_e2e.py`.

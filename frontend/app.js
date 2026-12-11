@@ -1376,27 +1376,30 @@ function renderWorkstationDecoderPanel() {
   const box = $('contextSummary');
   box.hidden = false;
   box.innerHTML =
-    '<section class="panel" style="padding:22px 24px">' +
-      '<h2 style="margin:0 0 6px;font-family:\'Instrument Serif\',serif;font-size:28px;font-weight:400">ZAV Workstation Decoder & Signature Verifier</h2>' +
-      '<p class="note" style="margin:0 0 16px">Inspect any local <code>.zav</code>, <code>.zavlight</code> or <code>.zavdelta</code> file (or verify an issued package ID) against OMA live Ed25519 keys and revocation ledger.</p>' +
+    '<section class="panel" style="padding:22px 24px" data-testid="workstation-decoder-panel">' +
+      '<h2 style="margin:0 0 6px;font-family:\'Instrument Serif\',serif;font-size:28px;font-weight:400">ZAV Workstation Decoder &amp; Recipient Verifier</h2>' +
+      '<p class="note" style="margin:0 0 16px">Inspect any local <code>.zav</code>, <code>.zavlight</code> or <code>.zavdelta</code> file (or check an issued package ID &amp; revision) against OMA live Ed25519 keys, master-base compatibility, and package/artwork revocation state.</p>' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px">' +
         '<form id="decodeFileForm" class="receipt-box" style="margin:0">' +
-          '<strong style="display:block;margin-bottom:8px">1. Decode Local Container File</strong>' +
+          '<strong style="display:block;margin-bottom:8px">1. Decode Local Container File (Public SHA-256 Verify)</strong>' +
           '<label class="picker">📂 Select .zav / .zavlight / .zavdelta<input type="file" id="zavFileInput" accept=".zav,.zavlight,.zavdelta,.zip"></label>' +
           '<p class="note" id="selectedZavFileName" style="margin:8px 0">No file selected.</p>' +
-          '<button type="submit" class="primary">Verify & Open Container</button>' +
+          '<button type="submit" class="primary" id="decodeFileSubmitBtn">Verify &amp; Open Container</button>' +
         '</form>' +
         '<form id="decodeIdForm" class="receipt-box" style="margin:0">' +
-          '<strong style="display:block;margin-bottom:8px">2. Verify Issued Package by ID</strong>' +
+          '<strong style="display:block;margin-bottom:8px">2. Check Issued Package Status / Decode by ID</strong>' +
           '<div class="fields">' +
-            '<label>Package ID<input name="package_id" required placeholder="ZAV-C-00001-..."></label>' +
-            '<label style="max-width:95px">Revision<input name="revision" type="number" min="1" value="1" required></label>' +
+            '<label>Package ID<input name="package_id" id="decodePkgIdInput" required placeholder="ZAV-C-00001-..."></label>' +
+            '<label style="max-width:95px">Revision<input name="revision" id="decodePkgRevInput" type="number" min="1" value="1" required></label>' +
           '</div>' +
-          '<button type="submit" style="margin-top:8px">Check Live Status & Decode</button>' +
+          '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' +
+            '<button type="submit" id="decodeIdSubmitBtn" class="primary">Check Live Status &amp; Decode</button>' +
+            '<button type="button" id="decodePublicStatusBtn">Public Status Only (Guest)</button>' +
+          '</div>' +
         '</form>' +
       '</div>' +
-      '<output id="decoderOut" style="margin-top:14px"></output>' +
-      '<div id="decoderResult"></div>' +
+      '<output id="decoderOut" data-testid="decoder-out" style="margin-top:14px"></output>' +
+      '<div id="decoderResult" data-testid="decoder-result"></div>' +
     '</section>';
 
   let pickedFile = null;
@@ -1408,14 +1411,74 @@ function renderWorkstationDecoderPanel() {
 
   const renderDecoded = (ins) => {
     const pm = ins.public_manifest || {};
+    const revLocal = ins.revision ?? ins.client_revision ?? '?';
+    const revLatest = ins.latest_revision ?? revLocal;
+    const isPkgRevoked = Boolean(ins.is_revoked || ins.package_revoked);
+    const isArtRevoked = Boolean(ins.artwork_revoked || ins.latest_artwork_revoked);
+    const reqFullRev = ins.required_base_full_revision;
+    const reqFullArtRev = Boolean(ins.required_base_full_artwork_revoked);
+    const mbStatus = ins.master_base_status || (ins.master_base_compatible ? 'compatible' : (reqFullArtRev ? 'base_artwork_revoked' : (reqFullRev ? 'auth_required' : 'light_metadata_only')));
+    const banners = [];
+
+    if (ins.status === 'unknown_package') {
+      banners.push('<div class="receipt-box" data-testid="wd-banner-unknown" style="border-color:var(--danger);color:#ffd4d1"><strong>Unrecognized Package / Revision</strong> · Package not found in OMA authoritative registry (never treated as verified).</div>');
+    }
+    if (isPkgRevoked) {
+      banners.push('<div class="receipt-box" data-testid="wd-banner-package-revoked" style="border-color:var(--danger);background:rgba(229,83,75,.14);color:#ffd4d1"><strong>PACKAGE REVOKED / WITHDRAWN</strong> · ' + esc(ins.revocation_reason || 'Administrative revocation') + '</div>');
+    }
+    if (isArtRevoked) {
+      banners.push('<div class="receipt-box" data-testid="wd-banner-artwork-revoked" style="border-color:var(--amber);background:rgba(233,169,99,.14);color:#ffe6c4"><strong>ARTWORK REVOKED · Distribution Halted (Package Metadata Remains Valid)</strong> · Ordinary public and authenticated downloads of revisions embedding revoked cover art are halted (<code>403 ARTWORK_REVOKED_DISTRIBUTION_HALTED</code>). Revoked cover rendering is suppressed.</div>');
+    }
+    if (mbStatus === 'base_artwork_revoked' || reqFullArtRev) {
+      banners.push('<div class="receipt-box" data-testid="wd-banner-base-artwork-revoked" style="border-color:var(--danger);background:rgba(229,83,75,.12);color:#ffd4d1"><strong>Required Full Base (r' + esc(reqFullRev) + ') Has Revoked Artwork</strong> · Existing holders of that Full base can continue using it; new authorized recipients without the base require a distributable replacement Full revision.</div>');
+    } else if (mbStatus === 'auth_required') {
+      banners.push('<div class="receipt-box" data-testid="wd-banner-auth-required" style="border-color:var(--amber);background:rgba(233,169,99,.12);color:#ffe6c4"><strong>Master Base Authentication Required (Full r' + esc(reqFullRev || revLatest) + ')</strong> · Public metadata is visible; sign in as an authorized rightsholder to retrieve the required Full master container.' + (!activeToken ? ' <button type="button" class="primary" id="wdSignInCta" style="margin-left:10px;padding:4px 10px;font-size:12px">Sign In</button>' : '') + '</div>');
+    }
+
+    const actions = [];
+    if (ins.public_update_url && ins.has_update && !isPkgRevoked) {
+      actions.push('<button type="button" id="wdPublicUpdateBtn" data-testid="wd-public-update-btn">⬇ Download Public Update (r' + esc(revLatest) + ')</button>');
+    }
+    const authDlUrl = ins.target_authenticated_download_url || ins.authenticated_download_url || ('/api/zav/packages/' + encodeURIComponent(ins.package_id || '') + '/' + encodeURIComponent(revLocal) + '/download');
+    if (ins.package_id && !isPkgRevoked) {
+      actions.push('<button type="button" class="primary" id="wdAuthDownloadBtn" data-testid="wd-auth-download-btn">🔐 Download Authenticated Copy (r' + esc(revLocal) + ')</button>');
+    }
+    const archDlUrl = ins.target_historical_archive_download_url || ins.historical_archive_download_url;
+    if (archDlUrl && ins.package_id) {
+      actions.push('<button type="button" id="wdArchiveDownloadBtn" data-testid="wd-archive-download-btn">🏛 Operator Historical Archive (?archive_access=1)</button>');
+    }
+    if (ins.package_id) {
+      actions.push('<button type="button" id="wdPrivateReadBtn" data-testid="wd-private-read-btn">🔑 Open Private Gateway</button>');
+    }
+
+    const coversList = pm.authorized_covers || pm.covers || [];
+    const revCovIds = new Set(ins.revoked_artwork_file_ids || []);
+    const revCovShas = new Set(ins.revoked_artwork_sha256s || []);
+    const coversHtml = coversList.length
+      ? listing('Public Sheet · Covers (' + coversList.length + ')', coversList, (c) => {
+          const cRev = isArtRevoked || revCovIds.has(c.file_id) || revCovShas.has(c.sha256);
+          return '<div><strong>' + esc(c.entity_id || c.release_id || 'Release') + '</strong> · ' + esc(c.file_id || '') + ' · SHA <span class="pill-code">' + esc(String(c.sha256 || '').slice(0, 16)) + '</span></div>' +
+            '<span class="pill" data-tone="' + (cRev ? 'danger' : 'success') + '" data-testid="wd-cover-pill">' + (cRev ? 'Revoked · Suppressed' : 'Authorized') + '</span>';
+        })
+      : '';
+
     $('decoderResult').innerHTML =
+      banners.join('') +
       '<div class="summary-cards" style="margin:14px 0">' +
-        '<div class="summary-card"><span>Cryptographic Signature</span><strong>' + (ins.is_signature_valid ? '✓ Authentic' : '✕ Invalid / Revoked') + '</strong></div>' +
-        '<div class="summary-card"><span>Package & Revision</span><strong>' + esc(ins.package_id) + ' · r' + esc(ins.revision) + '</strong></div>' +
-        '<div class="summary-card"><span>Online Sync State</span><strong>' + (ins.is_revoked ? 'REVOKED' : (ins.has_update ? ('Update → r' + esc(ins.latest_revision)) : 'Current')) + '</strong></div>' +
-        '<div class="summary-card"><span>Profile & Key</span><strong>' + esc(pm.profile || 'zav') + '</strong></div>' +
+        '<div class="summary-card" data-testid="wd-card-signature"><span>Cryptographic Signature</span><strong>' + (ins.status === 'unknown_package' ? '✕ Unknown' : (ins.is_signature_valid === false || isPkgRevoked ? '✕ Invalid / Revoked' : '✓ Authentic')) + '</strong></div>' +
+        '<div class="summary-card" data-testid="wd-card-revision"><span>Revision (Local / Available)</span><strong>r' + esc(revLocal) + ' / r' + esc(revLatest) + '</strong></div>' +
+        '<div class="summary-card" data-testid="wd-card-master-base"><span>Master Base Compatibility</span><strong>' + (ins.master_base_compatible ? '✓ Compatible' : esc(mbStatus)) + (reqFullRev ? (' (Full r' + esc(reqFullRev) + ')') : '') + '</strong></div>' +
+        '<div class="summary-card" data-testid="wd-card-state"><span>Distribution &amp; Artwork</span><strong>' + (isPkgRevoked ? 'PACKAGE REVOKED' : (isArtRevoked ? 'ARTWORK REVOKED' : (ins.has_update ? ('Update → r' + esc(revLatest)) : 'Current'))) + '</strong></div>' +
       '</div>' +
-      '<div class="receipt-box"><strong>Diagnostics:</strong> ' + esc(ins.diagnostics) + ' · <strong>Key ID:</strong> <span class="pill-code">' + esc(ins.key_id) + '</span></div>' +
+      '<div class="receipt-box" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">' +
+        actions.join('') +
+        '<output id="wdActionStatus" data-testid="wd-action-status" style="margin:0 0 0 8px;font-size:12.5px"></output>' +
+      '</div>' +
+      '<div class="receipt-box"><strong>Diagnostics:</strong> ' + esc(ins.diagnostics || ins.status || 'Verified') +
+        (ins.key_id ? (' · <strong>Key ID:</strong> <span class="pill-code">' + esc(ins.key_id) + '</span>') : '') +
+        (ins.required_base_full_sha256 ? (' · <strong>Required Full SHA:</strong> <span class="pill-code">' + esc(String(ins.required_base_full_sha256).slice(0, 16)) + '…</span>') : '') +
+      '</div>' +
+      coversHtml +
       listing('Public Sheet · Releases (' + (pm.releases || []).length + ')', pm.releases || [], (rel) =>
         '<div><strong>' + esc(rel.titolo) + '</strong> · <span class="pill-code">' + esc(rel.uscita_id) + '</span> · UPC ' + esc(rel.upc_ean || '—') + '</div>' +
         '<span class="pill">' + esc(rel.formato || 'Release') + ' · ' + esc(rel.data_uscita || '') + '</span>'
@@ -1427,7 +1490,58 @@ function renderWorkstationDecoderPanel() {
       listing('Public Sheet · Works (' + (pm.works || []).length + ')', pm.works || [], (w) =>
         '<div><strong>' + esc(w.titolo) + '</strong> · <span class="pill-code">' + esc(w.opera_id) + '</span></div>' +
         '<span class="pill">' + (w.iswc ? ('ISWC ' + esc(w.iswc)) : 'Awaiting ISWC') + '</span>'
-      );
+      ) +
+      ((pm.credits || []).length ? listing('Public Sheet · Credits (' + pm.credits.length + ')', pm.credits, (cr) =>
+        '<div><strong>' + esc(cr.role || 'Credit') + '</strong> · ' + esc(cr.name || cr.soggetto_id || '') + '</div><span class="pill-code">' + esc(cr.entity_id || '') + '</span>'
+      ) : '') +
+      ((pm.dsp_links || []).length ? listing('Public Sheet · DSP Links (' + pm.dsp_links.length + ')', pm.dsp_links, (dl) =>
+        '<div><strong>' + esc(dl.platform || 'DSP') + '</strong> · ' + esc(dl.url || '') + '</div><span class="pill-code">' + esc(dl.release_id || '') + '</span>'
+      ) : '');
+
+    if ($('wdSignInCta')) {
+      $('wdSignInCta').onclick = () => openLoginModal();
+    }
+    const runCheckedDownload = async (endpoint, fallbackName, label) => {
+      const stOut = $('wdActionStatus');
+      stOut.textContent = 'Requesting ' + label + '…';
+      try {
+        const res = await fetch(getEndpointUrl(endpoint), { headers: getAuthHeaders() });
+        if (!res.ok) {
+          const err = await res.json().catch(() => ({ error: 'HTTP ' + res.status }));
+          stOut.textContent = 'Blocked (' + res.status + ' · ' + (err.code || 'DENIED') + '): ' + (err.error || 'Access denied');
+          return;
+        }
+        const blob = await res.blob();
+        const expected = res.headers.get('X-Package-SHA256') || res.headers.get('X-Payload-SHA256') || '';
+        const digestBytes = await crypto.subtle.digest('SHA-256', await blob.arrayBuffer());
+        const digest = Array.from(new Uint8Array(digestBytes), (x) => x.toString(16).padStart(2, '0')).join('');
+        if (expected && digest !== expected) {
+          stOut.textContent = 'Integrity error: SHA-256 mismatch.';
+          return;
+        }
+        const isHist = res.headers.get('X-OMA-Historical-Archive') === 'true';
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = fallbackName;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+        stOut.textContent = '✓ ' + label + ' verified (' + blob.size + ' bytes, SHA-256 ' + digest.slice(0, 12) + '…' + (isHist ? ', Historical Archive' : '') + ')';
+      } catch (err) {
+        stOut.textContent = 'Error: ' + err.message;
+      }
+    };
+    if ($('wdPublicUpdateBtn')) {
+      $('wdPublicUpdateBtn').onclick = () => runCheckedDownload(ins.public_update_url, (ins.package_id || 'pkg') + '_r' + revLatest + '.zavdelta', 'Public Update');
+    }
+    if ($('wdAuthDownloadBtn')) {
+      $('wdAuthDownloadBtn').onclick = () => runCheckedDownload(authDlUrl, (ins.package_id || 'pkg') + '_r' + revLocal + '.zav', 'Authenticated Download');
+    }
+    if ($('wdArchiveDownloadBtn')) {
+      $('wdArchiveDownloadBtn').onclick = () => runCheckedDownload(archDlUrl, (ins.package_id || 'pkg') + '_r' + revLocal + '_archive.zav', 'Historical Archive');
+    }
+    if ($('wdPrivateReadBtn')) {
+      $('wdPrivateReadBtn').onclick = () => openPrivateGatewayModal('package_private');
+    }
   };
 
   $('decodeFileForm').onsubmit = async (e) => {
@@ -1441,8 +1555,26 @@ function renderWorkstationDecoderPanel() {
     try {
       const buf = new Uint8Array(await pickedFile.arrayBuffer());
       const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', buf));
-      const digest = Array.from(hash, x => x.toString(16).padStart(2, '0')).join('');
+      const digest = Array.from(hash, (x) => x.toString(16).padStart(2, '0')).join('');
       const res = await api('zav/public/verify', { sha256: digest });
+      out.textContent = '';
+      renderDecoded(res);
+    } catch (err) {
+      out.textContent = err.message;
+    }
+  };
+
+  $('decodePublicStatusBtn').onclick = async () => {
+    const f = $('decodeIdForm'), out = $('decoderOut');
+    const pkgId = f.elements.package_id.value.trim();
+    const rev = Number(f.elements.revision.value || 1);
+    if (!pkgId) {
+      out.textContent = 'Enter a Package ID first.';
+      return;
+    }
+    out.textContent = 'Checking public revision, master-base & revocation status…';
+    try {
+      const res = await api('zav/public/status', { package_id: pkgId, client_revision: rev });
       out.textContent = '';
       renderDecoded(res);
     } catch (err) {
@@ -1453,11 +1585,17 @@ function renderWorkstationDecoderPanel() {
   $('decodeIdForm').onsubmit = async (e) => {
     e.preventDefault();
     const f = e.currentTarget, out = $('decoderOut');
+    const pkgId = f.elements.package_id.value.trim();
+    const rev = Number(f.elements.revision.value || 1);
+    if (!activeToken) {
+      $('decodePublicStatusBtn').click();
+      return;
+    }
     out.textContent = 'Checking package snapshot on OMA server…';
     try {
       const res = await apiPostJson('zav/packages/inspect', {
-        package_id: f.elements.package_id.value.trim(),
-        revision: Number(f.elements.revision.value)
+        package_id: pkgId,
+        revision: rev
       });
       out.textContent = '';
       renderDecoded(res);
@@ -2090,19 +2228,47 @@ function openPrivateGatewayModal(defaultType) {
         cliente_id: $('client').value
       });
       const res = await fetch(url, { headers: getAuthHeaders() });
-      const ctype = res.headers.get('Content-Type') || '';
+      const ctype = (res.headers.get('Content-Type') || '').toLowerCase();
       if (!res.ok) {
         const err = await res.json().catch(() => ({ error: 'HTTP ' + res.status }));
-        out.textContent = 'Denied (' + res.status + '): ' + (err.error || 'Access denied');
+        out.textContent = 'Denied (' + res.status + ' · ' + (err.code || 'ACCESS_DENIED') + '): ' + (err.error || 'Access denied');
         return;
       }
-      if (ctype.includes('application/json')) {
+      if (ctype.includes('text/html') || ctype.includes('application/xhtml+xml')) {
+        out.textContent = 'Blocked (UNEXPECTED_HTML_RESPONSE): gateway returned an HTML page instead of an OMA private payload.';
+        return;
+      }
+      const rtype = f.elements.resource_type.value;
+      const isJsonResource = (rtype === 'package_private' || rtype === 'statement_extract');
+      if (isJsonResource) {
+        if (!ctype.includes('application/json')) {
+          out.textContent = 'Blocked (UNEXPECTED_CONTENT_TYPE): expected JSON payload, got ' + (ctype || 'unknown');
+          return;
+        }
         const data = await res.json();
         out.textContent = 'Authorized (' + res.status + ') · SHA-256: ' + (res.headers.get('X-Payload-SHA256') || 'verified');
         pre.textContent = JSON.stringify(data, null, 2);
       } else {
+        if (ctype.includes('application/json')) {
+          out.textContent = 'Blocked (UNEXPECTED_JSON_FOR_BINARY): expected binary document/master, got JSON.';
+          return;
+        }
+        const sha = (res.headers.get('X-Payload-SHA256') || '').trim().toLowerCase();
+        if (!/^[a-f0-9]{64}$/.test(sha)) {
+          out.textContent = 'Blocked (MISSING_OR_INVALID_DIGEST_HEADER): missing valid 64-hex X-Payload-SHA256.';
+          return;
+        }
         const buf = await res.arrayBuffer();
-        const sha = res.headers.get('X-Payload-SHA256') || '';
+        if (!buf.byteLength) {
+          out.textContent = 'Blocked (EMPTY_PAYLOAD): gateway returned 0 bytes.';
+          return;
+        }
+        const computedBytes = await crypto.subtle.digest('SHA-256', buf);
+        const computedSha = Array.from(new Uint8Array(computedBytes), (x) => x.toString(16).padStart(2, '0')).join('');
+        if (computedSha !== sha) {
+          out.textContent = 'Blocked (INTEGRITY_MISMATCH): downloaded digest does not match X-Payload-SHA256.';
+          return;
+        }
         const blob = new Blob([buf], { type: ctype || 'application/octet-stream' });
         const dlUrl = URL.createObjectURL(blob);
         out.innerHTML = 'Authorized (' + buf.byteLength + ' bytes) · SHA-256: <code>' + esc(sha) + '</code> · <a href="' + dlUrl + '" download="private_resource.bin">Save verified copy</a>';

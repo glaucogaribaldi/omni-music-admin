@@ -106,7 +106,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
         pass
 
     CORS_ALLOW_HEADERS = "Content-Type, Authorization, X-OMA-Client, X-OMA-User, X-OMA-Token, X-OMA-Role, X-OMA-Subject, Range"
-    CORS_EXPOSE_HEADERS = "Content-Range, Accept-Ranges, Content-Disposition, X-Package-SHA256, X-Payload-SHA256, X-OMA-Audio-Kind, X-OMA-Original-Bytes"
+    CORS_EXPOSE_HEADERS = "Content-Range, Accept-Ranges, Content-Disposition, X-Package-SHA256, X-Payload-SHA256, X-OMA-Audio-Kind, X-OMA-Original-Bytes, X-OMA-Historical-Archive"
 
     def send_cors_headers(self):
         self.send_header("Access-Control-Allow-Origin", "*")
