@@ -4,9 +4,71 @@ NOTE: Official homologation requires production test verification with collectin
 """
 import re
 import hashlib
+import unicodedata
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from pathlib import Path
+
+PUBLISHER_ROLES = ("E", "AM", "SE", "PA", "ES", "AQ")
+
+_ASCII_PUNCT_MAP = str.maketrans({
+    "’": "'",
+    "‘": "'",
+    "`": "'",
+    "´": "'",
+    "“": '"',
+    "”": '"',
+    "–": "-",
+    "—": "-",
+    "−": "-",
+    "…": "...",
+    "°": " ",
+    "º": " ",
+    "ª": " ",
+    "€": "EUR",
+    "£": "GBP",
+    "\u00a0": " ",
+})
+
+
+def cwr_ascii(text, max_len, uppercase=True):
+    """Transliterate arbitrary Unicode text into strict CISAC CWR 7-bit ASCII."""
+    raw = str(text or "").translate(_ASCII_PUNCT_MAP)
+    norm = unicodedata.normalize("NFKD", raw)
+    cleaned = "".join(
+        ch if (0x20 <= ord(ch) <= 0x7E) else " "
+        for ch in norm
+        if not unicodedata.combining(ch)
+    )
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if uppercase:
+        cleaned = cleaned.upper()
+    return cleaned[:max_len]
+
+
+def cwr_party_id9(soggetto_id, sid_map):
+    """Return a deterministic, collision-free 9-char ASCII Interested Party # for CWR records.
+
+    - Preserves short (<=9 char) ASCII IDs (e.g. 'S-00001', 'S-PUB-01') when free of collisions.
+    - Hashes longer IDs (e.g. 'S-DS-00824148349' vs 'S-DS-00824148055') into unique 'P<8HEX>'
+      tokens so distinct parties in the same work never collide under 9-char truncation.
+    """
+    key = str(soggetto_id or "").strip()
+    if key in sid_map:
+        return sid_map[key]
+    used = set(sid_map.values())
+    candidate = cwr_ascii(key, 9, uppercase=True)
+    if candidate and len(key) <= 9 and candidate not in used:
+        sid_map[key] = candidate
+        return candidate
+    nonce = 0
+    while True:
+        seed = key if nonce == 0 else f"{key}#{nonce}"
+        hashed = "P" + hashlib.sha256(seed.encode("utf-8")).hexdigest()[:8].upper()
+        if hashed not in used:
+            sid_map[key] = hashed
+            return hashed
+        nonce += 1
 
 SOCIETY_NAME_TO_CODE = {
     "SIAE": "044",
@@ -98,14 +160,16 @@ def build_cwr_v22_payload(conn, client_id, work_ids, sender_ipi, sender_name, re
     creation_time = now.strftime("%H%M%S")
 
     lines = []
+    sid_map = {}
+    compliance_warnings = []
 
-    # 1. HDR (Header Record) - exactly 89 chars
-    sender_name_padded = f"{sender_name[:45]:<45s}"
+    # 1. HDR (Header Record) - exactly 89 chars (strict 7-bit ASCII)
+    sender_name_padded = f"{cwr_ascii(sender_name, 45):<45s}"
     # Standard CISAC CWR 2.x HDR (89 chars):
     # Idx 0..3: 'HDR' (3) | Idx 3..5: sender_type (2, e.g. 'SO'/'PB') | Idx 5..14: Sender ID (9) | Idx 14..59: Sender Name (45)
     # Idx 59..64: '02.20' (5) | Idx 64..72: Date (8) | Idx 72..78: Time (6) | Idx 78..86: TransDate (8) | Idx 86..89: '   ' (3)
-    st = f"{sender_type[:2]:<2s}"
-    s_clean = sender_ipi.replace(" ", "").replace("-", "")
+    st = f"{cwr_ascii(sender_type, 2):<2s}"
+    s_clean = re.sub(r"[^A-Z0-9]", "", cwr_ascii(sender_ipi, 32))
     sender_id_9 = (s_clean[-9:] if len(s_clean) >= 9 else s_clean).ljust(9)
     hdr = f"HDR{st}{sender_id_9}{sender_name_padded}02.20{creation_date}{creation_time}{creation_date}   "
     lines.append(f"{hdr:<89s}")
@@ -122,11 +186,12 @@ def build_cwr_v22_payload(conn, client_id, work_ids, sender_ipi, sender_name, re
         if not work:
             continue
 
-        title = work["titolo"][:60]
-        iswc = (work["iswc_test"] or "").replace(".", "").replace("-", "")[:11]
+        title = cwr_ascii(work["titolo"], 60)
+        iswc = re.sub(r"[^A-Z0-9]", "", cwr_ascii(work["iswc_test"] or "", 20))[:11]
+        wid_clean = cwr_ascii(wid, 14)
 
         # NWR (New Work Registration) - exactly 115 chars
-        nwr = f"NWR{transaction_seq:08d}{record_seq:08d}{title:<60s}IT{wid[:14]:<14s}{iswc:<11s}00000000Y"
+        nwr = f"NWR{transaction_seq:08d}{record_seq:08d}{title:<60s}IT{wid_clean:<14s}{iswc:<11s}00000000Y"
         lines.append(f"{nwr:<115s}")
         record_seq += 1
 
@@ -152,27 +217,36 @@ def build_cwr_v22_payload(conn, client_id, work_ids, sender_ipi, sender_name, re
                 role = "C " if "Compositore" in sh["ruolo"] else "A "
                 dem_str = compute_cwr_share(sh["dem_pct_rounded"])
                 drm_str = compute_cwr_share(sh["drm_percento"])
-                name = (sh["nome_fittizio"] or "")[:45]
-                ipi = (sh["ipi_code"] or "")[:11]
-                sid9 = (sh["soggetto_id"] or "")[:9]
+                name = cwr_ascii(sh["nome_fittizio"] or "", 45)
+                ipi = re.sub(r"[^0-9]", "", str(sh["ipi_code"] or ""))[:11]
+                sid9 = cwr_party_id9(sh["soggetto_id"] or f"W{record_seq}", sid_map)
                 # SWR (Writer Record) - exactly 112 chars
                 swr = f"SWR{transaction_seq:08d}{record_seq:08d}{sid9:<9s}{name:<45s} {role}000000000{ipi:<11s}{dem_str}{drm_str}{drm_str}N"
                 lines.append(f"{swr:<112s}")
                 record_seq += 1
         else:
-            # Separate Publishers (E, AM, SE, PA) from Writers (C, A, CA, AR)
-            pub_interests = [it for it in interests if it["role"] in ("E", "AM", "SE", "PA")]
-            wrt_interests = [it for it in interests if it["role"] not in ("E", "AM", "SE", "PA")]
+            # Track CISAC pre-filing compliance diagnostics without altering official shares
+            own_rows = [it for it in interests if it["basis"] == "ownership"]
+            pub_pr_sum = sum(int(it["pr"] or 0) for it in own_rows if it["role"] in PUBLISHER_ROLES)
+            missing_ipi_rows = [it for it in own_rows if not re.fullmatch(r"\d{11}", str(it["ipi_code"] or "").strip())]
+            if pub_pr_sum > 5000:
+                compliance_warnings.append({"work_id": wid, "code": "PUB_PR_GT_50", "pub_pr_bps": pub_pr_sum})
+            if missing_ipi_rows:
+                compliance_warnings.append({"work_id": wid, "code": "MISSING_IPI", "count": len(missing_ipi_rows)})
+
+            # Separate Publishers from Writers
+            pub_interests = [it for it in interests if it["role"] in PUBLISHER_ROLES]
+            wrt_interests = [it for it in interests if it["role"] not in PUBLISHER_ROLES]
 
             # 1. Emit Publishers: SPU (ownership) + SPT (collection)
             for it in pub_interests:
-                role_code = it["role"][:2].ljust(2)
+                role_code = cwr_ascii(it["role"], 2).ljust(2)
                 pr_str = f"{it['pr'] or 0:05d}"
                 mr_str = f"{it['mr'] or 0:05d}"
                 sr_str = f"{it['sr'] or 0:05d}"
-                name = (it["nome_fittizio"] or "")[:45]
-                ipi = (it["ipi_code"] or "")[:11]
-                sid9 = (it["soggetto_id"] or "")[:9]
+                name = cwr_ascii(it["nome_fittizio"] or "", 45)
+                ipi = re.sub(r"[^0-9]", "", str(it["ipi_code"] or ""))[:11]
+                sid9 = cwr_party_id9(it["soggetto_id"] or f"P{record_seq}", sid_map)
 
                 if it["basis"] == "ownership":
                     # SPU - Publisher Record (112 chars)
@@ -181,20 +255,20 @@ def build_cwr_v22_payload(conn, client_id, work_ids, sender_ipi, sender_name, re
                     record_seq += 1
                 elif it["basis"] == "collection":
                     # SPT - Publisher Territory of Collection (80 chars)
-                    terr = (it["territory"] or "2136")[:5].ljust(5)  # 2136 = TIS Worldwide code
+                    terr = cwr_ascii(it["territory"] or "2136", 5).ljust(5)  # 2136 = TIS Worldwide code
                     spt = f"SPT{transaction_seq:08d}{record_seq:08d}{sid9:<9s}{pr_str}{mr_str}{sr_str}I{terr}"
                     lines.append(f"{spt:<80s}")
                     record_seq += 1
 
             # 2. Emit Writers: SWR (ownership) + SWT (collection)
             for it in wrt_interests:
-                role_code = it["role"][:2].ljust(2)
+                role_code = cwr_ascii(it["role"], 2).ljust(2)
                 pr_str = f"{it['pr'] or 0:05d}"
                 mr_str = f"{it['mr'] or 0:05d}"
                 sr_str = f"{it['sr'] or 0:05d}"
-                name = (it["nome_fittizio"] or "")[:45]
-                ipi = (it["ipi_code"] or "")[:11]
-                sid9 = (it["soggetto_id"] or "")[:9]
+                name = cwr_ascii(it["nome_fittizio"] or "", 45)
+                ipi = re.sub(r"[^0-9]", "", str(it["ipi_code"] or ""))[:11]
+                sid9 = cwr_party_id9(it["soggetto_id"] or f"W{record_seq}", sid_map)
 
                 if it["basis"] == "ownership":
                     # SWR - Writer Record (112 chars)
@@ -203,7 +277,7 @@ def build_cwr_v22_payload(conn, client_id, work_ids, sender_ipi, sender_name, re
                     record_seq += 1
                 elif it["basis"] == "collection":
                     # SWT - Writer Territory of Collection (80 chars)
-                    terr = (it["territory"] or "2136")[:5].ljust(5)
+                    terr = cwr_ascii(it["territory"] or "2136", 5).ljust(5)
                     swt = f"SWT{transaction_seq:08d}{record_seq:08d}{sid9:<9s}{pr_str}{mr_str}{sr_str}I{terr}"
                     lines.append(f"{swt:<80s}")
                     record_seq += 1
@@ -221,7 +295,7 @@ def build_cwr_v22_payload(conn, client_id, work_ids, sender_ipi, sender_name, re
     lines.append(f"{trl:<80s}")
 
     content = "\r\n".join(lines) + "\r\n"
-    payload_bytes = content.encode("latin-1")
+    payload_bytes = content.encode("ascii")
     sha256 = hashlib.sha256(payload_bytes).hexdigest()
     filename = generate_cwr_filename(client_id, sequence_number=1, recipient_society=recipient_code)
 
@@ -233,7 +307,8 @@ def build_cwr_v22_payload(conn, client_id, work_ids, sender_ipi, sender_name, re
         "total_works": len(work_ids),
         "total_transactions": total_tx,
         "total_records": len(lines),
-        "recipient_society": recipient_code
+        "recipient_society": recipient_code,
+        "compliance_warnings": compliance_warnings,
     }
 
 

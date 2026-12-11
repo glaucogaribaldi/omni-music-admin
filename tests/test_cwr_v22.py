@@ -12,8 +12,10 @@ sys.path.insert(0, str(ROOT / "backend"))
 
 from cwr_engine import (
     compute_cwr_share, parse_cwr_share, generate_cwr_filename,
-    build_cwr_v22_payload, parse_cwr_ack, apply_ack_to_database
+    build_cwr_v22_payload, parse_cwr_ack, apply_ack_to_database,
+    cwr_ascii, cwr_party_id9
 )
+from zav.adapters import validate_cwr_payload
 from migrate_catalog import migrate_copy
 
 
@@ -209,6 +211,75 @@ TRL010000100000003
         self.assertEqual(len(app_res["updated_works"]), 0)
         self.assertEqual(len(app_res["quarantined_items"]), 1)
         self.assertIn("Tenant boundary block", app_res["quarantined_items"][0]["reason"])
+
+    def test_cwr_ascii_normalization_and_zero_sid9_collisions(self):
+        work_id = "O-DS-COLLISION-1"
+        with self.conn:
+            self.conn.execute(
+                "INSERT INTO works (opera_id, cliente_id, titolo, iswc_test, version) VALUES (?, ?, ?, ?, 1)",
+                (work_id, self.client, "Città d’étoiles & façade", "T3391342948")
+            )
+            self.conn.execute(
+                "INSERT OR REPLACE INTO subjects (soggetto_id, cliente_id, nome_fittizio, ipi_code, ruoli_abilitati) VALUES (?, ?, ?, ?, ?)",
+                ("S-DS-00824148349", self.client, "De Faccio Jesé", "00824148349", "Autore")
+            )
+            self.conn.execute(
+                "INSERT OR REPLACE INTO subjects (soggetto_id, cliente_id, nome_fittizio, ipi_code, ruoli_abilitati) VALUES (?, ?, ?, ?, ?)",
+                ("S-DS-00824148055", self.client, "Novak Michèle", "00824148055", "Compositore")
+            )
+            self.conn.execute(
+                "INSERT OR REPLACE INTO subjects (soggetto_id, cliente_id, nome_fittizio, ipi_code, ruoli_abilitati) VALUES (?, ?, ?, ?, ?)",
+                ("S-DS-01003544217", self.client, "Big Maff Edizioni", "01003544217", "Editore")
+            )
+            self.conn.execute(
+                "INSERT INTO cwr_interests (cliente_id, opera_id, soggetto_id, role, basis, territory, pr, mr, sr) VALUES (?, ?, ?, 'C', 'ownership', '', 2500, 2500, NULL)",
+                (self.client, work_id, "S-DS-00824148349")
+            )
+            self.conn.execute(
+                "INSERT INTO cwr_interests (cliente_id, opera_id, soggetto_id, role, basis, territory, pr, mr, sr) VALUES (?, ?, ?, 'C', 'ownership', '', 2500, 2500, NULL)",
+                (self.client, work_id, "S-DS-00824148055")
+            )
+            self.conn.execute(
+                "INSERT INTO cwr_interests (cliente_id, opera_id, soggetto_id, role, basis, territory, pr, mr, sr) VALUES (?, ?, ?, 'E', 'ownership', '', 5000, 5000, NULL)",
+                (self.client, work_id, "S-DS-01003544217")
+            )
+            self.conn.execute(
+                "INSERT INTO cwr_interests (cliente_id, opera_id, soggetto_id, role, basis, territory, pr, mr, sr) VALUES (?, ?, ?, 'E', 'collection', '2136', 5000, 5000, NULL)",
+                (self.client, work_id, "S-DS-01003544217")
+            )
+
+        res = build_cwr_v22_payload(
+            conn=self.conn,
+            client_id=self.client,
+            work_ids=[work_id],
+            sender_ipi="01003544217",
+            sender_name="BIG MAFF EDIZIONI",
+            recipient_society="SIAE"
+        )
+        content = res["content"]
+        # Pure 7-bit ASCII
+        self.assertTrue(all(ord(ch) <= 0x7E for ch in content))
+        self.assertIn("CITTA D'ETOILES & FACADE", content)
+        # Distinct 9-char IDs for colliding prefixes S-DS-0082...
+        swr_lines = [l for l in content.splitlines() if l.startswith("SWR")]
+        self.assertEqual(len(swr_lines), 2)
+        self.assertNotEqual(swr_lines[0][19:28], swr_lines[1][19:28])
+        # Matching 9-char ID between SPU and SPT for same publisher
+        spu_line = next(l for l in content.splitlines() if l.startswith("SPU"))
+        spt_line = next(l for l in content.splitlines() if l.startswith("SPT"))
+        self.assertEqual(spu_line[19:28], spt_line[19:28])
+        # Strict validator passes
+        ok, _vn, _vv, diag = validate_cwr_payload(content)
+        self.assertTrue(ok, diag)
+
+        # Strict validator rejects non-ASCII and duplicate party_id9/role fail-closed
+        ok_bad_ascii, _, _, diag_ascii = validate_cwr_payload(content.replace("CITTA", "CITTÀ"))
+        self.assertFalse(ok_bad_ascii)
+        self.assertIn("non-ASCII", diag_ascii)
+        dup_swr = content.replace(swr_lines[1][19:28], swr_lines[0][19:28], 1)
+        ok_dup, _, _, diag_dup = validate_cwr_payload(dup_swr)
+        self.assertFalse(ok_dup)
+        self.assertIn("collision", diag_dup)
 
 
 if __name__ == "__main__":

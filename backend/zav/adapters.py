@@ -412,9 +412,9 @@ def validate_ern_xml(xml_bytes: bytes, xsd_path: Optional[Path] = None) -> Tuple
 
 
 def validate_cwr_payload(cwr_text: str) -> Tuple[bool, str, str, str]:
-    """Validate CISAC CWR v2.2 payload against strict line lengths and record hierarchy."""
+    """Validate CISAC CWR v2.2 payload against strict ASCII, line lengths, party ID uniqueness, and share ranges."""
     val_name = "oma_cwr_validator"
-    val_ver = "2.2.0-cisac"
+    val_ver = "2.2.1-cisac"
 
     lines = [l.rstrip("\r\n") for l in cwr_text.splitlines() if l.strip()]
     if not lines:
@@ -440,13 +440,32 @@ def validate_cwr_payload(cwr_text: str) -> Tuple[bool, str, str, str]:
     if last_rec != "TRL":
         return False, val_name, val_ver, f"Last record must be TRL, found {last_rec}"
 
+    seen_party_roles_in_tx = set()
     for idx, line in enumerate(lines):
+        if any(ord(ch) < 0x20 or ord(ch) > 0x7E for ch in line):
+            return False, val_name, val_ver, f"Line {idx+1} ({line[:3]}) contains non-ASCII CISAC characters"
         rec_type = line[:3]
         expected = expected_lengths.get(rec_type)
         if expected and len(line) != expected:
             return False, val_name, val_ver, f"Line {idx+1} ({rec_type}) length {len(line)} != expected {expected}"
+        if rec_type == "NWR":
+            seen_party_roles_in_tx = set()
+        elif rec_type in ("SPU", "SWR"):
+            party_id9 = line[19:28].strip()
+            role = line[74:76].strip()
+            key = (rec_type, party_id9, role)
+            if key in seen_party_roles_in_tx:
+                return False, val_name, val_ver, f"Line {idx+1} ({rec_type}) duplicate party_id9/role collision ({party_id9}/{role}) within transaction"
+            seen_party_roles_in_tx.add(key)
+            for label, slice_str in (("PR", line[96:101]), ("MR", line[101:106]), ("SR", line[106:111])):
+                if not slice_str.isdigit() or not (0 <= int(slice_str) <= 10000):
+                    return False, val_name, val_ver, f"Line {idx+1} ({rec_type}) invalid {label} share '{slice_str}'"
+        elif rec_type in ("SPT", "SWT"):
+            for label, slice_str in (("PR", line[28:33]), ("MR", line[33:38]), ("SR", line[38:43])):
+                if not slice_str.isdigit() or not (0 <= int(slice_str) <= 10000):
+                    return False, val_name, val_ver, f"Line {idx+1} ({rec_type}) invalid {label} share '{slice_str}'"
 
-    return True, val_name, val_ver, f"Valid CISAC CWR v2.2 ({len(lines)} records)"
+    return True, val_name, val_ver, f"Valid CISAC CWR v2.2 ASCII ({len(lines)} records, zero party-ID collisions)"
 
 
 class ZavPartnerAdapter:

@@ -575,6 +575,28 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     params.extend(sorted(linked_w))
                 if quick_filter == "missing_iswc":
                     conds.append("(w.iswc_test = '' OR w.iswc_test IS NULL)")
+                elif quick_filter == "cwr_warnings":
+                    conds.append("""(
+                        EXISTS (
+                            SELECT 1 FROM cwr_interests ci
+                            LEFT JOIN subjects s ON s.soggetto_id = ci.soggetto_id
+                            WHERE ci.opera_id = w.opera_id AND ci.basis = 'ownership'
+                              AND (s.ipi_code IS NULL OR trim(s.ipi_code) = '' OR length(trim(s.ipi_code)) != 11)
+                        )
+                        OR COALESCE((
+                            SELECT SUM(ci.pr) FROM cwr_interests ci
+                            WHERE ci.opera_id = w.opera_id AND ci.basis = 'ownership'
+                              AND ci.role IN ('E','SE','AM','ES','PA','AQ')
+                        ), 0) > 5000
+                        OR COALESCE((
+                            SELECT SUM(ci.pr) FROM cwr_interests ci
+                            WHERE ci.opera_id = w.opera_id AND ci.basis = 'ownership'
+                        ), 0) != 10000
+                        OR COALESCE((
+                            SELECT SUM(ci.mr) FROM cwr_interests ci
+                            WHERE ci.opera_id = w.opera_id AND ci.basis = 'ownership'
+                        ), 0) != 10000
+                    )""")
                 elif quick_filter == "test_cases":
                     conds.append("w.opera_id IN ('O-00001', 'O-00005', 'O-00007', 'O-00100', 'O-00106')")
                 if q:
@@ -597,21 +619,35 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     shares_by_work = {oid: [] for oid in oids}
                     if conn.execute("PRAGMA user_version").fetchone()[0] >= 2:
                         for sr in cur.execute(f"""
-                            SELECT ci.opera_id, ci.soggetto_id, s.nome_fittizio AS party_name, ci.role, ci.basis, ci.pr, ci.mr, ci.sr
+                            SELECT ci.opera_id, ci.soggetto_id, s.nome_fittizio AS party_name, s.ipi_code AS ipi,
+                                   ci.role, ci.basis, ci.pr, ci.mr, ci.sr
                             FROM cwr_interests ci
                             LEFT JOIN subjects s ON s.soggetto_id = ci.soggetto_id
                             WHERE ci.opera_id IN ({q_marks})
                             ORDER BY ci.id
                         """, oids).fetchall():
                             shares_by_work[sr["opera_id"]].append(dict(sr))
+                    pub_roles = {"E", "SE", "AM", "ES", "PA", "AQ"}
                     for r in rows:
                         items_w = shares_by_work.get(r["opera_id"], [])
                         own_items = [x for x in items_w if x.get("basis") == "ownership"] or items_w
                         pr_sum = sum(int(x["pr"]) for x in own_items if x.get("pr") is not None)
                         mr_sum = sum(int(x["mr"]) for x in own_items if x.get("mr") is not None)
+                        pub_pr_sum = sum(int(x["pr"]) for x in own_items if x.get("role") in pub_roles and x.get("pr") is not None)
+                        missing_ipi_cnt = sum(1 for x in own_items if not re.fullmatch(r"\d{11}", str(x.get("ipi") or "").strip()))
+                        warns = []
+                        if items_w and (pr_sum != 10000 or mr_sum != 10000):
+                            warns.append(f"Unbalanced PR {pr_sum / 100:.2f}% / MR {mr_sum / 100:.2f}%")
+                        if pub_pr_sum > 5000:
+                            warns.append(f"Pub PR {pub_pr_sum / 100:.2f}% > 50% CISAC cap")
+                        if missing_ipi_cnt > 0:
+                            warns.append(f"{missing_ipi_cnt} senza IPI")
                         r["num_aventi_diritto"] = len(items_w)
                         r["pr_totale_bps"] = pr_sum
                         r["mr_totale_bps"] = mr_sum
+                        r["pub_pr_bps"] = pub_pr_sum
+                        r["missing_ipi_count"] = missing_ipi_cnt
+                        r["cwr_warnings"] = warns
                         r["cwr_splits_pct"] = f"PR {pr_sum / 100:.2f}% · MR {mr_sum / 100:.2f}%" if items_w else "—"
                         r["cwr_parties_summary"] = " · ".join(
                             f"{(x.get('party_name') or x.get('soggetto_id') or '').strip()} [{x.get('role') or ''} {(int(x['pr']) / 100):.2f}%]"

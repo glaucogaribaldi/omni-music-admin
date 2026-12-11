@@ -522,7 +522,7 @@ function navigate(a, t) {
 
   $('search').value = '';
   const options = t === 'Works'
-    ? [['', 'All works'], ['missing_iswc', 'Awaiting ISWC']]
+    ? [['', 'All works'], ['cwr_warnings', 'CWR review (Pub >50% / No IPI)'], ['missing_iswc', 'Awaiting ISWC']]
     : t === 'Recordings'
       ? [['', 'All recordings'], ['shared_master', 'Shared master'], ['missing_iswc', 'Awaiting ISWC']]
       : t === 'Products'
@@ -723,11 +723,15 @@ function paint() {
         const prSum = Number(r.pr_totale_bps || 0);
         const mrSum = Number(r.mr_totale_bps || 0);
         const partiesCount = Number(r.num_aventi_diritto || 0);
+        const warns = Array.isArray(r.cwr_warnings) ? r.cwr_warnings : [];
         if (!partiesCount) return '<td><span class="pill" data-tone="warning">No splits</span></td>';
-        const tone = (prSum === 10000 && mrSum === 10000) ? 'success' : (prSum > 0 || mrSum > 0 ? 'warning' : 'danger');
+        const tone = (prSum === 10000 && mrSum === 10000 && warns.length === 0) ? 'success' : (prSum > 0 || mrSum > 0 ? 'warning' : 'danger');
         const label = 'PR ' + (prSum / 100).toFixed(2) + '% · MR ' + (mrSum / 100).toFixed(2) + '% (' + partiesCount + ')';
+        const warnBadges = warns.length
+          ? '<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:4px">' + warns.map((w) => '<span class="pill" data-tone="warning" style="font-size:10.5px">' + esc(w) + '</span>').join('') + '</div>'
+          : '';
         const sub = r.cwr_parties_summary ? '<div class="muted" style="font-size:11px;margin-top:3px;max-width:340px;white-space:normal;line-height:1.35">' + esc(r.cwr_parties_summary) + '</div>' : '';
-        return '<td><span class="pill" data-tone="' + tone + '">' + esc(label) + '</span>' + sub + '</td>';
+        return '<td><span class="pill" data-tone="' + tone + '">' + esc(label) + '</span>' + warnBadges + sub + '</td>';
       }
       if (['isrc_normalized', 'isrc_test', 'iswc_test', 'upc_ean', 'codice_collecting_test', 'ipi_code', 'package_sha256', 'file_hash', 'commitment_hash', 'profile', 'agreement_type'].includes(key)) {
         const v = value(r, key);
@@ -923,16 +927,23 @@ async function details(r, skipHistoryPush = false) {
         const sumPool = ownShares.length ? ownShares : workShares;
         const totPr = sumPool.reduce((acc, x) => acc + (x.pr != null ? Number(x.pr) : 0), 0);
         const totMr = sumPool.reduce((acc, x) => acc + (x.mr != null ? Number(x.mr) : 0), 0);
-        const splitTone = (workShares.length && totPr === 10000 && totMr === 10000) ? 'success' : (totPr > 0 || totMr > 0 ? 'warning' : 'danger');
+        const pubRoles = new Set(['E', 'SE', 'AM', 'ES', 'PA', 'AQ']);
+        const pubPr = sumPool.reduce((acc, x) => acc + (pubRoles.has(x.role) && x.pr != null ? Number(x.pr) : 0), 0);
+        const noIpi = sumPool.filter((x) => !/^\d{11}$/.test(String(x.ipi || '').trim())).length;
+        const modalWarns = [];
+        if (pubPr > 5000) modalWarns.push('CISAC review: Publisher PR ' + (pubPr / 100).toFixed(2) + '% > 50.00% cap (SIAE rounding)');
+        if (noIpi > 0) modalWarns.push('CISAC review: ' + noIpi + ' avente diritto senza IPI 11 cifre');
+        const splitTone = (workShares.length && totPr === 10000 && totMr === 10000 && modalWarns.length === 0) ? 'success' : (totPr > 0 || totMr > 0 ? 'warning' : 'danger');
         html += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">' +
           '<span class="pill" data-tone="' + splitTone + '">CWR Total · PR ' + (totPr / 100).toFixed(2) + '% · MR ' + (totMr / 100).toFixed(2) + '%</span>' +
+          modalWarns.map((w) => '<span class="pill" data-tone="warning">' + esc(w) + '</span>').join('') +
           ((editClient === r.cliente_id || isGlobalAdmin) ? '<button type="button" id="editwork">✎ Edit work & splits</button>' : '') +
           '<button type="button" class="primary" id="exportSingleCwr">📄 Export CWR .V22</button>' +
           '<button type="button" id="emitZavFromWork">◈ Emit .zav Package</button>' +
         '</div>';
         html += listing('Publishing interests (' + workShares.length + ')', workShares, (x) =>
           '<div><strong>' + esc(x.party_name || x.party_id) + '</strong> · <span class="pill">' + esc(x.role) + '</span>' +
-          (x.ipi ? ' <span class="pill-code">IPI ' + esc(x.ipi) + '</span>' : '') +
+          (x.ipi ? ' <span class="pill-code">IPI ' + esc(x.ipi) + '</span>' : ' <span class="pill" data-tone="warning">No IPI</span>') +
           ' · <span class="muted">' + esc(x.basis) + (x.territory ? (' ' + esc(x.territory)) : '') + '</span></div>' +
           '<div class="track-row-right"><span class="pill-code">PR ' + share(x.pr) + '</span> <span class="pill-code">MR ' + share(x.mr) + '</span>' +
           (x.sr != null ? (' <span class="pill-code">SR ' + share(x.sr) + '</span>') : '') + '</div>'
