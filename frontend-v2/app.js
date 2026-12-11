@@ -454,8 +454,8 @@ function renderContextActions(a, t) {
 
   if (a === 'Overview' || a === 'Catalog') {
     if (t === 'Playlists') {
-      addBtn('+ New Playlist', () => openCreatePlaylistModal(), 'primary');
-      addBtn('Browse Recordings', () => navigate('Catalog', 'Recordings'));
+      addBtn('+ New playlist', () => openCreatePlaylistModal(), 'primary');
+      addBtn('Browse recordings', () => navigate('Catalog', 'Recordings'));
     } else {
       addBtn('+ New recording', () => openNewRecordingModal(), 'primary');
       addBtn('New release', () => { resetModalHistory(); releaseEditor(); });

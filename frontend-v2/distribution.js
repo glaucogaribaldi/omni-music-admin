@@ -583,8 +583,9 @@ function syncAllPlayerViews() {
 function assetPanel(entity, row, assets = {}, tracklist = []) {
   const art = assets.artwork;
   const artId = art ? (art.file_id || row.artwork_id) : row.artwork_id;
-  const thumbUrl = art && art.url ? art.url : (artId ? coverUrl({ artwork_id: artId }, false) : coverUrl(row, false));
-  const fullUrl = art && art.url ? art.url : (artId ? coverUrl({ artwork_id: artId }, true) : coverUrl(row, true));
+  const rawArtUrl = art && art.url ? (typeof getEndpointUrl === 'function' ? getEndpointUrl(art.url) : art.url) : '';
+  const thumbUrl = artId ? coverUrl({ artwork_id: artId }, false) : (rawArtUrl || coverUrl(row, false));
+  const fullUrl = artId ? coverUrl({ artwork_id: artId }, true) : (rawArtUrl || coverUrl(row, true));
   const editable = sample || (editClient === row.cliente_id || (typeof isGlobalAdmin !== 'undefined' && isGlobalAdmin));
   const ownerId = entity === 'release' ? row.uscita_id : row.registrazione_id;
   const activeTrack = entity === 'recording' ? row : (tracklist && tracklist.length ? tracklist[0] : row);

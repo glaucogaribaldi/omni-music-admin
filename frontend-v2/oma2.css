@@ -630,6 +630,17 @@ body.drawer-open .bulk-bar {
   left: calc(240px + (100vw - 240px - min(620px, 42vw)) / 2);
 }
 
+body.drawer-open .spotify-drawer {
+  right: auto;
+  left: 260px;
+}
+
+@media (min-width: 1181px) {
+  body.drawer-open {
+    overflow-y: hidden;
+  }
+}
+
 .bulk-count {
   font-family: var(--font-mono);
   font-size: 12.5px;
