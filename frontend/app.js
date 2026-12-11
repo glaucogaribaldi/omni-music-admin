@@ -2186,11 +2186,12 @@ async function showOverview() {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'release-card';
-      const url = coverUrl(release);
+      const url = coverUrl(release, true);
       const title = value(release, 'titolo');
+      const initSrc = url ? ((url.startsWith('data:') || url.startsWith('blob:')) ? url : (typeof BLANK_ART_SVG !== 'undefined' ? BLANK_ART_SVG : '')) : '';
       card.innerHTML =
         (url
-          ? '<img alt="" src="' + esc(url) + '" data-art-src="' + esc(url) + '" data-art-title="' + esc(title) + '">'
+          ? '<img alt="" src="' + esc(initSrc) + '" data-art-src="' + esc(url) + '" data-art-title="' + esc(title) + '">'
           : '<span class="release-placeholder">♫</span>') +
         '<strong>' + esc(title) + '</strong>' +
         '<span>' + esc(value(release, 'formato')) + ' · ' + esc(value(release, 'data_uscita')) + '</span>';

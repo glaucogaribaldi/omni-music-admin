@@ -120,26 +120,29 @@ function coverUrl(row, full = false) {
   return '';
 }
 
+const BLANK_ART_SVG = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' fill='%23e2e8f0'/%3E%3C/svg%3E";
+
 function catalogCover(row) {
   const url = coverUrl(row, false);
   const fullUrl = coverUrl(row, true);
   const title = row?.titolo || row?.uscita_id || row?.registrazione_id || 'Catalog Item';
   if (url) {
-    return '<img class="catalog-cover" alt="" src="' + esc(url) + '" data-art-src="' + esc(url) + '" data-art-full="' + esc(fullUrl || url) + '" data-art-title="' + esc(title) + '">';
+    const initialSrc = (url.startsWith('data:') || url.startsWith('blob:')) ? url : (artBlobCache.get(url) || BLANK_ART_SVG);
+    return '<img class="catalog-cover" alt="" src="' + esc(initialSrc) + '" data-art-src="' + esc(url) + '" data-art-full="' + esc(fullUrl || url) + '" data-art-title="' + esc(title) + '">';
   }
   return '<span class="no-cover" aria-label="No artwork">♪</span>';
 }
 
 async function hydrateMediaElements(root = document) {
   if (!root || !root.querySelectorAll) return;
-  const imgs = root.querySelectorAll('img[data-art-src]');
-  for (const img of imgs) {
+  const imgs = Array.from(root.querySelectorAll('img[data-art-src]'));
+  await Promise.all(imgs.map(async (img) => {
     const rawUrl = img.getAttribute('data-art-src');
     const title = img.getAttribute('data-art-title') || 'OMA';
-    if (!rawUrl || rawUrl.startsWith('data:') || rawUrl.startsWith('blob:')) continue;
+    if (!rawUrl || rawUrl.startsWith('data:') || rawUrl.startsWith('blob:')) return;
     if (artBlobCache.has(rawUrl)) {
       img.src = artBlobCache.get(rawUrl);
-      continue;
+      return;
     }
     img.onerror = () => {
       if (!img.dataset.fallbackApplied) {
@@ -156,14 +159,14 @@ async function hydrateMediaElements(root = document) {
           const blobUrl = URL.createObjectURL(blob);
           artBlobCache.set(rawUrl, blobUrl);
           img.src = blobUrl;
-          continue;
+          return;
         }
       }
       img.src = demoCover(title, title.length);
     } catch {
       img.src = demoCover(title, title.length);
     }
-  }
+  }));
 }
 
 function ensureLightboxDialog() {
@@ -592,8 +595,10 @@ function assetPanel(entity, row, assets = {}, tracklist = []) {
 
   let html = '<section class="asset-section">';
   html += '<div class="cover-frame" id="modalCoverFrame" data-full-url="' + esc(fullUrl || thumbUrl) + '" data-title="' + esc(row.titolo || ownerId) + '" title="Click to open HD Lightbox">';
-  if (thumbUrl) {
-    html += '<img alt="Cover artwork" src="' + esc(thumbUrl) + '" data-art-src="' + esc(thumbUrl) + '" data-art-full="' + esc(fullUrl || thumbUrl) + '" data-art-title="' + esc(row.titolo || ownerId) + '">';
+  if (fullUrl || thumbUrl) {
+    const targetArt = fullUrl || thumbUrl;
+    const initArt = (targetArt.startsWith('data:') || targetArt.startsWith('blob:')) ? targetArt : (artBlobCache.get(targetArt) || BLANK_ART_SVG);
+    html += '<img alt="Cover artwork" src="' + esc(initArt) + '" data-art-src="' + esc(targetArt) + '" data-art-full="' + esc(targetArt) + '" data-art-title="' + esc(row.titolo || ownerId) + '">';
   } else {
     html += '<img alt="Studio cover placeholder" src="' + esc(demoCover(row.titolo || ownerId, 1)) + '">';
   }
