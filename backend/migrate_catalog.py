@@ -641,6 +641,30 @@ def migrate(conn):
     )""")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_work_alt ON zav_work_alt_titles(cliente_id, opera_id)")
     conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_reviews_cli ON zav_catalog_reviews(cliente_id, category, decision)")
+    conn.execute("""CREATE TABLE IF NOT EXISTS zav_playlists (
+        playlist_id TEXT PRIMARY KEY NOT NULL,
+        cliente_id TEXT NOT NULL REFERENCES clients(cliente_id),
+        title TEXT NOT NULL,
+        description TEXT NOT NULL DEFAULT '',
+        purpose TEXT NOT NULL DEFAULT 'Editorial',
+        created_by TEXT NOT NULL DEFAULT '',
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    )""")
+    conn.execute("""CREATE TABLE IF NOT EXISTS zav_playlist_tracks (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        playlist_id TEXT NOT NULL REFERENCES zav_playlists(playlist_id) ON DELETE CASCADE,
+        cliente_id TEXT NOT NULL REFERENCES clients(cliente_id),
+        posizione INTEGER NOT NULL CHECK(posizione > 0),
+        registrazione_id TEXT NOT NULL,
+        note TEXT NOT NULL DEFAULT '',
+        added_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE(playlist_id, posizione),
+        UNIQUE(playlist_id, registrazione_id),
+        FOREIGN KEY(cliente_id, registrazione_id) REFERENCES recordings(cliente_id, registrazione_id)
+    )""")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_pl_cli ON zav_playlists(cliente_id, updated_at)")
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_zav_pl_trk ON zav_playlist_tracks(playlist_id, posizione)")
     if conn.execute("PRAGMA foreign_key_check").fetchone():
         raise ValueError("Violazione dei collegamenti fra cataloghi, soggetti o repertori")
     if conn.execute("PRAGMA integrity_check").fetchone()[0] != "ok":

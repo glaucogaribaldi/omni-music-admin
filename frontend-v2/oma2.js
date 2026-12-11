@@ -47,13 +47,24 @@
   }
   window.showToast = showToast;
 
-  /* ── 2. One-Click Copy for Identifiers (.pill-code) ── */
+  /* ── 2. One-Click Copy for Identifiers (.pill-code) & Safe Delegated Spotify Preview ── */
   document.addEventListener('click', (e) => {
+    const spBtn = e.target && e.target.closest ? e.target.closest('[data-spotify-id]') : null;
+    if (spBtn) {
+      e.preventDefault();
+      e.stopPropagation();
+      const kind = spBtn.getAttribute('data-spotify-kind') || 'track';
+      const sid = spBtn.getAttribute('data-spotify-id') || '';
+      const title = spBtn.getAttribute('data-spotify-title') || '';
+      if (typeof window.openSpotifyDrawer === 'function') {
+        window.openSpotifyDrawer(kind, sid, title);
+      }
+      return;
+    }
     const pill = e.target && e.target.closest ? e.target.closest('.pill-code') : null;
     if (!pill) return;
     const raw = (pill.getAttribute('data-copy') || pill.textContent || '').trim();
     if (!raw || raw === '—') return;
-    // Strip leading labels like "IPI " or "PR " when copying codes
     const cleaned = raw.replace(/^(IPI|ISWC|ISRC|UPC)\s+/i, '').trim();
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(cleaned).then(
@@ -212,13 +223,26 @@
       addBulkBtn('Export CWR .V22 (' + ids.length + ')', () => {
         if (typeof openCwrExportModal === 'function') openCwrExportModal(ids);
       }, true);
+      addBulkBtn('Export CSV (' + ids.length + ')', () => {
+        if (typeof window.exportCatalogCsv === 'function') window.exportCatalogCsv('works', { ids });
+      });
       addBulkBtn('Emit .zav', () => {
         if (typeof openEmitZavModal === 'function') openEmitZavModal({ work_ids: ids });
       });
+    } else if (tab === 'Recordings') {
+      addBulkBtn('+ Add to Playlist (' + ids.length + ')', () => {
+        if (typeof window.openAddToPlaylistModal === 'function') window.openAddToPlaylistModal(ids);
+      }, true);
+      addBulkBtn('Export CSV (' + ids.length + ')', () => {
+        if (typeof window.exportCatalogCsv === 'function') window.exportCatalogCsv('recordings', { ids });
+      });
     } else if (tab === 'Products') {
+      addBulkBtn('Export CSV (' + ids.length + ')', () => {
+        if (typeof window.exportCatalogCsv === 'function') window.exportCatalogCsv('releases', { ids });
+      }, true);
       addBulkBtn('Emit .zav (' + ids.length + ')', () => {
         if (typeof openEmitZavModal === 'function') openEmitZavModal({ release_ids: ids });
-      }, true);
+      });
     }
     addBulkBtn('Copy IDs', () => {
       if (navigator.clipboard) {
@@ -278,8 +302,9 @@
   function getBaseCommands() {
     return [
       { group: 'Navigation', label: 'Overview', sub: 'Dashboard & analytics', run: () => navigate('Overview', null) },
-      { group: 'Navigation', label: 'Catalog · Products (Releases)', sub: 'UPC & DDEX releases', run: () => navigate('Catalog', 'Products') },
       { group: 'Navigation', label: 'Catalog · Recordings (ISRC)', sub: 'Master recordings & audio', run: () => navigate('Catalog', 'Recordings') },
+      { group: 'Navigation', label: 'Catalog · Products (Releases)', sub: 'UPC & DDEX releases', run: () => navigate('Catalog', 'Products') },
+      { group: 'Navigation', label: 'Catalog · Playlists', sub: 'Curate & export .zav / CSV playlists', run: () => navigate('Catalog', 'Playlists') },
       { group: 'Navigation', label: 'Catalog · Subjects', sub: 'Writers, artists & publishers', run: () => navigate('Catalog', 'Subjects') },
       { group: 'Navigation', label: 'Catalog · Reconciliation Queue', sub: 'Review catalog conflicts', run: () => navigate('Catalog', 'Reconciliation') },
       { group: 'Navigation', label: 'Publishing · Musical Works (CWR)', sub: 'ISWC & percentage splits', run: () => navigate('Publishing', 'Works') },
@@ -291,6 +316,10 @@
       { group: 'Actions', label: 'New Release', sub: 'Create release & tracklist', run: () => { resetModalHistory(); releaseEditor(); } },
       { group: 'Actions', label: 'New Recording', sub: 'Register ISRC master', run: () => openNewRecordingModal() },
       { group: 'Actions', label: 'New Musical Work', sub: 'Create work & CWR splits', run: () => { resetModalHistory(); createWork(); } },
+      { group: 'Actions', label: 'New Playlist', sub: 'Create catalog playlist for CSV / .zav export', run: () => { if (typeof window.openCreatePlaylistModal === 'function') window.openCreatePlaylistModal(); } },
+      { group: 'Actions', label: 'Export All Recordings CSV', sub: 'Download full recordings catalog', run: () => { if (typeof window.exportCatalogCsv === 'function') window.exportCatalogCsv('recordings'); } },
+      { group: 'Actions', label: 'Export All Publishing Works CSV', sub: 'Download all works & CWR splits', run: () => { if (typeof window.exportCatalogCsv === 'function') window.exportCatalogCsv('works'); } },
+      { group: 'Actions', label: 'Export All Releases CSV', sub: 'Download all releases & UPCs', run: () => { if (typeof window.exportCatalogCsv === 'function') window.exportCatalogCsv('releases'); } },
       { group: 'Actions', label: 'Export CWR .V22', sub: 'Generate CISAC CWR batch', run: () => openCwrExportModal() },
       { group: 'Actions', label: 'Emit .zav Package', sub: 'Create signed delivery container', run: () => openEmitZavModal() },
       { group: 'Actions', label: 'Switch Color Theme (Light / Soft Dark)', sub: 'Toggle reading mode', run: () => applyTheme(document.documentElement.getAttribute('data-theme') === 'dark' ? 'light' : 'dark') },

@@ -1559,6 +1559,102 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
         })
         return True
 
+    # 9. Catalog Playlists (list & detail)
+    if path == "/api/zav/playlists":
+        if not (user_auth.get("is_global_admin") or (client_filter != "ALL" and is_catalog_operator(conn, user_auth, client_filter))):
+            handler.send_json({"error": "Catalog operator or Global Admin authority required", "code": "OPERATOR_REQUIRED"}, 403)
+            return True
+        if not _has_table(conn, "zav_playlists"):
+            handler.send_json({"total": 0, "items": []})
+            return True
+        q = qs.get("q", [""])[0].strip()
+        conds = []
+        p_list = []
+        if client_filter != "ALL":
+            conds.append("p.cliente_id = ?")
+            p_list.append(client_filter)
+        if q:
+            ql = f"%{q}%"
+            conds.append("(p.playlist_id LIKE ? OR p.title LIKE ? OR p.description LIKE ? OR p.purpose LIKE ?)")
+            p_list.extend([ql] * 4)
+        where_p = ("WHERE " + " AND ".join(conds)) if conds else ""
+        rows = _rows(cur.execute(
+            f"""SELECT p.*,
+                       (SELECT COUNT(*) FROM zav_playlist_tracks pt WHERE pt.playlist_id = p.playlist_id) AS track_count,
+                       (SELECT COALESCE(SUM(r.durata_sec), 0)
+                        FROM zav_playlist_tracks pt
+                        JOIN recordings r ON r.registrazione_id = pt.registrazione_id
+                        WHERE pt.playlist_id = p.playlist_id) AS total_duration_sec
+                FROM zav_playlists p
+                {where_p}
+                ORDER BY p.updated_at DESC, p.created_at DESC""",
+            p_list,
+        ))
+        for pl in rows:
+            first_trk = cur.execute(
+                """SELECT pt.registrazione_id FROM zav_playlist_tracks pt
+                   WHERE pt.playlist_id = ? ORDER BY pt.posizione LIMIT 1""",
+                (pl["playlist_id"],),
+            ).fetchone()
+            if first_trk and _has_table(conn, "recording_files") and _has_table(conn, "media_files"):
+                art = cur.execute(
+                    """SELECT mf.file_id FROM recording_files rf
+                       JOIN media_files mf ON mf.file_id = rf.file_id
+                       WHERE rf.registrazione_id = ? AND mf.kind = 'artwork' AND rf.is_current = 1
+                       LIMIT 1""",
+                    (first_trk[0],),
+                ).fetchone()
+                pl["artwork_id"] = art[0] if art else None
+            else:
+                pl["artwork_id"] = None
+        handler.send_json({"total": len(rows), "items": rows})
+        return True
+
+    if path.startswith("/api/zav/playlists/"):
+        pl_id = urllib.parse.unquote(path.split("/api/zav/playlists/")[1]).strip()
+        if not _has_table(conn, "zav_playlists"):
+            handler.send_json({"error": "Playlists table not initialized"}, 404)
+            return True
+        pl = cur.execute("SELECT * FROM zav_playlists WHERE playlist_id = ?", (pl_id,)).fetchone()
+        if not pl:
+            handler.send_json({"error": "Playlist not found", "playlist_id": pl_id}, 404)
+            return True
+        pl_d = dict(pl)
+        if client_filter != "ALL" and pl_d["cliente_id"] != client_filter:
+            handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
+            return True
+        if not (user_auth.get("is_global_admin") or is_catalog_operator(conn, user_auth, pl_d["cliente_id"])):
+            handler.send_json({"error": "Catalog operator or Global Admin authority required", "code": "OPERATOR_REQUIRED"}, 403)
+            return True
+        tracks = _rows(cur.execute(
+            """SELECT pt.posizione, pt.note, pt.added_at, r.*,
+                      (SELECT dl.url FROM zav_dsp_links dl
+                       WHERE dl.cliente_id = r.cliente_id AND dl.entity_type = 'recording'
+                         AND dl.entity_id = r.registrazione_id AND dl.dsp_name = 'Spotify' AND dl.status = 'active'
+                       LIMIT 1) AS spotify_url,
+                      (SELECT dl.external_id FROM zav_dsp_links dl
+                       WHERE dl.cliente_id = r.cliente_id AND dl.entity_type = 'recording'
+                         AND dl.entity_id = r.registrazione_id AND dl.dsp_name = 'Spotify' AND dl.status = 'active'
+                       LIMIT 1) AS spotify_id,
+                      (SELECT mf.file_id FROM recording_files rf
+                       JOIN media_files mf ON mf.file_id = rf.file_id
+                       WHERE rf.registrazione_id = r.registrazione_id AND mf.kind = 'artwork' AND rf.is_current = 1
+                       LIMIT 1) AS artwork_id,
+                      (SELECT mf.file_id FROM recording_files rf
+                       JOIN media_files mf ON mf.file_id = rf.file_id
+                       WHERE rf.registrazione_id = r.registrazione_id AND mf.kind = 'audio' AND rf.is_current = 1
+                       LIMIT 1) AS audio_id
+               FROM zav_playlist_tracks pt
+               JOIN recordings r ON r.registrazione_id = pt.registrazione_id AND r.cliente_id = pt.cliente_id
+               WHERE pt.playlist_id = ?
+               ORDER BY pt.posizione""",
+            (pl_id,),
+        ))
+        pl_d["track_count"] = len(tracks)
+        pl_d["total_duration_sec"] = sum(int(t.get("durata_sec") or 0) for t in tracks)
+        handler.send_json({"playlist": pl_d, "tracks": tracks})
+        return True
+
     return False
 
 
@@ -3225,6 +3321,407 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
                 "review": updated,
                 "summary": {"total": int(tot_all), "decided": int(dec_all), "pending": int(tot_all) - int(dec_all)},
             })
+            return True
+
+        # ── CATALOG PLAYLISTS CRUD & ZAV EXPORT ──
+        if path == "/api/zav/playlists":
+            if not verify_client_access(user_auth, client, require_write=True) or not is_catalog_operator(conn, user_auth, client):
+                handler.send_json({"error": "Catalog operator or Global Admin write access required", "code": "OPERATOR_REQUIRED"}, 403)
+                return True
+            if not _has_table(conn, "zav_playlists"):
+                handler.send_json({"error": "Playlists table not initialized"}, 404)
+                return True
+            action = str(payload.get("action") or "create").strip().lower()
+            now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+            if action == "create":
+                title = str(payload.get("title") or "").strip()[:160]
+                if not title:
+                    handler.send_json({"error": "Playlist title is required"}, 422)
+                    return True
+                desc = str(payload.get("description") or "").strip()[:1000]
+                purpose = str(payload.get("purpose") or "Editorial").strip()[:60]
+                rec_ids = [str(x).strip() for x in (payload.get("recording_ids") or []) if str(x).strip()]
+                pl_id = "PL-" + uuid.uuid4().hex[:10].upper()
+                with conn:
+                    conn.execute(
+                        "INSERT INTO zav_playlists (playlist_id, cliente_id, title, description, purpose, created_by, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                        (pl_id, client, title, desc, purpose, user_auth.get("user_id") or "", now_iso, now_iso),
+                    )
+                    pos = 1
+                    seen = set()
+                    for rid in rec_ids:
+                        if rid in seen:
+                            continue
+                        chk = conn.execute("SELECT 1 FROM recordings WHERE cliente_id=? AND registrazione_id=?", (client, rid)).fetchone()
+                        if chk:
+                            conn.execute(
+                                "INSERT INTO zav_playlist_tracks (playlist_id, cliente_id, posizione, registrazione_id) VALUES (?, ?, ?, ?)",
+                                (pl_id, client, pos, rid),
+                            )
+                            seen.add(rid)
+                            pos += 1
+                created = dict(conn.execute("SELECT * FROM zav_playlists WHERE playlist_id=?", (pl_id,)).fetchone())
+                created["track_count"] = pos - 1
+                handler.send_json({"playlist": created}, 201)
+                return True
+
+            pl_id = str(payload.get("playlist_id") or "").strip()
+            existing = conn.execute("SELECT * FROM zav_playlists WHERE playlist_id=?", (pl_id,)).fetchone()
+            if not existing:
+                handler.send_json({"error": "Playlist not found"}, 404)
+                return True
+            if existing["cliente_id"] != client and not user_auth.get("is_global_admin"):
+                handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
+                return True
+            pl_cli = existing["cliente_id"]
+
+            if action == "update":
+                title = str(payload.get("title") or existing["title"]).strip()[:160]
+                if not title:
+                    handler.send_json({"error": "Playlist title cannot be empty"}, 422)
+                    return True
+                desc = str(payload.get("description") if payload.get("description") is not None else existing["description"]).strip()[:1000]
+                purpose = str(payload.get("purpose") or existing["purpose"]).strip()[:60]
+                with conn:
+                    conn.execute(
+                        "UPDATE zav_playlists SET title=?, description=?, purpose=?, updated_at=? WHERE playlist_id=?",
+                        (title, desc, purpose, now_iso, pl_id),
+                    )
+                    if isinstance(payload.get("recording_ids"), list):
+                        conn.execute("DELETE FROM zav_playlist_tracks WHERE playlist_id=?", (pl_id,))
+                        pos = 1
+                        seen = set()
+                        for rid in [str(x).strip() for x in payload["recording_ids"] if str(x).strip()]:
+                            if rid in seen:
+                                continue
+                            if conn.execute("SELECT 1 FROM recordings WHERE cliente_id=? AND registrazione_id=?", (pl_cli, rid)).fetchone():
+                                conn.execute(
+                                    "INSERT INTO zav_playlist_tracks (playlist_id, cliente_id, posizione, registrazione_id) VALUES (?, ?, ?, ?)",
+                                    (pl_id, pl_cli, pos, rid),
+                                )
+                                seen.add(rid)
+                                pos += 1
+                updated = dict(conn.execute("SELECT * FROM zav_playlists WHERE playlist_id=?", (pl_id,)).fetchone())
+                updated["track_count"] = conn.execute("SELECT COUNT(*) FROM zav_playlist_tracks WHERE playlist_id=?", (pl_id,)).fetchone()[0]
+                handler.send_json({"playlist": updated})
+                return True
+
+            if action == "add_tracks":
+                rec_ids = [str(x).strip() for x in (payload.get("recording_ids") or []) if str(x).strip()]
+                if not rec_ids:
+                    handler.send_json({"error": "recording_ids is required"}, 422)
+                    return True
+                added = 0
+                with conn:
+                    cur_max = conn.execute("SELECT COALESCE(MAX(posizione), 0) FROM zav_playlist_tracks WHERE playlist_id=?", (pl_id,)).fetchone()[0]
+                    already = {r[0] for r in conn.execute("SELECT registrazione_id FROM zav_playlist_tracks WHERE playlist_id=?", (pl_id,)).fetchall()}
+                    pos = int(cur_max) + 1
+                    for rid in rec_ids:
+                        if rid in already:
+                            continue
+                        if conn.execute("SELECT 1 FROM recordings WHERE cliente_id=? AND registrazione_id=?", (pl_cli, rid)).fetchone():
+                            conn.execute(
+                                "INSERT INTO zav_playlist_tracks (playlist_id, cliente_id, posizione, registrazione_id) VALUES (?, ?, ?, ?)",
+                                (pl_id, pl_cli, pos, rid),
+                            )
+                            already.add(rid)
+                            pos += 1
+                            added += 1
+                    conn.execute("UPDATE zav_playlists SET updated_at=? WHERE playlist_id=?", (now_iso, pl_id))
+                tot_trks = conn.execute("SELECT COUNT(*) FROM zav_playlist_tracks WHERE playlist_id=?", (pl_id,)).fetchone()[0]
+                handler.send_json({"playlist_id": pl_id, "added": added, "track_count": int(tot_trks)})
+                return True
+
+            if action == "remove_track":
+                rid = str(payload.get("registrazione_id") or "").strip()
+                with conn:
+                    conn.execute("DELETE FROM zav_playlist_tracks WHERE playlist_id=? AND registrazione_id=?", (pl_id, rid))
+                    rem = [r[0] for r in conn.execute("SELECT registrazione_id FROM zav_playlist_tracks WHERE playlist_id=? ORDER BY posizione", (pl_id,)).fetchall()]
+                    conn.execute("DELETE FROM zav_playlist_tracks WHERE playlist_id=?", (pl_id,))
+                    for i, xrid in enumerate(rem, 1):
+                        conn.execute(
+                            "INSERT INTO zav_playlist_tracks (playlist_id, cliente_id, posizione, registrazione_id) VALUES (?, ?, ?, ?)",
+                            (pl_id, pl_cli, i, xrid),
+                        )
+                    conn.execute("UPDATE zav_playlists SET updated_at=? WHERE playlist_id=?", (now_iso, pl_id))
+                handler.send_json({"playlist_id": pl_id, "track_count": len(rem)})
+                return True
+
+            if action == "reorder":
+                rec_ids = [str(x).strip() for x in (payload.get("recording_ids") or []) if str(x).strip()]
+                with conn:
+                    notes_map = {
+                        r[0]: r[1]
+                        for r in conn.execute("SELECT registrazione_id, note FROM zav_playlist_tracks WHERE playlist_id=?", (pl_id,)).fetchall()
+                    }
+                    conn.execute("DELETE FROM zav_playlist_tracks WHERE playlist_id=?", (pl_id,))
+                    pos = 1
+                    seen = set()
+                    for rid in rec_ids:
+                        if rid in seen or rid not in notes_map:
+                            continue
+                        conn.execute(
+                            "INSERT INTO zav_playlist_tracks (playlist_id, cliente_id, posizione, registrazione_id, note) VALUES (?, ?, ?, ?, ?)",
+                            (pl_id, pl_cli, pos, rid, notes_map[rid]),
+                        )
+                        seen.add(rid)
+                        pos += 1
+                    conn.execute("UPDATE zav_playlists SET updated_at=? WHERE playlist_id=?", (now_iso, pl_id))
+                handler.send_json({"playlist_id": pl_id, "track_count": pos - 1})
+                return True
+
+            if action == "delete":
+                with conn:
+                    conn.execute("DELETE FROM zav_playlist_tracks WHERE playlist_id=?", (pl_id,))
+                    conn.execute("DELETE FROM zav_playlists WHERE playlist_id=?", (pl_id,))
+                handler.send_json({"deleted": True, "playlist_id": pl_id})
+                return True
+
+            handler.send_json({"error": f"Unsupported playlist action: {action}"}, 400)
+            return True
+
+        if path == "/api/zav/playlists/export-zav":
+            if not verify_client_access(user_auth, client, require_write=True) or not is_catalog_operator(conn, user_auth, client):
+                handler.send_json({"error": "Catalog operator or Global Admin write access required", "code": "OPERATOR_REQUIRED"}, 403)
+                return True
+            pl_id = str(payload.get("playlist_id") or "").strip()
+            pkg_type = str(payload.get("package_type") or "light").strip().lower()
+            if pkg_type not in ("light", "full"):
+                handler.send_json({"error": "Playlist ZAV export supports package_type 'light' (.zavlight) or 'full' (.zav)"}, 422)
+                return True
+            recipient = str(payload.get("recipient") or "PARTNER-PLAYLIST").strip()[:80]
+            territory = str(payload.get("territory") or "WW").strip().upper()[:5]
+            pl = conn.execute("SELECT * FROM zav_playlists WHERE playlist_id=?", (pl_id,)).fetchone()
+            if not pl:
+                handler.send_json({"error": "Playlist not found"}, 404)
+                return True
+            if pl["cliente_id"] != client and not user_auth.get("is_global_admin"):
+                handler.send_json({"error": "Tenant isolation block", "code": "TENANT_ISOLATION_BLOCK"}, 403)
+                return True
+            pl_cli = pl["cliente_id"]
+            trks = _rows(conn.execute(
+                """SELECT pt.posizione, pt.note, r.*
+                   FROM zav_playlist_tracks pt
+                   JOIN recordings r ON r.registrazione_id = pt.registrazione_id AND r.cliente_id = pt.cliente_id
+                   WHERE pt.playlist_id = ?
+                   ORDER BY pt.posizione""",
+                (pl_id,),
+            ))
+            if not trks:
+                handler.send_json({"error": "Cannot export an empty playlist. Add at least one track first."}, 422)
+                return True
+
+            rec_ids = [t["registrazione_id"] for t in trks]
+            q_r = ",".join("?" for _ in rec_ids)
+            works_rows = _rows(conn.execute(
+                f"""SELECT DISTINCT w.*
+                    FROM recording_works rw
+                    JOIN works w ON w.opera_id = rw.opera_id AND w.cliente_id = rw.cliente_id
+                    WHERE rw.cliente_id = ? AND rw.registrazione_id IN ({q_r})""",
+                [pl_cli, *rec_ids],
+            ))
+            rel_rows = _rows(conn.execute(
+                f"""SELECT DISTINCT u.*
+                    FROM tracklist tl
+                    JOIN releases u ON u.uscita_id = tl.uscita_id AND u.cliente_id = tl.cliente_id
+                    WHERE tl.cliente_id = ? AND tl.registrazione_id IN ({q_r})""",
+                [pl_cli, *rec_ids],
+            ))
+            dsp_rows = _rows(conn.execute(
+                f"""SELECT entity_type, entity_id, dsp_name, url, external_id
+                    FROM zav_dsp_links
+                    WHERE cliente_id = ? AND entity_type = 'recording' AND entity_id IN ({q_r}) AND status = 'active'""",
+                [pl_cli, *rec_ids],
+            )) if _has_table(conn, "zav_dsp_links") else []
+            cred_rows = _rows(conn.execute(
+                f"""SELECT registrazione_id, contributor_name, role, ipi_code, sequence_no
+                    FROM zav_recording_credits
+                    WHERE cliente_id = ? AND registrazione_id IN ({q_r})
+                    ORDER BY registrazione_id, sequence_no""",
+                [pl_cli, *rec_ids],
+            )) if _has_table(conn, "zav_recording_credits") else []
+
+            work_ids = [w["opera_id"] for w in works_rows]
+            cwr_shares = []
+            cwr_payload_txt = ""
+            if work_ids:
+                q_w = ",".join("?" for _ in work_ids)
+                cwr_shares = _rows(conn.execute(
+                    f"""SELECT ci.opera_id, ci.soggetto_id, s.nome_fittizio AS party_name, s.ipi_code AS ipi,
+                               ci.role, ci.basis, ci.territory, ci.pr, ci.mr, ci.sr
+                        FROM cwr_interests ci
+                        LEFT JOIN subjects s ON s.soggetto_id = ci.soggetto_id
+                        WHERE ci.cliente_id = ? AND ci.opera_id IN ({q_w})
+                        ORDER BY ci.opera_id, ci.id""",
+                    [pl_cli, *work_ids],
+                ))
+                try:
+                    cwr_res = build_cwr_v22_payload(
+                        conn, pl_cli, work_ids, sender_ipi="01003544217", sender_name="OMA CATALOG", recipient_society="SIAE"
+                    )
+                    cwr_payload_txt = cwr_res.get("content") or ""
+                except Exception:
+                    cwr_payload_txt = ""
+
+            # Resolve optional audio masters for Full .zav export and cover art for offline public display
+            audio_assets = {}
+            temp_audio_paths = []
+            tracks_without_master = []
+            public_files = {}
+            authorized_covers = []
+            seen_cover_ids = set()
+            for t in trks:
+                rid = t["registrazione_id"]
+                if pkg_type == "full":
+                    try:
+                        ename, fpath, is_tmp = _catalog_audio_path(conn, db_path, pl_cli, rid)
+                        audio_assets[ename] = fpath
+                        if is_tmp:
+                            temp_audio_paths.append(fpath)
+                    except Exception:
+                        tracks_without_master.append(rid)
+                # Collect track artwork into public/covers/ when available
+                art = current(conn, "recording", rid, pl_cli, "artwork")
+                if art and art["file_id"] not in seen_cover_ids:
+                    try:
+                        cpath, c_tmp = resolve_original_file(db_path, art)
+                        try:
+                            cbytes = cpath.read_bytes()
+                        finally:
+                            if c_tmp:
+                                cpath.unlink(missing_ok=True)
+                        arc_name = f"public/covers/{art['file_id']}.jpg"
+                        public_files[arc_name] = cbytes
+                        authorized_covers.append({
+                            "entity_type": "recording",
+                            "entity_id": rid,
+                            "file_id": art["file_id"],
+                            "archive_path": arc_name,
+                            "sha256": hashlib.sha256(cbytes).hexdigest(),
+                            "bytes": len(cbytes),
+                        })
+                        seen_cover_ids.add(art["file_id"])
+                    except Exception:
+                        pass
+
+            if pkg_type == "full" and not audio_assets:
+                handler.send_json({
+                    "error": "No uploaded WAV/FLAC master audio files found for tracks in this playlist. Use .zavlight for metadata-only playlist delivery.",
+                    "code": "NO_MASTERS_FOR_FULL_PLAYLIST",
+                }, 409)
+                return True
+
+            pkg_id = f"ZAV-PL-{pl_id.replace('PL-', '')}"
+            prev_row = conn.execute(
+                "SELECT MAX(revision) FROM package_snapshots WHERE package_id=?", (pkg_id,)
+            ).fetchone()
+            prev_rev = int(prev_row[0]) if prev_row and prev_row[0] is not None else None
+            rev = (prev_rev + 1) if prev_rev is not None else 1
+
+            public_manifest = {
+                "format": "oma-zav-playlist-v1",
+                "playlist": {
+                    "playlist_id": pl_id,
+                    "title": pl["title"],
+                    "description": pl["description"],
+                    "purpose": pl["purpose"],
+                    "track_count": len(trks),
+                    "total_duration_sec": sum(int(t.get("durata_sec") or 0) for t in trks),
+                },
+                "recipient": recipient,
+                "territory": territory,
+                "recordings": [
+                    {
+                        "disco": 1,
+                        "posizione": int(t["posizione"]),
+                        "registrazione_id": t["registrazione_id"],
+                        "isrc": t["isrc_normalized"],
+                        "titolo": t["titolo"],
+                        "artista": t["artista_nome"],
+                        "durata_sec": int(t["durata_sec"] or 0),
+                        "etichetta": t["etichetta"],
+                        "anno": t["anno"],
+                        "note": t["note"],
+                    }
+                    for t in trks
+                ],
+                "releases": [
+                    {"uscita_id": u["uscita_id"], "titolo": u["titolo"], "upc_ean": u["upc_ean"], "formato": u["formato"], "data_uscita": u["data_uscita"]}
+                    for u in rel_rows
+                ],
+                "works": [
+                    {"opera_id": w["opera_id"], "titolo": w["titolo"], "iswc_test": w["iswc_test"]}
+                    for w in works_rows
+                ],
+                "authorized_covers": authorized_covers,
+                "dsp_links": dsp_rows,
+            }
+            private_payload = {
+                "playlist_id": pl_id,
+                "playlist_title": pl["title"],
+                "recording_credits": cred_rows,
+                "cwr_interests": cwr_shares,
+                "cwr_v22_batch": cwr_payload_txt,
+                "masters_embedded": sorted(audio_assets.keys()),
+                "tracks_without_master": tracks_without_master,
+            }
+
+            spool_dir = _get_zav_spool_dir(db_path)
+            ext = ".zav" if pkg_type == "full" else ".zavlight"
+            final_path = spool_dir / f"{pkg_id}_rev{rev}{ext}"
+            out_path = spool_dir / f".{pkg_id}_rev{rev}.tmp{ext}"
+            try:
+                packager = ZavPackager(_get_key_service(), conn)
+                emitted = packager.emit_package(
+                    package_id=pkg_id,
+                    revision=rev,
+                    previous_revision=prev_rev,
+                    client_id=pl_cli,
+                    package_type=pkg_type,
+                    public_manifest=public_manifest,
+                    private_payload=private_payload,
+                    audio_assets=audio_assets,
+                    output_path=out_path,
+                    public_files=public_files or None,
+                )
+                os.replace(out_path, final_path)
+                out_path = None
+            finally:
+                for tp in temp_audio_paths:
+                    try:
+                        tp.unlink(missing_ok=True)
+                    except Exception:
+                        pass
+
+            pkg_sha = hash_file_chunked(final_path)
+            bsize = final_path.stat().st_size
+            with conn:
+                conn.execute(
+                    """INSERT OR REPLACE INTO zav_package_artifacts
+                       (package_id, revision, cliente_id, package_type, recipient, territory, file_path, package_sha256, byte_size, release_ids_json, work_ids_json, receipts_json, created_by)
+                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    (
+                        pkg_id, rev, pl_cli, pkg_type, recipient, territory,
+                        str(final_path), pkg_sha, bsize,
+                        json.dumps([u["uscita_id"] for u in rel_rows]),
+                        json.dumps(work_ids),
+                        json.dumps([]),
+                        user_auth.get("user_id") or "",
+                    ),
+                )
+            handler.send_json({
+                "package_id": pkg_id,
+                "revision": rev,
+                "package_type": pkg_type,
+                "playlist_id": pl_id,
+                "byte_size": bsize,
+                "package_sha256": pkg_sha,
+                "key_id": emitted.get("key_id"),
+                "masters_embedded": len(audio_assets),
+                "tracks_without_master": len(tracks_without_master),
+                "download_endpoint": f"/api/zav/packages/{urllib.parse.quote(pkg_id)}/{rev}/download",
+            }, 201)
             return True
 
     except MainnetForbiddenError as exc:

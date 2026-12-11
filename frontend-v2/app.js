@@ -312,7 +312,7 @@ async function performLogin(userId, password) {
    ========================================================================== */
 const sections = {
   Overview: [],
-  Catalog: ['Products', 'Recordings', 'Subjects', 'Reconciliation'],
+  Catalog: ['Recordings', 'Products', 'Playlists', 'Subjects', 'Reconciliation'],
   Publishing: ['Works'],
   'ZAV Packages': ['Issued revisions', 'Workstation decoder'],
   Agreements: ['Contracts (7 forms)', 'Territorial grants', 'Territorial map', 'NFT attestations'],
@@ -322,8 +322,9 @@ const sections = {
 };
 
 const config = {
+  Recordings: ['recordings', 'registrazione_id', [['Recording', 'titolo'], ['Artist', 'artista_nome'], ['ISRC', 'isrc_normalized'], ['Duration', 'durata_sec'], ['Label', 'etichetta'], ['Year', 'anno'], ['Products', 'num_uscite']]],
   Products: ['releases', 'uscita_id', [['Product', 'titolo'], ['Product ID', 'uscita_id'], ['Type', 'formato'], ['Barcode', 'upc_ean'], ['Release date', 'data_uscita'], ['Tracks', 'num_tracce'], ['Client', 'cliente_id'], ['Delivery status', 'stato_ddex']]],
-  Recordings: ['recordings', 'registrazione_id', [['Recording', 'titolo'], ['ISRC', 'isrc_normalized'], ['Artist', 'artista_nome'], ['Duration', 'durata_sec'], ['Version', 'versione'], ['Client', 'cliente_id'], ['Products', 'num_uscite']]],
+  Playlists: ['zav/playlists', 'playlist_id', [['Playlist', 'title'], ['Purpose', 'purpose'], ['Tracks', 'track_count'], ['Duration', 'total_duration_sec']]],
   Subjects: ['subjects', 'soggetto_id', [['Subject / Party', 'nome_fittizio'], ['Subject ID', 'soggetto_id'], ['IPI Code', 'ipi_code'], ['Enabled roles', 'ruoli_abilitati'], ['Client', 'cliente_id']]],
   Reconciliation: ['zav/reviews', 'review_id', [['Review ID', 'review_id'], ['Category', 'category'], ['Artist', 'artist'], ['Decision', 'decision']]],
   Works: ['works', 'opera_id', [['Work', 'titolo'], ['Work ID', 'opera_id'], ['ISWC', 'iswc_test'], ['Society code', 'codice_collecting_test'], ['CWR Splits (%)', 'cwr_splits_pct'], ['Recordings', 'num_incisioni'], ['Client', 'cliente_id']]],
@@ -452,12 +453,22 @@ function renderContextActions(a, t) {
   };
 
   if (a === 'Overview' || a === 'Catalog') {
-    addBtn('+ New release', () => { resetModalHistory(); releaseEditor(); }, 'primary');
-    addBtn('New recording', () => openNewRecordingModal());
-    addBtn('New work', () => { resetModalHistory(); createWork(); });
-    addBtn('Emit .zav', () => openEmitZavModal());
+    if (t === 'Playlists') {
+      addBtn('+ New Playlist', () => openCreatePlaylistModal(), 'primary');
+      addBtn('Browse Recordings', () => navigate('Catalog', 'Recordings'));
+    } else {
+      addBtn('+ New recording', () => openNewRecordingModal(), 'primary');
+      addBtn('New release', () => { resetModalHistory(); releaseEditor(); });
+      addBtn('New playlist', () => openCreatePlaylistModal());
+      if (['Recordings', 'Products', 'Subjects'].includes(t)) {
+        const csvScope = t === 'Products' ? 'releases' : t.toLowerCase();
+        addBtn('Export CSV', () => exportCatalogCsv(csvScope, { useActiveFilters: true }));
+      }
+      addBtn('Emit .zav', () => openEmitZavModal());
+    }
   } else if (a === 'Publishing') {
     addBtn('+ New work', () => { resetModalHistory(); createWork(); }, 'primary');
+    addBtn('Export CSV', () => exportCatalogCsv('works', { useActiveFilters: true }));
     addBtn('Export CWR .V22', () => openCwrExportModal());
     addBtn('Process CWR ACK', () => openCwrAckModal());
     addBtn('Emit .zav', () => openEmitZavModal());
@@ -533,6 +544,10 @@ function navigate(a, t) {
   }
   if (t === 'Workstation decoder') {
     renderWorkstationDecoderPanel();
+    return;
+  }
+  if (t === 'Playlists') {
+    renderPlaylistsPanel();
     return;
   }
   if (t === 'Reconciliation') {
@@ -661,6 +676,10 @@ async function load() {
   }
   if (tab === 'Workstation decoder') {
     renderWorkstationDecoderPanel();
+    return;
+  }
+  if (tab === 'Playlists') {
+    renderPlaylistsPanel();
     return;
   }
   if (tab === 'Reconciliation') {
@@ -924,6 +943,55 @@ async function downloadAuthenticatedBinary(endpoint, fallbackFilename) {
   return { filename, sha256: res.headers.get('X-Package-SHA256') || res.headers.get('X-Payload-SHA256') || '' };
 }
 
+async function exportCatalogCsv(scope, opts = {}) {
+  const qs = new URLSearchParams();
+  qs.set('scope', scope);
+  qs.set('cliente_id', $('client') ? $('client').value : 'ALL');
+  if (opts.id) qs.set('id', opts.id);
+  if (Array.isArray(opts.ids) && opts.ids.length) qs.set('ids', opts.ids.join(','));
+  if (opts.useActiveFilters) {
+    const qVal = $('search') ? $('search').value.trim() : '';
+    const fVal = $('filter') ? $('filter').value : '';
+    const dVal = $('delivery') ? $('delivery').value : '';
+    const frVal = $('from') ? $('from').value : '';
+    if (qVal) qs.set('q', qVal);
+    if (fVal) qs.set('filter', fVal);
+    if (dVal) qs.set('delivery', dVal);
+    if (frVal) qs.set('from', frVal);
+  }
+  const fallback = 'oma_' + scope + (opts.id ? ('_' + opts.id) : '') + '.csv';
+  try {
+    if (typeof window.showToast === 'function') window.showToast('Preparing CSV export…', { duration: 1800 });
+    const res = await downloadAuthenticatedBinary('/api/export/csv?' + qs.toString(), fallback);
+    if (typeof window.showToast === 'function') window.showToast('Downloaded ' + res.filename, { tone: 'success' });
+  } catch (err) {
+    if (typeof window.showToast === 'function') window.showToast(err.message || 'CSV export failed', { tone: 'danger' });
+  }
+}
+window.exportCatalogCsv = exportCatalogCsv;
+
+function renderMetaGrid(pairs) {
+  return '<div class="meta-grid">' +
+    pairs.map(([k, v, opts = {}]) => {
+      const valStr = (v === null || v === undefined || v === '') ? '—' : String(v);
+      const rendered = opts.code && valStr !== '—'
+        ? '<span class="pill-code" title="Click to copy">' + esc(valStr) + '</span>'
+        : (opts.pill ? '<span class="pill" data-tone="' + esc(opts.tone || 'accent') + '">' + esc(valStr) + '</span>' : '<strong>' + esc(valStr) + '</strong>');
+      return '<div class="meta-cell' + (opts.wide ? ' is-wide' : '') + '"><span class="meta-k">' + esc(k) + '</span><div class="meta-v">' + rendered + '</div></div>';
+    }).join('') +
+  '</div>';
+}
+
+function renderSpotifyActionBar(label, kind, spotifyId, url, title) {
+  return '<div class="dsp-bar">' +
+    '<span class="pill" data-tone="success">' + esc(label) + '</span>' +
+    (spotifyId
+      ? '<button type="button" data-spotify-kind="' + esc(kind) + '" data-spotify-id="' + esc(spotifyId) + '" data-spotify-title="' + esc(title || '') + '">▶ Spotify Preview</button>'
+      : '') +
+    (url ? '<a class="dsp-link-btn" href="' + esc(url) + '" target="_blank" rel="noopener noreferrer">Open on Spotify ↗</a>' : '') +
+  '</div>';
+}
+
 /* ==========================================================================
    Entity Detail Modals (Catalog, Publishing, ZAV, Agreements, Disputes, Ops)
    ========================================================================== */
@@ -942,89 +1010,160 @@ async function details(r, skipHistoryPush = false, rowIndex = -1) {
   let html = summary();
 
   try {
-    // 1. Catalog & Publishing
+    // 1. Catalog & Publishing — 3-Level Progressive Metadata Inspector
     if (['Products', 'Recordings', 'Works'].includes(selected)) {
       const d = sample ? {} : await api(endpoint + '/' + encodeURIComponent(r[key]), { cliente_id: $('client').value });
-      if (selected === 'Products' || selected === 'Recordings') {
-        const entity = selected === 'Products' ? 'release' : 'recording';
-        media = sample ? (demoMedia.get(r[key]) || {}) : (d.assets || {});
-        tracklist = selected === 'Products' ? (sample ? (r.sampleTracks || []) : (d.tracklist || [])) : [];
-        if (selected === 'Products') r.num_tracce = tracklist.length;
-        html = assetPanel(entity, r, media, tracklist) + summary();
-        if (entity === 'release' && (sample || editClient === r.cliente_id || isGlobalAdmin)) {
-          html += '<div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0"><button type="button" id="editRelease">Edit release</button> <button type="button" id="ernTest">Prepare DDEX ERN 4.3.2 ZIP</button></div>';
-        }
-      }
 
       if (selected === 'Products') {
+        const rel = d.release || r;
+        media = sample ? (demoMedia.get(r[key]) || {}) : (d.assets || {});
+        tracklist = sample ? (r.sampleTracks || []) : (d.tracklist || []);
+        r.num_tracce = tracklist.length;
+        const totalDurSec = tracklist.reduce((acc, x) => acc + Number(x.durata_sec || 0), 0);
+        const relArtists = [...new Set(tracklist.map((t) => t.artista_nome).filter(Boolean))].slice(0, 3).join(', ') || '—';
         const relSpotify = (d.dsp_links || []).find((dl) => String(dl.dsp_name || '').toLowerCase() === 'spotify');
-        if (relSpotify) {
-          html += '<div class="dsp-bar">' +
-            '<span class="pill" data-tone="success">Spotify Album Linked</span>' +
-            (relSpotify.external_id ? '<button type="button" onclick="openSpotifyDrawer(\'album\',\'' + esc(relSpotify.external_id) + '\',' + JSON.stringify(r.titolo || 'Album') + ')">▶ Spotify Embed</button>' : '') +
-            '<a class="dsp-link-btn" href="' + esc(relSpotify.url) + '" target="_blank" rel="noopener noreferrer">Open on Spotify ↗</a>' +
-          '</div>';
-        }
-        html += listing('Tracklist (' + tracklist.length + ')', tracklist, (x, idx) => {
-          const tk = x.registrazione_id || x.isrc_normalized || x.titolo;
-          const dur = x.durata_sec ? formatDuration(x.durata_sec) : '3:04';
-          return '<div class="track-row-left">' +
-            '<button type="button" class="inline-play-btn track-play-btn" data-track-idx="' + idx + '" data-track-key="' + esc(tk) + '" title="Play track master">▶</button>' +
-            '<span class="track-pos">Disc ' + esc(x.disco || 1) + ' · ' + esc(String(x.posizione || (idx + 1)).padStart(2, '0')) + '</span>' +
-            related('Recordings', x, 'registrazione_id', 'titolo') +
+
+        html = assetPanel('release', rel, media, tracklist);
+        // Level 1: Core Release Metadata
+        html += '<section class="meta-level"><div class="meta-level-head"><span class="meta-level-tag">Level 1 · Core Release Metadata</span></div>' +
+          renderMetaGrid([
+            ['Release Title', rel.titolo || '—', { wide: true }],
+            ['Primary Artist(s)', relArtists, { wide: true }],
+            ['UPC / EAN', rel.upc_ean || '—', { code: true }],
+            ['Format', value(rel, 'formato')],
+            ['Release Date', rel.data_uscita || '—'],
+            ['Tracks / Total Length', tracklist.length + ' tracks · ' + formatDuration(totalDurSec)],
+            ['Label', rel.etichetta || '—'],
+            ['Delivery Status', value(rel, 'stato_ddex'), { pill: true, tone: statusTone(rel.stato_ddex) }]
+          ]) +
+          '<div class="insp-action-row">' +
+            ((sample || editClient === rel.cliente_id || isGlobalAdmin) ? '<button type="button" id="editRelease">Edit release</button>' : '') +
+            '<button type="button" id="exportReleaseCsv">Export Tracklist CSV</button>' +
+            ((sample || editClient === rel.cliente_id || isGlobalAdmin) ? '<button type="button" id="ernTest">Prepare DDEX ERN 4.3.2 ZIP</button>' : '') +
           '</div>' +
-          '<div class="track-row-right">' +
-            (x.isrc_normalized ? '<span class="pill-code">' + esc(x.isrc_normalized) + '</span>' : '') +
-            '<span class="deck-time">' + esc(dur) + '</span>' +
-          '</div>';
-        });
+          (relSpotify ? renderSpotifyActionBar('Spotify Album Linked', 'album', relSpotify.external_id, relSpotify.url, rel.titolo || 'Album') : '') +
+        '</section>';
+
+        // Level 2: Tracklist & Linked Recordings
+        html += '<section class="meta-level"><div class="meta-level-head"><span class="meta-level-tag">Level 2 · Tracklist &amp; Linked Masters</span></div>' +
+          listing('Tracklist (' + tracklist.length + ')', tracklist, (x, idx) => {
+            const tk = x.registrazione_id || x.isrc_normalized || x.titolo;
+            const dur = x.durata_sec ? formatDuration(x.durata_sec) : '—';
+            return '<div class="track-row-left">' +
+              '<button type="button" class="inline-play-btn track-play-btn" data-track-idx="' + idx + '" data-track-key="' + esc(tk) + '" title="Play track master">▶</button>' +
+              '<span class="track-pos">D' + esc(x.disco || 1) + '·' + esc(String(x.posizione || (idx + 1)).padStart(2, '0')) + '</span>' +
+              related('Recordings', x, 'registrazione_id', 'titolo') +
+            '</div>' +
+            '<div class="track-row-right">' +
+              (x.isrc_normalized ? '<span class="pill-code" title="Click to copy">' + esc(x.isrc_normalized) + '</span>' : '') +
+              '<span class="deck-time">' + esc(dur) + '</span>' +
+            '</div>';
+          }) +
+        '</section>';
+
+        // Level 3: Technical & Compliance (Expandable)
+        html += '<details class="tech-details"><summary>Level 3 · Technical &amp; Compliance Metadata</summary>' +
+          renderMetaGrid([
+            ['Release ID', rel.uscita_id, { code: true }],
+            ['Client Tenant', rel.cliente_id, { code: true }],
+            ['Record Revision', 'v' + (rel.version || 1)],
+            ['Artwork Asset ID', media?.artwork?.file_id || '—', { code: true }],
+            ['Artwork SHA-256', media?.artwork?.sha256 ? String(media.artwork.sha256).slice(0, 24) + '…' : '—', { code: true, wide: true }]
+          ]) +
+        '</details>';
       }
 
       if (selected === 'Recordings') {
-        const linkedWorks = sample ? fixture.Works.filter((x) => x.titolo === r.titolo) : (d.opere_interpretate || []);
+        const rec = d.recording || r;
+        media = sample ? (demoMedia.get(r[key]) || {}) : (d.assets || {});
+        const linkedWorks = sample ? fixture.Works.filter((x) => x.titolo === rec.titolo) : (d.opere_interpretate || []);
         const linkedProducts = sample ? fixture.Products : (d.presente_nelle_uscite || []);
         const recSpotify = (d.dsp_links || []).find((dl) => String(dl.dsp_name || '').toLowerCase() === 'spotify');
-        if (recSpotify) {
-          html += '<div class="dsp-bar">' +
-            '<span class="pill" data-tone="success">Spotify Track Linked</span>' +
-            (recSpotify.external_id ? '<button type="button" onclick="openSpotifyDrawer(\'track\',\'' + esc(recSpotify.external_id) + '\',' + JSON.stringify(r.titolo || 'Track') + ')">▶ Spotify Preview</button>' : '') +
-            '<a class="dsp-link-btn" href="' + esc(recSpotify.url) + '" target="_blank" rel="noopener noreferrer">Open on Spotify ↗</a>' +
-          '</div>';
-        }
-        html += listing('Linked works (' + linkedWorks.length + ')', linkedWorks, (x) =>
-          '<div class="track-row-left">' +
+        const credits = d.credits || [];
+        const durFormatted = rec.durata_sec ? formatDuration(rec.durata_sec) : '—';
+
+        html = assetPanel('recording', rec, media, []);
+
+        // Level 1: Core Track Metadata
+        html += '<section class="meta-level"><div class="meta-level-head"><span class="meta-level-tag">Level 1 · Core Track Metadata</span></div>' +
+          renderMetaGrid([
+            ['Track Title', rec.titolo || '—', { wide: true }],
+            ['Artist', rec.artista_nome || '—', { wide: true }],
+            ['Duration', durFormatted + (rec.durata_sec ? (' (' + rec.durata_sec + 's)') : '')],
+            ['ISRC', rec.isrc_normalized || rec.isrc_original || '—', { code: true }],
+            ['Version', rec.versione || 'Original'],
+            ['Label', rec.etichetta || '—'],
+            ['Release Year', rec.anno || '—'],
+            ['Language', rec.lingua || '—'],
+            ['P-Line', rec.p_line || '—', { wide: true }],
+            ['Master File Status', rec.stato_file || '—', { pill: true, tone: media?.audio ? 'success' : 'warning' }],
+            ['Publishing Link', linkedWorks.length ? (linkedWorks.length + ' linked work(s)') : 'Master only (no linked work)', { pill: true, tone: linkedWorks.length ? 'success' : 'warning' }]
+          ]) +
+          '<div class="insp-action-row">' +
+            '<button type="button" class="primary" id="addRecToPlaylistBtn">+ Add to Playlist</button>' +
+            '<button type="button" id="exportRecCsv">Export Track CSV</button>' +
+            (linkedProducts.length ? '<button type="button" id="emitZavFromRec">Emit .zav Package</button>' : '') +
+          '</div>' +
+          (recSpotify ? renderSpotifyActionBar('Spotify Track Linked', 'track', recSpotify.external_id, recSpotify.url, (rec.artista_nome ? rec.artista_nome + ' — ' : '') + (rec.titolo || 'Track')) : '') +
+        '</section>';
+
+        // Level 2: Rights, Credits & Releases
+        html += '<section class="meta-level"><div class="meta-level-head"><span class="meta-level-tag">Level 2 · Publishing, Credits &amp; Releases</span></div>';
+        html += listing('Linked Musical Works (' + linkedWorks.length + ')', linkedWorks, (x) => {
+          const sh = x.quote_editoriali || [];
+          const own = sh.filter((s) => s.basis === 'ownership');
+          const prTot = (own.length ? own : sh).reduce((a, s) => a + Number(s.pr || 0), 0);
+          return '<div class="track-row-left">' +
             related('Works', x, 'opera_id', 'titolo') +
-            '<span class="pill-code">' + esc(x.opera_id) + '</span>' +
+            '<span class="pill-code" title="Click to copy">' + esc(x.opera_id) + '</span>' +
           '</div>' +
           '<div class="track-row-right">' +
             (x.stato === 'REVIEW_PENDING' ? '<span class="pill" data-tone="warning">Pending review</span>' : '<span class="pill" data-tone="success">' + esc(x.stato || 'APPROVED') + '</span>') +
-            (x.iswc_test ? '<span class="pill" data-tone="success">ISWC ' + esc(x.iswc_test) + '</span>' : '<span class="pill" data-tone="warning">Awaiting ISWC</span>') +
-            (x.relazione ? '<span class="pill">' + esc(x.relazione) + '</span>' : '') +
-          '</div>'
-        );
-        if (d.credits && d.credits.length) {
-          html += listing('Recording Credits (' + d.credits.length + ')', d.credits, (c) =>
-            '<span><strong>' + esc(c.contributor_name) + '</strong></span>' +
+            (x.iswc_test ? '<span class="pill-code" title="Click to copy">' + esc(x.iswc_test) + '</span>' : '<span class="pill" data-tone="warning">Awaiting ISWC</span>') +
+            (sh.length ? '<span class="pill" data-tone="' + (prTot === 10000 ? 'success' : 'warning') + '">PR ' + (prTot / 100).toFixed(2) + '%</span>' : '') +
+          '</div>';
+        });
+        if (credits.length) {
+          html += listing('Recording Credits (' + credits.length + ')', credits, (c) =>
+            '<span><strong>' + esc(c.contributor_name) + '</strong>' + (c.ipi_code ? (' <span class="pill-code">' + esc(c.ipi_code) + '</span>') : '') + '</span>' +
             '<span class="pill">' + esc(c.role) + '</span>'
           );
         }
-        html += listing('Products / Releases (' + linkedProducts.length + ')', linkedProducts, (x) =>
+        html += listing('Appears on Releases (' + linkedProducts.length + ')', linkedProducts, (x) =>
           '<div class="track-row-left">' +
             related('Products', x, 'uscita_id', 'titolo') +
-            '<span class="pill-code">' + esc(x.uscita_id) + '</span>' +
+            (x.upc_ean ? '<span class="pill-code" title="Click to copy">' + esc(x.upc_ean) + '</span>' : '<span class="pill-code">' + esc(x.uscita_id) + '</span>') +
           '</div>' +
           '<div class="track-row-right">' +
-            (x.formato ? '<span class="pill">' + esc(value(x, 'formato')) + '</span>' : '') +
+            '<span class="pill">D' + esc(x.disco || 1) + '·T' + esc(x.posizione || 1) + '</span>' +
             (x.data_uscita ? '<span class="deck-time">' + esc(x.data_uscita) + '</span>' : '') +
           '</div>'
         );
-        html += listing('Neighbouring rights (SCF / Nuovo IMAIE)', d.diritti_connessi || [], (x) =>
+        html += listing('Neighbouring Rights (SCF / Nuovo IMAIE)', d.diritti_connessi || [], (x) =>
           '<span>' + esc(x.rapporto_id) + ' · <strong>' + esc(x.soggetto_nome) + '</strong></span>' +
           '<span class="pill">' + esc(x.ruolo || x.vista || 'Rightsholder') + '</span>'
         );
+        html += '</section>';
+
+        // Level 3: Technical & Compliance (Expandable)
+        const activeSplit = d.split?.regola_attiva || [];
+        html += '<details class="tech-details"><summary>Level 3 · Technical, Media &amp; Royalty Ledger Details</summary>' +
+          renderMetaGrid([
+            ['Recording ID', rec.registrazione_id, { code: true }],
+            ['Catalog ID', rec.catalogo_id || '—', { code: true }],
+            ['Artist Subject ID', rec.artista_id || '—', { code: true }],
+            ['Record Revision', 'v' + (rec.version || 1)],
+            ['Audio Asset ID', media?.audio?.file_id || '—', { code: true }],
+            ['Audio File Name', media?.audio?.original_name || '—', { wide: true }],
+            ['Audio SHA-256', media?.audio?.sha256 ? String(media.audio.sha256).slice(0, 32) + '…' : '—', { code: true, wide: true }],
+            ['Artwork Asset ID', media?.artwork?.file_id || '—', { code: true }],
+            ['Active Royalty Split Rules', activeSplit.length ? (activeSplit.length + ' rule(s)') : 'Default catalog split']
+          ]) +
+        '</details>';
       }
 
       if (selected === 'Works') {
+        const wrk = d.work || r;
         workShares = sample ? [{ party_name: 'Field Notes', role: 'C', basis: 'ownership', pr: 5000, mr: 1667, sr: null }] : (d.quote_editoriali || []);
         linkedRecordings = sample ? fixture.Recordings : (d.incisioni_collegate || []);
         const altTitles = d.alt_titles || [];
@@ -1037,27 +1176,35 @@ async function details(r, skipHistoryPush = false, rowIndex = -1) {
         const pubPr = sumPool.reduce((acc, x) => acc + (pubRoles.has(x.role) && x.pr != null ? Number(x.pr) : 0), 0);
         const noIpi = sumPool.filter((x) => !/^\d{11}$/.test(String(x.ipi || '').trim())).length;
         const modalWarns = [];
-        if (String(r.stato_deposito || '').startsWith('Irregolare')) modalWarns.push('SIAE: ' + r.stato_deposito);
-        if (pubPr > 5000) modalWarns.push('CISAC review: Publisher PR ' + (pubPr / 100).toFixed(2) + '% > 50.00% cap (SIAE rounding)');
-        if (noIpi > 0) modalWarns.push('CISAC review: ' + noIpi + ' rightsholder(s) missing 11-digit IPI');
+        if (String(wrk.stato_deposito || '').startsWith('Irregolare')) modalWarns.push('SIAE: ' + wrk.stato_deposito);
+        if (pubPr > 5000) modalWarns.push('CISAC review: Publisher PR ' + (pubPr / 100).toFixed(2) + '% > 50.00% cap');
+        if (noIpi > 0) modalWarns.push('CISAC review: ' + noIpi + ' rightsholder(s) missing IPI');
         const splitTone = (workShares.length && totPr === 10000 && totMr === 10000 && modalWarns.length === 0) ? 'success' : (totPr > 0 || totMr > 0 ? 'warning' : 'danger');
-        if (altTitles.length) {
-          html += '<p style="font-size:12.5px;color:var(--ink-secondary);margin:6px 0"><strong>Alternative titles (SIAE):</strong> ' + esc(altTitles.join(' · ')) + '</p>';
-        }
-        if (workSpotify) {
-          html += '<div class="dsp-bar">' +
-            '<span class="pill" data-tone="success">Spotify Linked</span>' +
-            (workSpotify.external_id ? '<button type="button" onclick="openSpotifyDrawer(\'track\',\'' + esc(workSpotify.external_id) + '\',' + JSON.stringify(r.titolo || 'Work') + ')">▶ Spotify Preview</button>' : '') +
-            '<a class="dsp-link-btn" href="' + esc(workSpotify.url) + '" target="_blank" rel="noopener noreferrer">Open on Spotify ↗</a>' +
-          '</div>';
-        }
-        html += '<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0">' +
-          '<span class="pill" data-tone="' + splitTone + '">CWR Total · PR ' + (totPr / 100).toFixed(2) + '% · MR ' + (totMr / 100).toFixed(2) + '%</span>' +
-          modalWarns.map((w) => '<span class="pill" data-tone="warning">' + esc(w) + '</span>').join('') +
-          ((editClient === r.cliente_id || isGlobalAdmin) ? '<button type="button" id="editwork">Edit work &amp; splits</button>' : '') +
-          '<button type="button" class="primary" id="exportSingleCwr">Export CWR .V22</button>' +
-          '<button type="button" id="emitZavFromWork">Emit .zav Package</button>' +
-        '</div>';
+
+        // Level 1: Core Work Metadata
+        html = '<section class="meta-level"><div class="meta-level-head"><span class="meta-level-tag">Level 1 · Core Musical Work Metadata</span></div>' +
+          renderMetaGrid([
+            ['Work Title', wrk.titolo || '—', { wide: true }],
+            ['Alternative Titles (SIAE)', altTitles.length ? altTitles.join(' · ') : '—', { wide: true }],
+            ['ISWC', wrk.iswc_test || 'Awaiting ISWC', { code: Boolean(wrk.iswc_test) }],
+            ['Society Work Code', wrk.codice_collecting_test || '—', { code: true }],
+            ['CWR Ownership Total', 'PR ' + (totPr / 100).toFixed(2) + '% · MR ' + (totMr / 100).toFixed(2) + '%', { pill: true, tone: splitTone }],
+            ['Publisher / Writer Split', 'Pub ' + (pubPr / 100).toFixed(2) + '% / Wri ' + (Math.max(0, totPr - pubPr) / 100).toFixed(2) + '%'],
+            ['Deposit Status', wrk.stato_deposito || '—', { wide: true }],
+            ['Linked Recordings', linkedRecordings.length + ' recording(s)']
+          ]) +
+          (modalWarns.length ? '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:8px 0">' + modalWarns.map((w) => '<span class="pill" data-tone="warning">' + esc(w) + '</span>').join('') + '</div>' : '') +
+          '<div class="insp-action-row">' +
+            ((editClient === wrk.cliente_id || isGlobalAdmin) ? '<button type="button" id="editwork">Edit work &amp; splits</button>' : '') +
+            '<button type="button" id="exportWorkCsv">Export Work CSV</button>' +
+            '<button type="button" class="primary" id="exportSingleCwr">Export CWR .V22</button>' +
+            '<button type="button" id="emitZavFromWork">Emit .zav Package</button>' +
+          '</div>' +
+          (workSpotify ? renderSpotifyActionBar('Spotify Linked', 'track', workSpotify.external_id, workSpotify.url, wrk.titolo || 'Work') : '') +
+        '</section>';
+
+        // Level 2: Publishing Interests & Linked Recordings
+        html += '<section class="meta-level"><div class="meta-level-head"><span class="meta-level-tag">Level 2 · Publishing Shares &amp; Linked Recordings</span></div>';
         html += '<section class="section"><h2>Publishing Interests (' + workShares.length + ')</h2>' +
           (workShares.length
             ? '<div class="shares-table-wrap"><table class="shares-table"><thead><tr><th>Rightsholder &amp; IPI</th><th>Role</th><th class="num">PR %</th><th class="num">MR %</th></tr></thead><tbody>' +
@@ -1077,20 +1224,36 @@ async function details(r, skipHistoryPush = false, rowIndex = -1) {
               '</tbody><tfoot><tr><td colspan="2">Total Ownership (' + sumPool.length + ' interests)</td><td class="num">' + (totPr / 100).toFixed(2) + '%</td><td class="num">' + (totMr / 100).toFixed(2) + '%</td></tr></tfoot></table></div>'
             : '<p class="note">No publishing interests recorded.</p>') +
           '</section>';
-        html += listing('Linked recordings (' + linkedRecordings.length + ')', linkedRecordings, (x, idx) => {
+        html += listing('Linked Recordings (' + linkedRecordings.length + ')', linkedRecordings, (x, idx) => {
           const tk = x.registrazione_id || x.isrc_normalized || x.titolo;
-          const dur = x.durata_sec ? formatDuration(x.durata_sec) : '3:00';
+          const dur = x.durata_sec ? formatDuration(x.durata_sec) : '—';
           return '<div class="track-row-left">' +
             '<button type="button" class="inline-play-btn work-rec-play-btn" data-rec-idx="' + idx + '" data-track-key="' + esc(tk) + '" title="Play recording master">▶</button>' +
             related('Recordings', x, 'registrazione_id', 'titolo') +
             (x.artista_nome ? '<span style="color:var(--muted);font-size:12px">by ' + esc(x.artista_nome) + '</span>' : '') +
           '</div>' +
           '<div class="track-row-right">' +
-            (x.isrc_normalized ? '<span class="pill-code">' + esc(x.isrc_normalized) + '</span>' : '') +
+            (x.isrc_normalized ? '<span class="pill-code" title="Click to copy">' + esc(x.isrc_normalized) + '</span>' : '') +
             '<span class="deck-time">' + esc(dur) + '</span>' +
           '</div>';
         });
-        html += '<p style="font-size:12.5px;color:var(--ink-secondary)">Client register · <span class="pill" data-tone="' + statusTone(d.replicas?.client) + '">' + esc(d.replicas?.client || 'Unconnected') + '</span> &nbsp; Master register · <span class="pill" data-tone="' + statusTone(d.replicas?.master) + '">' + esc(d.replicas?.master || 'Unconnected') + '</span></p>';
+        html += '</section>';
+
+        // Level 3: Technical & Compliance (Expandable)
+        const codesList = d.codici_opera || [];
+        html += '<details class="tech-details"><summary>Level 3 · Technical, Society Codes &amp; Sync Registers</summary>' +
+          renderMetaGrid([
+            ['Work ID', wrk.opera_id, { code: true }],
+            ['Client Tenant', wrk.cliente_id, { code: true }],
+            ['Language', wrk.lingua || 'IT'],
+            ['Record Revision', 'v' + (wrk.version || 1)],
+            ['Client Register', d.replicas?.client || 'Unconnected', { pill: true, tone: statusTone(d.replicas?.client) }],
+            ['Master Register', d.replicas?.master || 'Unconnected', { pill: true, tone: statusTone(d.replicas?.master) }]
+          ]) +
+          (codesList.length ? listing('Registered Society Codes (' + codesList.length + ')', codesList, (c) =>
+            '<span><strong>' + esc(c.ente) + '</strong> · ' + esc(c.tipo) + '</span><span class="pill-code" title="Click to copy">' + esc(c.codice) + '</span>'
+          ) : '') +
+        '</details>';
       }
     }
 
@@ -1233,8 +1396,20 @@ async function details(r, skipHistoryPush = false, rowIndex = -1) {
     const detailRoot = $('inspBody') || $('body');
 
     // Bindings after inspector render
+    if (selected === 'Products') {
+      if ($('exportReleaseCsv')) $('exportReleaseCsv').onclick = () => exportCatalogCsv('releases', { id: r.uscita_id });
+    }
+    if (selected === 'Recordings') {
+      if ($('exportRecCsv')) $('exportRecCsv').onclick = () => exportCatalogCsv('recordings', { id: r.registrazione_id });
+      if ($('addRecToPlaylistBtn')) $('addRecToPlaylistBtn').onclick = () => openAddToPlaylistModal([r.registrazione_id]);
+      if ($('emitZavFromRec')) $('emitZavFromRec').onclick = () => {
+        const firstRel = (r.presente_nelle_uscite && r.presente_nelle_uscite[0]?.uscita_id) || '';
+        openEmitZavModal(firstRel ? { release_ids: [firstRel] } : {});
+      };
+    }
     if (selected === 'Works') {
       if ($('editwork')) $('editwork').onclick = () => createWork(r, workShares);
+      if ($('exportWorkCsv')) $('exportWorkCsv').onclick = () => exportCatalogCsv('works', { id: r.opera_id });
       if ($('exportSingleCwr')) $('exportSingleCwr').onclick = () => openCwrExportModal([r.opera_id]);
       if ($('emitZavFromWork')) $('emitZavFromWork').onclick = () => openEmitZavModal({ work_ids: [r.opera_id] });
       detailRoot.querySelectorAll('.work-rec-play-btn').forEach((btn) => {
@@ -2362,8 +2537,8 @@ async function showOverview() {
 
     const caMeta = overview.metrics?.catalog_analytics;
     const primaryMetrics = [
-      ['Releases (UPC)', 'total_releases', caMeta ? (Number(caMeta.spotify_albums || 0).toLocaleString('en-US') + ' linked on Spotify') : 'Commercial products', () => navigate('Catalog', 'Products')],
       ['Recordings (ISRC)', 'total_recordings', caMeta ? (Number(caMeta.spotify_tracks || 0).toLocaleString('en-US') + ' linked on Spotify') : 'Master audio assets', () => navigate('Catalog', 'Recordings')],
+      ['Releases (UPC)', 'total_releases', caMeta ? (Number(caMeta.spotify_albums || 0).toLocaleString('en-US') + ' linked on Spotify') : 'Commercial products', () => navigate('Catalog', 'Products')],
       ['Musical Works', 'total_works', '100% CWR PR/MR balanced', () => navigate('Publishing', 'Works')],
       ['Reconciliation Queue', 'pending_reviews', caMeta?.reviews_summary ? (caMeta.reviews_summary.decided + ' / ' + caMeta.reviews_summary.total + ' decided') : 'Pending review items', () => navigate('Catalog', 'Reconciliation')]
     ];
@@ -2708,7 +2883,7 @@ async function renderReconciliationPanel() {
             ? list.map((d) => {
                 const dec = d.decision || '';
                 const spHtml = d.spotify_track_id
-                  ? '<button type="button" onclick="openSpotifyDrawer(\'track\',\'' + esc(d.spotify_track_id) + '\',' + JSON.stringify(d.artist || d.review_id) + ')">▶ Spotify</button>' +
+                  ? '<button type="button" data-spotify-kind="track" data-spotify-id="' + esc(d.spotify_track_id) + '" data-spotify-title="' + esc(d.artist || d.review_id) + '">▶ Spotify</button>' +
                     (d.spotify_url ? ' <a class="dsp-link-btn" href="' + esc(d.spotify_url) + '" target="_blank" rel="noopener noreferrer">↗</a>' : '')
                   : (d.spotify_url ? '<a class="dsp-link-btn" href="' + esc(d.spotify_url) + '" target="_blank" rel="noopener noreferrer">Spotify ↗</a>' : '');
                 return '<article class="recon-card" data-review-id="' + esc(d.review_id) + '">' +
@@ -2813,6 +2988,302 @@ async function renderReconciliationPanel() {
     };
   } catch (err) {
     box.innerHTML = '<section class="panel" style="padding:20px 24px"><p class="note">Unable to load reconciliation queue: ' + esc(err.message || 'Sign in as a catalog operator or Global Admin.') + '</p></section>';
+  }
+}
+
+/* ==========================================================================
+   Catalog Playlists Manager (Create, Reorder, Add from Recordings, CSV & .zav)
+   ========================================================================== */
+let activePlaylistId = null;
+
+function openCreatePlaylistModal(prefillRecordingIds = []) {
+  resetModalHistory();
+  modal('New Playlist', '<form id="createPlForm">' +
+    '<label>Playlist Title<input name="title" required maxlength="160" placeholder="e.g. Sync Pitch · Indie Italy 2026"></label>' +
+    '<div class="fields">' +
+      '<label>Purpose<select name="purpose"><option>Pitching / Sync</option><option>Partner Delivery</option><option>Editorial</option><option>Press / Promo</option><option>Internal Selection</option></select></label>' +
+    '</div>' +
+    '<label>Description / Brief<textarea name="description" rows="3" placeholder="Optional context, mood, target partner or campaign notes"></textarea></label>' +
+    (prefillRecordingIds.length ? '<p class="note">Includes <strong>' + prefillRecordingIds.length + ' selected recording(s)</strong>.</p>' : '') +
+    '<output id="createPlOut"></output>' +
+    '<button type="submit" class="primary">Create Playlist</button>' +
+  '</form>');
+  $('createPlForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget, out = $('createPlOut');
+    out.textContent = 'Creating playlist…';
+    try {
+      const res = await apiPostJson('zav/playlists', {
+        action: 'create',
+        cliente_id: $('client').value,
+        title: f.elements.title.value.trim(),
+        purpose: f.elements.purpose.value,
+        description: f.elements.description.value.trim(),
+        recording_ids: prefillRecordingIds
+      });
+      $('detail').close();
+      activePlaylistId = res.playlist.playlist_id;
+      if (typeof window.showToast === 'function') window.showToast('Playlist "' + res.playlist.title + '" created', { tone: 'success' });
+      navigate('Catalog', 'Playlists');
+    } catch (err) {
+      out.textContent = err.message || 'Could not create playlist';
+    }
+  };
+}
+window.openCreatePlaylistModal = openCreatePlaylistModal;
+
+async function openAddToPlaylistModal(recordingIds) {
+  const ids = (recordingIds || []).filter(Boolean);
+  if (!ids.length) return;
+  resetModalHistory();
+  modal('Add ' + ids.length + ' Recording(s) to Playlist', '<div id="addPlBox"><p class="note">Loading playlists…</p></div>');
+  try {
+    const data = await api('zav/playlists', { cliente_id: $('client').value });
+    const pls = data.items || [];
+    $('addPlBox').innerHTML =
+      (pls.length
+        ? '<form id="pickPlForm">' +
+            '<label>Choose existing playlist<select name="playlist_id">' +
+              pls.map((p) => '<option value="' + esc(p.playlist_id) + '">' + esc(p.title) + ' (' + esc(p.track_count) + ' tracks · ' + esc(p.purpose) + ')</option>').join('') +
+            '</select></label>' +
+            '<output id="pickPlOut"></output>' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">' +
+              '<button type="submit" class="primary">Add to Selected Playlist</button>' +
+              '<button type="button" id="newPlFromPicker">+ Create New Playlist Instead</button>' +
+            '</div>' +
+          '</form>'
+        : '<p class="note">No playlists exist yet for this catalog.</p><button type="button" class="primary" id="newPlFromPicker">+ Create New Playlist with ' + ids.length + ' Track(s)</button>');
+    if ($('newPlFromPicker')) {
+      $('newPlFromPicker').onclick = () => openCreatePlaylistModal(ids);
+    }
+    if ($('pickPlForm')) {
+      $('pickPlForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const pid = e.currentTarget.elements.playlist_id.value;
+        try {
+          const res = await apiPostJson('zav/playlists', { action: 'add_tracks', playlist_id: pid, recording_ids: ids, cliente_id: $('client').value });
+          $('detail').close();
+          if (typeof window.showToast === 'function') window.showToast('Added ' + res.added + ' track(s) to playlist (' + res.track_count + ' total)', { tone: 'success' });
+          if (typeof window.oma2ClearBulk === 'function') window.oma2ClearBulk(true);
+        } catch (err) {
+          $('pickPlOut').textContent = err.message || 'Failed to add tracks';
+        }
+      };
+    }
+  } catch (err) {
+    $('addPlBox').innerHTML = '<p class="note">' + esc(err.message || 'Unable to load playlists') + '</p>';
+  }
+}
+window.openAddToPlaylistModal = openAddToPlaylistModal;
+
+function openExportPlaylistZavModal(pl) {
+  resetModalHistory();
+  modal('Export Playlist as ZAV Package', '<form id="plZavForm">' +
+    '<p class="note">Generates an Ed25519-signed ZAV container for <strong>' + esc(pl.title) + '</strong> (' + esc(pl.track_count) + ' tracks), preserving track order, ISRCs, CWR splits, credits, Spotify links and authorized covers.</p>' +
+    '<div class="fields">' +
+      '<label>Container Profile<select name="package_type"><option value="light" selected>Light (.zavlight · Metadata, CWR splits, DSP links &amp; covers — works for all tracks)</option><option value="full">Full (.zav · Includes AES-256-GCM encrypted audio masters where uploaded)</option></select></label>' +
+    '</div>' +
+    '<div class="fields">' +
+      '<label>Recipient / Partner<input name="recipient" required value="PARTNER-SYNC-PITCH"></label>' +
+      '<label>Territory<input name="territory" required value="WW" maxlength="5"></label>' +
+    '</div>' +
+    '<output id="plZavOut"></output>' +
+    '<button type="submit" class="primary">Sign &amp; Download Playlist ZAV</button>' +
+  '</form>');
+  $('plZavForm').onsubmit = async (e) => {
+    e.preventDefault();
+    const f = e.currentTarget, out = $('plZavOut');
+    out.textContent = 'Signing playlist ZAV container…';
+    try {
+      const res = await apiPostJson('zav/playlists/export-zav', {
+        playlist_id: pl.playlist_id,
+        package_type: f.elements.package_type.value,
+        recipient: f.elements.recipient.value.trim(),
+        territory: f.elements.territory.value.trim().toUpperCase(),
+        cliente_id: $('client').value
+      });
+      const ext = res.package_type === 'full' ? '.zav' : '.zavlight';
+      const dl = await downloadAuthenticatedBinary(res.download_endpoint, res.package_id + '_rev' + res.revision + ext);
+      out.innerHTML = '✓ Exported <strong>' + esc(dl.filename) + '</strong> (' + Number(res.byte_size).toLocaleString('en-US') + ' bytes) · SHA-256: <code>' + esc(String(res.package_sha256).slice(0, 20)) + '…</code>';
+      if (typeof window.showToast === 'function') window.showToast('Downloaded ' + dl.filename, { tone: 'success' });
+    } catch (err) {
+      out.textContent = err.message || 'Playlist ZAV export failed';
+    }
+  };
+}
+
+async function renderPlaylistsPanel() {
+  $('gridSection').hidden = true;
+  const box = $('contextSummary');
+  box.hidden = false;
+  box.innerHTML = '<section class="panel" style="padding:20px 24px"><p class="note">Loading playlists…</p></section>';
+  const client = $('client').value;
+  try {
+    const data = await api('zav/playlists', { cliente_id: client });
+    const pls = data.items || [];
+    if (!activePlaylistId && pls.length) activePlaylistId = pls[0].playlist_id;
+    if (activePlaylistId && !pls.some((p) => p.playlist_id === activePlaylistId)) {
+      activePlaylistId = pls.length ? pls[0].playlist_id : null;
+    }
+
+    let detail = null;
+    if (activePlaylistId) {
+      detail = await api('zav/playlists/' + encodeURIComponent(activePlaylistId), { cliente_id: client });
+    }
+
+    const listHtml = pls.length
+      ? pls.map((p) =>
+          '<button type="button" class="pl-list-item' + (p.playlist_id === activePlaylistId ? ' is-active' : '') + '" data-pl-id="' + esc(p.playlist_id) + '">' +
+            '<div><strong>' + esc(p.title) + '</strong><div class="pl-list-meta"><span class="pill">' + esc(p.purpose) + '</span><span>' + esc(p.track_count) + ' tracks · ' + esc(formatDuration(p.total_duration_sec || 0)) + '</span></div></div>' +
+          '</button>'
+        ).join('')
+      : '<div class="pl-empty"><p class="note">No playlists created yet.</p><button type="button" class="primary" id="plEmptyCreateBtn">+ Create First Playlist</button></div>';
+
+    let detailHtml = '<div class="pl-empty"><p class="note">Select a playlist on the left or create a new one.</p></div>';
+    if (detail && detail.playlist) {
+      const pl = detail.playlist;
+      const trks = detail.tracks || [];
+      detailHtml =
+        '<div class="pl-detail-head">' +
+          '<div>' +
+            '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">' +
+              '<h2 style="margin:0">' + esc(pl.title) + '</h2>' +
+              '<span class="pill">' + esc(pl.purpose) + '</span>' +
+              '<span class="pill-code" title="Click to copy">' + esc(pl.playlist_id) + '</span>' +
+            '</div>' +
+            (pl.description ? '<p class="note" style="margin:6px 0 0">' + esc(pl.description) + '</p>' : '') +
+            '<p class="muted" style="font-size:12px;margin:6px 0 0">' + esc(pl.track_count) + ' tracks · Total duration ' + esc(formatDuration(pl.total_duration_sec || 0)) + '</p>' +
+          '</div>' +
+          '<div class="insp-action-row">' +
+            '<button type="button" id="plExportCsvBtn">Export CSV</button>' +
+            '<button type="button" class="primary" id="plExportZavBtn">Export .zav / .zavlight</button>' +
+            '<button type="button" class="danger" id="plDeleteBtn">Delete</button>' +
+          '</div>' +
+        '</div>' +
+        '<div class="pl-add-bar">' +
+          '<input type="search" id="plTrackSearch" placeholder="Search catalog recordings by title, artist or ISRC to add…" autocomplete="off">' +
+          '<div id="plTrackResults" class="pl-search-results"></div>' +
+        '</div>' +
+        '<div class="pl-tracks-list">' +
+          (trks.length
+            ? trks.map((t, idx) =>
+                '<div class="pl-track-row" data-rid="' + esc(t.registrazione_id) + '">' +
+                  '<div class="track-row-left">' +
+                    '<span class="track-pos">' + String(idx + 1).padStart(2, '0') + '</span>' +
+                    '<button type="button" class="inline-play-btn pl-play-btn" data-pl-idx="' + idx + '" title="Play audio">▶</button>' +
+                    '<div><strong>' + esc(t.titolo) + '</strong><div class="muted" style="font-size:12px">' + esc(t.artista_nome || '—') + ' · ' + esc(t.etichetta || '—') + '</div></div>' +
+                  '</div>' +
+                  '<div class="track-row-right">' +
+                    (t.isrc_normalized ? '<span class="pill-code" title="Click to copy">' + esc(t.isrc_normalized) + '</span>' : '') +
+                    '<span class="deck-time">' + esc(formatDuration(t.durata_sec || 0)) + '</span>' +
+                    (t.spotify_id ? '<button type="button" data-spotify-kind="track" data-spotify-id="' + esc(t.spotify_id) + '" data-spotify-title="' + esc((t.artista_nome ? t.artista_nome + ' — ' : '') + t.titolo) + '">▶ Spotify</button>' : '') +
+                    '<button type="button" class="icon-chip-btn pl-up-btn" data-idx="' + idx + '"' + (idx === 0 ? ' disabled' : '') + ' title="Move up">↑</button>' +
+                    '<button type="button" class="icon-chip-btn pl-dn-btn" data-idx="' + idx + '"' + (idx === trks.length - 1 ? ' disabled' : '') + ' title="Move down">↓</button>' +
+                    '<button type="button" class="icon-chip-btn pl-rm-btn" data-rid="' + esc(t.registrazione_id) + '" title="Remove from playlist">×</button>' +
+                  '</div>' +
+                '</div>'
+              ).join('')
+            : '<p class="note" style="padding:18px 0">This playlist has no tracks yet. Search above or select recordings in the Recordings tab and click "+ Add to Playlist".</p>') +
+        '</div>';
+    }
+
+    box.innerHTML =
+      '<section class="pl-shell" data-testid="playlists-panel">' +
+        '<div class="panel pl-sidebar">' +
+          '<div class="pl-sidebar-head"><strong>Playlists (' + pls.length + ')</strong><button type="button" class="primary" id="plNewBtn">+ New</button></div>' +
+          '<div class="pl-list">' + listHtml + '</div>' +
+        '</div>' +
+        '<div class="panel pl-detail">' + detailHtml + '</div>' +
+      '</section>';
+
+    if ($('plNewBtn')) $('plNewBtn').onclick = () => openCreatePlaylistModal();
+    if ($('plEmptyCreateBtn')) $('plEmptyCreateBtn').onclick = () => openCreatePlaylistModal();
+    box.querySelectorAll('.pl-list-item').forEach((btn) => {
+      btn.onclick = () => {
+        activePlaylistId = btn.getAttribute('data-pl-id');
+        renderPlaylistsPanel();
+      };
+    });
+
+    if (detail && detail.playlist) {
+      const pl = detail.playlist;
+      const trks = detail.tracks || [];
+      if ($('plExportCsvBtn')) $('plExportCsvBtn').onclick = () => exportCatalogCsv('playlist', { id: pl.playlist_id });
+      if ($('plExportZavBtn')) $('plExportZavBtn').onclick = () => openExportPlaylistZavModal(pl);
+      if ($('plDeleteBtn')) $('plDeleteBtn').onclick = async () => {
+        if (!confirm('Delete playlist "' + pl.title + '"?')) return;
+        await apiPostJson('zav/playlists', { action: 'delete', playlist_id: pl.playlist_id, cliente_id: client });
+        activePlaylistId = null;
+        if (typeof window.showToast === 'function') window.showToast('Deleted playlist "' + pl.title + '"', { tone: 'success' });
+        renderPlaylistsPanel();
+      };
+
+      box.querySelectorAll('.pl-play-btn').forEach((btn) => {
+        btn.onclick = () => {
+          const t = trks[Number(btn.getAttribute('data-pl-idx'))];
+          if (t && typeof toggleTrackPlayback === 'function') toggleTrackPlayback(t, {});
+        };
+      });
+
+      const reorderTracks = async (fromIdx, toIdx) => {
+        const orderedIds = trks.map((x) => x.registrazione_id);
+        const [moved] = orderedIds.splice(fromIdx, 1);
+        orderedIds.splice(toIdx, 0, moved);
+        await apiPostJson('zav/playlists', { action: 'reorder', playlist_id: pl.playlist_id, recording_ids: orderedIds, cliente_id: client });
+        renderPlaylistsPanel();
+      };
+      box.querySelectorAll('.pl-up-btn').forEach((b) => {
+        b.onclick = () => reorderTracks(Number(b.getAttribute('data-idx')), Number(b.getAttribute('data-idx')) - 1);
+      });
+      box.querySelectorAll('.pl-dn-btn').forEach((b) => {
+        b.onclick = () => reorderTracks(Number(b.getAttribute('data-idx')), Number(b.getAttribute('data-idx')) + 1);
+      });
+      box.querySelectorAll('.pl-rm-btn').forEach((b) => {
+        b.onclick = async () => {
+          const rid = b.getAttribute('data-rid');
+          await apiPostJson('zav/playlists', { action: 'remove_track', playlist_id: pl.playlist_id, registrazione_id: rid, cliente_id: client });
+          if (typeof window.showToast === 'function') window.showToast('Removed track from playlist', { duration: 1800 });
+          renderPlaylistsPanel();
+        };
+      });
+
+      let plTimer;
+      const srch = $('plTrackSearch');
+      const resBox = $('plTrackResults');
+      if (srch && resBox) {
+        srch.oninput = () => {
+          clearTimeout(plTimer);
+          const q = srch.value.trim();
+          if (q.length < 2) { resBox.innerHTML = ''; return; }
+          plTimer = setTimeout(async () => {
+            try {
+              const found = await api('recordings', { q, cliente_id: client, limit: 8, offset: 0 });
+              const list = found.items || [];
+              resBox.innerHTML = list.length
+                ? list.map((rec) =>
+                    '<button type="button" class="pl-search-hit" data-add-rid="' + esc(rec.registrazione_id) + '">' +
+                      '<span><strong>' + esc(rec.titolo) + '</strong> — ' + esc(rec.artista_nome || '') + '</span>' +
+                      '<span class="pill-code">' + esc(rec.isrc_normalized || rec.registrazione_id) + ' · + Add</span>' +
+                    '</button>'
+                  ).join('')
+                : '<p class="note" style="padding:8px 10px;margin:0">No matching recordings.</p>';
+              resBox.querySelectorAll('.pl-search-hit').forEach((hit) => {
+                hit.onclick = async () => {
+                  const rid = hit.getAttribute('data-add-rid');
+                  await apiPostJson('zav/playlists', { action: 'add_tracks', playlist_id: pl.playlist_id, recording_ids: [rid], cliente_id: client });
+                  srch.value = '';
+                  resBox.innerHTML = '';
+                  if (typeof window.showToast === 'function') window.showToast('Track added to "' + pl.title + '"', { tone: 'success' });
+                  renderPlaylistsPanel();
+                };
+              });
+            } catch {}
+          }, 180);
+        };
+      }
+    }
+  } catch (err) {
+    box.innerHTML = '<section class="panel" style="padding:20px 24px"><p class="note">Unable to load playlists: ' + esc(err.message || 'Sign in required') + '</p></section>';
   }
 }
 

@@ -1,4 +1,6 @@
 #!/usr/bin/env python3
+import csv
+import io
 import json
 import re
 import tempfile
@@ -847,6 +849,294 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     "dsp_links": rel_dsp_links,
                     "assets": asset_summary(conn, "release", ud["uscita_id"], ud["cliente_id"]),
                 })
+                return
+
+            if path == "/api/export/csv":
+                if not (user_auth.get("is_global_admin") or (client_filter != "ALL" and is_catalog_operator(conn, user_auth, client_filter))):
+                    self.send_json({"error": "Catalog operator or Global Admin authority required", "code": "OPERATOR_REQUIRED"}, 403)
+                    return
+                scope = qs.get("scope", ["recordings"])[0].strip().lower()
+                single_id = qs.get("id", [""])[0].strip()
+                ids_raw = qs.get("ids", [""])[0].strip()
+                ids_list = [x.strip() for x in ids_raw.split(",") if x.strip()] if ids_raw else ([] if not single_id else [single_id])
+                q = qs.get("q", [""])[0].strip()
+                quick_filter = qs.get("filter", [""])[0].strip()
+                start_date = qs.get("from", [""])[0].strip()
+                delivery = qs.get("delivery", [""])[0].strip()
+
+                buf = io.StringIO()
+                writer = csv.writer(buf)
+                has_dsp = bool(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zav_dsp_links'").fetchone())
+                has_cred = bool(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zav_recording_credits'").fetchone())
+                has_alt = bool(conn.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='zav_work_alt_titles'").fetchone())
+
+                def _fmt_dur(sec):
+                    s = max(0, int(sec or 0))
+                    return f"{s // 60}:{s % 60:02d}"
+
+                if scope == "recordings":
+                    conds, params = [], []
+                    if client_filter != "ALL":
+                        conds.append("r.cliente_id = ?")
+                        params.append(client_filter)
+                    if ids_list:
+                        conds.append(f"r.registrazione_id IN ({','.join('?' for _ in ids_list)})")
+                        params.extend(ids_list)
+                    if quick_filter == "missing_iswc":
+                        conds.append("EXISTS (SELECT 1 FROM recording_works rw JOIN works w ON rw.opera_id = w.opera_id WHERE rw.registrazione_id = r.registrazione_id AND (w.iswc_test = '' OR w.iswc_test IS NULL))")
+                    elif quick_filter == "shared_master":
+                        conds.append("(SELECT COUNT(*) FROM tracklist tl WHERE tl.registrazione_id = r.registrazione_id) > 1")
+                    if q:
+                        ql = f"%{q}%"
+                        conds.append("(r.registrazione_id LIKE ? OR r.isrc_normalized LIKE ? OR r.titolo LIKE ? OR r.artista_nome LIKE ?)")
+                        params.extend([ql, ql, ql, ql])
+                    where_s = ("WHERE " + " AND ".join(conds)) if conds else ""
+                    recs = rows_to_list(cur.execute(f"SELECT r.* FROM recordings r {where_s} ORDER BY r.artista_nome, r.titolo", params).fetchall())
+                    writer.writerow([
+                        "Recording_ID", "ISRC", "Title", "Version", "Artist", "Duration_Sec", "Duration",
+                        "Label", "Year", "Language", "P_Line", "File_Status",
+                        "Linked_Releases_UPC", "Linked_Works_ISWC", "Credits", "Spotify_URL", "Client_ID"
+                    ])
+                    for rec in recs:
+                        rid = rec["registrazione_id"]
+                        rels_r = cur.execute(
+                            "SELECT u.titolo, u.upc_ean FROM tracklist tl JOIN releases u ON u.uscita_id = tl.uscita_id WHERE tl.registrazione_id = ? ORDER BY u.data_uscita",
+                            (rid,),
+                        ).fetchall()
+                        wrks_r = cur.execute(
+                            "SELECT w.opera_id, w.titolo, w.iswc_test FROM recording_works rw JOIN works w ON w.opera_id = rw.opera_id WHERE rw.registrazione_id = ?",
+                            (rid,),
+                        ).fetchall()
+                        creds_r = cur.execute(
+                            "SELECT contributor_name, role FROM zav_recording_credits WHERE registrazione_id = ? ORDER BY sequence_no",
+                            (rid,),
+                        ).fetchall() if has_cred else []
+                        sp_r = cur.execute(
+                            "SELECT url FROM zav_dsp_links WHERE entity_type='recording' AND entity_id=? AND dsp_name='Spotify' AND status='active' LIMIT 1",
+                            (rid,),
+                        ).fetchone() if has_dsp else None
+                        writer.writerow([
+                            rid, rec.get("isrc_normalized") or "", rec.get("titolo") or "", rec.get("versione") or "Original",
+                            rec.get("artista_nome") or "", rec.get("durata_sec") or 0, _fmt_dur(rec.get("durata_sec")),
+                            rec.get("etichetta") or "", rec.get("anno") or "", rec.get("lingua") or "", rec.get("p_line") or "",
+                            rec.get("stato_file") or "",
+                            " | ".join(f"{x[0]} ({x[1] or 'no UPC'})" for x in rels_r),
+                            " | ".join(f"{x[0]} {x[2] or ''}".strip() for x in wrks_r),
+                            " | ".join(f"{x[0]} [{x[1]}]" for x in creds_r),
+                            sp_r[0] if sp_r else "",
+                            rec.get("cliente_id") or "",
+                        ])
+                    fname = f"oma_recording_{single_id}.csv" if single_id else f"oma_recordings_{client_filter}.csv"
+
+                elif scope == "releases":
+                    conds, params = [], []
+                    if client_filter != "ALL":
+                        conds.append("u.cliente_id = ?")
+                        params.append(client_filter)
+                    if ids_list:
+                        conds.append(f"u.uscita_id IN ({','.join('?' for _ in ids_list)})")
+                        params.extend(ids_list)
+                    if start_date:
+                        conds.append("u.data_uscita >= ?")
+                        params.append(start_date)
+                    if delivery:
+                        conds.append("u.stato_ddex LIKE ?")
+                        params.append({"Delivered": "Consegnat%", "Draft": "Bozza%"}.get(delivery, delivery))
+                    if quick_filter:
+                        conds.append("u.formato = ?")
+                        params.append({"Single": "Singolo"}.get(quick_filter, quick_filter))
+                    if q:
+                        ql = f"%{q}%"
+                        conds.append("(u.uscita_id LIKE ? OR u.titolo LIKE ? OR u.upc_ean LIKE ?)")
+                        params.extend([ql, ql, ql])
+                    where_s = ("WHERE " + " AND ".join(conds)) if conds else ""
+                    rels = rows_to_list(cur.execute(f"SELECT u.* FROM releases u {where_s} ORDER BY u.data_uscita DESC, u.titolo", params).fetchall())
+                    if single_id and len(rels) == 1:
+                        # Single release -> detailed tracklist CSV
+                        u = rels[0]
+                        sp_alb = cur.execute(
+                            "SELECT url FROM zav_dsp_links WHERE entity_type='release' AND entity_id=? AND dsp_name='Spotify' AND status='active' LIMIT 1",
+                            (u["uscita_id"],),
+                        ).fetchone() if has_dsp else None
+                        trks = rows_to_list(cur.execute(
+                            """SELECT tl.disco, tl.posizione, r.*
+                               FROM tracklist tl JOIN recordings r ON r.registrazione_id = tl.registrazione_id
+                               WHERE tl.uscita_id = ? ORDER BY tl.disco, tl.posizione""",
+                            (u["uscita_id"],),
+                        ).fetchall())
+                        writer.writerow([
+                            "Release_ID", "Release_Title", "UPC", "Release_Date", "Format", "Label", "Spotify_Album_URL",
+                            "Disc", "Track_No", "Recording_ID", "ISRC", "Track_Title", "Artist", "Duration", "P_Line", "Spotify_Track_URL"
+                        ])
+                        for t in trks:
+                            sp_t = cur.execute(
+                                "SELECT url FROM zav_dsp_links WHERE entity_type='recording' AND entity_id=? AND dsp_name='Spotify' AND status='active' LIMIT 1",
+                                (t["registrazione_id"],),
+                            ).fetchone() if has_dsp else None
+                            writer.writerow([
+                                u["uscita_id"], u.get("titolo") or "", u.get("upc_ean") or "", u.get("data_uscita") or "",
+                                u.get("formato") or "", u.get("etichetta") or "", sp_alb[0] if sp_alb else "",
+                                t.get("disco") or 1, t.get("posizione") or 1, t["registrazione_id"],
+                                t.get("isrc_normalized") or "", t.get("titolo") or "", t.get("artista_nome") or "",
+                                _fmt_dur(t.get("durata_sec")), t.get("p_line") or "", sp_t[0] if sp_t else "",
+                            ])
+                        fname = f"oma_release_{u['uscita_id']}_tracklist.csv"
+                    else:
+                        writer.writerow(["Release_ID", "Title", "Format", "UPC_EAN", "Label", "Release_Date", "Tracks", "Delivery_Status", "Spotify_Album_URL", "Client_ID"])
+                        for u in rels:
+                            tcnt = cur.execute("SELECT COUNT(*) FROM tracklist WHERE uscita_id=?", (u["uscita_id"],)).fetchone()[0]
+                            sp_alb = cur.execute(
+                                "SELECT url FROM zav_dsp_links WHERE entity_type='release' AND entity_id=? AND dsp_name='Spotify' AND status='active' LIMIT 1",
+                                (u["uscita_id"],),
+                            ).fetchone() if has_dsp else None
+                            writer.writerow([
+                                u["uscita_id"], u.get("titolo") or "", u.get("formato") or "", u.get("upc_ean") or "",
+                                u.get("etichetta") or "", u.get("data_uscita") or "", tcnt, u.get("stato_ddex") or "",
+                                sp_alb[0] if sp_alb else "", u.get("cliente_id") or "",
+                            ])
+                        fname = f"oma_releases_{client_filter}.csv"
+
+                elif scope == "works":
+                    conds, params = [], []
+                    if client_filter != "ALL":
+                        conds.append("w.cliente_id = ?")
+                        params.append(client_filter)
+                    if ids_list:
+                        conds.append(f"w.opera_id IN ({','.join('?' for _ in ids_list)})")
+                        params.extend(ids_list)
+                    if quick_filter == "missing_iswc":
+                        conds.append("(w.iswc_test = '' OR w.iswc_test IS NULL)")
+                    elif quick_filter == "irregular":
+                        conds.append("w.stato_deposito LIKE 'Irregolare%'")
+                    elif quick_filter == "non_iscritti":
+                        conds.append("""EXISTS (
+                            SELECT 1 FROM cwr_interests ci LEFT JOIN subjects s ON s.soggetto_id = ci.soggetto_id
+                            WHERE ci.opera_id = w.opera_id AND ci.basis = 'ownership'
+                              AND (upper(COALESCE(s.nome_fittizio, '')) LIKE '%NON AMMINISTRATO%' OR s.ipi_code IS NULL OR length(trim(s.ipi_code)) != 11)
+                        )""")
+                    elif quick_filter in ("pub_50", "pub_25", "pub_833"):
+                        tb = {"pub_50": (4985, 5015), "pub_25": (2485, 2515), "pub_833": (820, 845)}[quick_filter]
+                        conds.append("EXISTS (SELECT 1 FROM cwr_interests ci WHERE ci.opera_id = w.opera_id AND ci.basis='ownership' AND ci.role IN ('E','SE','AM','ES','PA','AQ') AND ci.pr BETWEEN ? AND ?)")
+                        params.extend([tb[0], tb[1]])
+                    elif quick_filter == "cwr_warnings":
+                        conds.append("""(
+                            EXISTS (SELECT 1 FROM cwr_interests ci LEFT JOIN subjects s ON s.soggetto_id = ci.soggetto_id WHERE ci.opera_id = w.opera_id AND ci.basis='ownership' AND (s.ipi_code IS NULL OR length(trim(s.ipi_code)) != 11))
+                            OR COALESCE((SELECT SUM(ci.pr) FROM cwr_interests ci WHERE ci.opera_id = w.opera_id AND ci.basis='ownership' AND ci.role IN ('E','SE','AM','ES','PA','AQ')), 0) > 5000
+                        )""")
+                    if q:
+                        ql = f"%{q}%"
+                        conds.append("(w.opera_id LIKE ? OR w.titolo LIKE ? OR w.iswc_test LIKE ? OR w.codice_collecting_test LIKE ?)")
+                        params.extend([ql, ql, ql, ql])
+                    where_s = ("WHERE " + " AND ".join(conds)) if conds else ""
+                    wrks = rows_to_list(cur.execute(f"SELECT w.* FROM works w {where_s} ORDER BY w.titolo", params).fetchall())
+                    if single_id and len(wrks) == 1:
+                        # Single work -> per-rightsholder CWR split rows
+                        w = wrks[0]
+                        alts = [x[0] for x in cur.execute("SELECT alt_title FROM zav_work_alt_titles WHERE opera_id=?", (w["opera_id"],)).fetchall()] if has_alt else []
+                        shares = work_interests(conn, w["opera_id"])
+                        writer.writerow(["Work_ID", "Title", "Alt_Titles", "ISWC", "Society_Code", "Status", "Party_ID", "Rightsholder", "IPI", "Role", "Basis", "Territory", "PR_Pct", "MR_Pct", "SR_Pct"])
+                        for sh in shares:
+                            writer.writerow([
+                                w["opera_id"], w.get("titolo") or "", " | ".join(alts), w.get("iswc_test") or "",
+                                w.get("codice_collecting_test") or "", w.get("stato_deposito") or "",
+                                sh.get("party_id") or "", sh.get("party_name") or "", sh.get("ipi") or "",
+                                sh.get("role") or "", sh.get("basis") or "", sh.get("territory") or "",
+                                f"{(sh['pr'] / 100):.2f}" if sh.get("pr") is not None else "",
+                                f"{(sh['mr'] / 100):.2f}" if sh.get("mr") is not None else "",
+                                f"{(sh['sr'] / 100):.2f}" if sh.get("sr") is not None else "",
+                            ])
+                        fname = f"oma_work_{w['opera_id']}_splits.csv"
+                    else:
+                        writer.writerow(["Work_ID", "Title", "Alt_Titles", "ISWC", "Society_Code", "Deposit_Status", "PR_Total_Pct", "MR_Total_Pct", "Rightsholders_Splits", "Linked_Recordings", "Client_ID"])
+                        for w in wrks:
+                            oid = w["opera_id"]
+                            alts = [x[0] for x in cur.execute("SELECT alt_title FROM zav_work_alt_titles WHERE opera_id=?", (oid,)).fetchall()] if has_alt else []
+                            shs = work_interests(conn, oid)
+                            own = [x for x in shs if x.get("basis") == "ownership"] or shs
+                            pr_t = sum(int(x["pr"]) for x in own if x.get("pr") is not None) / 100.0
+                            mr_t = sum(int(x["mr"]) for x in own if x.get("mr") is not None) / 100.0
+                            rcnt = cur.execute("SELECT COUNT(*) FROM recording_works WHERE opera_id=?", (oid,)).fetchone()[0]
+                            writer.writerow([
+                                oid, w.get("titolo") or "", " | ".join(alts), w.get("iswc_test") or "",
+                                w.get("codice_collecting_test") or "", w.get("stato_deposito") or "",
+                                f"{pr_t:.2f}", f"{mr_t:.2f}",
+                                " | ".join(f"{x.get('party_name') or x.get('party_id')} [{x.get('role')} IPI:{x.get('ipi') or '-'} PR:{(x['pr']/100):.2f}% MR:{(x['mr']/100):.2f}%]" for x in own if x.get("pr") is not None and x.get("mr") is not None),
+                                rcnt, w.get("cliente_id") or "",
+                            ])
+                        fname = f"oma_publishing_works_{client_filter}.csv"
+
+                elif scope == "subjects":
+                    conds, params = [], []
+                    if client_filter != "ALL":
+                        conds.append("cliente_id = ?")
+                        params.append(client_filter)
+                    if ids_list:
+                        conds.append(f"soggetto_id IN ({','.join('?' for _ in ids_list)})")
+                        params.extend(ids_list)
+                    if q:
+                        ql = f"%{q}%"
+                        conds.append("(soggetto_id LIKE ? OR nome_fittizio LIKE ? OR ipi_code LIKE ?)")
+                        params.extend([ql, ql, ql])
+                    where_s = ("WHERE " + " AND ".join(conds)) if conds else ""
+                    subs = rows_to_list(cur.execute(f"SELECT * FROM subjects {where_s} ORDER BY nome_fittizio", params).fetchall())
+                    writer.writerow(["Subject_ID", "Name", "IPI_Code", "Roles", "Client_ID"])
+                    for s in subs:
+                        writer.writerow([s["soggetto_id"], s.get("nome_fittizio") or "", s.get("ipi_code") or "", s.get("ruoli_abilitati") or "", s.get("cliente_id") or ""])
+                    fname = f"oma_subjects_{client_filter}.csv"
+
+                elif scope == "playlist":
+                    if not single_id:
+                        self.send_json({"error": "id (playlist_id) is required for scope=playlist"}, 400)
+                        return
+                    pl = cur.execute("SELECT * FROM zav_playlists WHERE playlist_id=?", (single_id,)).fetchone()
+                    if not pl:
+                        self.send_json({"error": "Playlist not found"}, 404)
+                        return
+                    if client_filter != "ALL" and pl["cliente_id"] != client_filter:
+                        self.send_json({"error": "Tenant isolation block"}, 403)
+                        return
+                    trks = rows_to_list(cur.execute(
+                        """SELECT pt.posizione, pt.note, r.*
+                           FROM zav_playlist_tracks pt JOIN recordings r ON r.registrazione_id = pt.registrazione_id
+                           WHERE pt.playlist_id = ? ORDER BY pt.posizione""",
+                        (single_id,),
+                    ).fetchall())
+                    writer.writerow([
+                        "Playlist_ID", "Playlist_Title", "Purpose", "Position", "Recording_ID", "ISRC",
+                        "Track_Title", "Artist", "Duration", "Label", "Year", "P_Line", "ISWC", "Spotify_URL", "Note"
+                    ])
+                    for t in trks:
+                        iswc_r = cur.execute(
+                            "SELECT w.iswc_test FROM recording_works rw JOIN works w ON w.opera_id = rw.opera_id WHERE rw.registrazione_id = ? LIMIT 1",
+                            (t["registrazione_id"],),
+                        ).fetchone()
+                        sp_r = cur.execute(
+                            "SELECT url FROM zav_dsp_links WHERE entity_type='recording' AND entity_id=? AND dsp_name='Spotify' AND status='active' LIMIT 1",
+                            (t["registrazione_id"],),
+                        ).fetchone() if has_dsp else None
+                        writer.writerow([
+                            pl["playlist_id"], pl["title"], pl["purpose"], t["posizione"], t["registrazione_id"],
+                            t.get("isrc_normalized") or "", t.get("titolo") or "", t.get("artista_nome") or "",
+                            _fmt_dur(t.get("durata_sec")), t.get("etichetta") or "", t.get("anno") or "",
+                            t.get("p_line") or "", iswc_r[0] if iswc_r and iswc_r[0] else "",
+                            sp_r[0] if sp_r else "", t.get("note") or "",
+                        ])
+                    safe_pl = re.sub(r"[^A-Za-z0-9_-]", "_", pl["title"])[:40] or pl["playlist_id"]
+                    fname = f"oma_playlist_{safe_pl}.csv"
+                else:
+                    self.send_json({"error": f"Unsupported CSV export scope: {scope}"}, 400)
+                    return
+
+                csv_bytes = ("\ufeff" + buf.getvalue()).encode("utf-8")
+                sha = hashlib.sha256(csv_bytes).hexdigest()
+                self.send_response(200)
+                self.send_header("Content-Type", "text/csv; charset=utf-8")
+                self.send_header("Content-Disposition", f'attachment; filename="{fname}"')
+                self.send_header("X-Payload-SHA256", sha)
+                self.send_header("Content-Length", str(len(csv_bytes)))
+                self.send_cors_headers()
+                self.end_headers()
+                self.wfile.write(csv_bytes)
                 return
 
             if path == "/api/royalties":
