@@ -1597,14 +1597,8 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                 (pl["playlist_id"],),
             ).fetchone()
             if first_trk and _has_table(conn, "recording_files") and _has_table(conn, "media_files"):
-                art = cur.execute(
-                    """SELECT mf.file_id FROM recording_files rf
-                       JOIN media_files mf ON mf.file_id = rf.file_id
-                       WHERE rf.registrazione_id = ? AND mf.kind = 'artwork' AND rf.is_current = 1
-                       LIMIT 1""",
-                    (first_trk[0],),
-                ).fetchone()
-                pl["artwork_id"] = art[0] if art else None
+                art = current(conn, "recording", first_trk[0], pl["cliente_id"], "artwork")
+                pl["artwork_id"] = art["file_id"] if art else None
             else:
                 pl["artwork_id"] = None
         handler.send_json({"total": len(rows), "items": rows})
@@ -1635,21 +1629,18 @@ def handle_extended_get(handler, conn: sqlite3.Connection, path: str, qs: dict, 
                       (SELECT dl.external_id FROM zav_dsp_links dl
                        WHERE dl.cliente_id = r.cliente_id AND dl.entity_type = 'recording'
                          AND dl.entity_id = r.registrazione_id AND dl.dsp_name = 'Spotify' AND dl.status = 'active'
-                       LIMIT 1) AS spotify_id,
-                      (SELECT mf.file_id FROM recording_files rf
-                       JOIN media_files mf ON mf.file_id = rf.file_id
-                       WHERE rf.registrazione_id = r.registrazione_id AND mf.kind = 'artwork' AND rf.is_current = 1
-                       LIMIT 1) AS artwork_id,
-                      (SELECT mf.file_id FROM recording_files rf
-                       JOIN media_files mf ON mf.file_id = rf.file_id
-                       WHERE rf.registrazione_id = r.registrazione_id AND mf.kind = 'audio' AND rf.is_current = 1
-                       LIMIT 1) AS audio_id
+                       LIMIT 1) AS spotify_id
                FROM zav_playlist_tracks pt
                JOIN recordings r ON r.registrazione_id = pt.registrazione_id AND r.cliente_id = pt.cliente_id
                WHERE pt.playlist_id = ?
                ORDER BY pt.posizione""",
             (pl_id,),
         ))
+        for t in tracks:
+            art = current(conn, "recording", t["registrazione_id"], pl_d["cliente_id"], "artwork") if _has_table(conn, "recording_files") else None
+            aud = current(conn, "recording", t["registrazione_id"], pl_d["cliente_id"], "audio") if _has_table(conn, "recording_files") else None
+            t["artwork_id"] = art["file_id"] if art else None
+            t["audio_id"] = aud["file_id"] if aud else None
         pl_d["track_count"] = len(tracks)
         pl_d["total_duration_sec"] = sum(int(t.get("durata_sec") or 0) for t in tracks)
         handler.send_json({"playlist": pl_d, "tracks": tracks})
