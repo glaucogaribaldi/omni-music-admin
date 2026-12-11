@@ -1060,18 +1060,21 @@ async function details(r, skipHistoryPush = false, rowIndex = -1) {
         '</div>';
         html += '<section class="section"><h2>Publishing Interests (' + workShares.length + ')</h2>' +
           (workShares.length
-            ? '<div class="shares-table-wrap"><table class="shares-table"><thead><tr><th>Rightsholder</th><th>Role</th><th>IPI</th><th>Basis</th><th class="num">PR %</th><th class="num">MR %</th></tr></thead><tbody>' +
+            ? '<div class="shares-table-wrap"><table class="shares-table"><thead><tr><th>Rightsholder &amp; IPI</th><th>Role</th><th class="num">PR %</th><th class="num">MR %</th></tr></thead><tbody>' +
               workShares.map((x) =>
                 '<tr>' +
-                  '<td><strong>' + esc(x.party_name || x.party_id) + '</strong></td>' +
+                  '<td class="party-col"><strong>' + esc(x.party_name || x.party_id) + '</strong>' +
+                    '<div class="party-sub">' +
+                      (x.ipi ? '<span class="pill-code" title="Click to copy IPI">' + esc(x.ipi) + '</span>' : '<span class="pill" data-tone="warning">Missing IPI</span>') +
+                      '<span class="muted">' + esc(x.basis) + (x.territory ? (' · ' + esc(x.territory)) : '') + '</span>' +
+                    '</div>' +
+                  '</td>' +
                   '<td><span class="pill">' + esc(x.role) + '</span></td>' +
-                  '<td>' + (x.ipi ? '<span class="pill-code" title="Click to copy IPI">' + esc(x.ipi) + '</span>' : '<span class="pill" data-tone="warning">Missing</span>') + '</td>' +
-                  '<td>' + esc(x.basis) + (x.territory ? (' · ' + esc(x.territory)) : '') + '</td>' +
                   '<td class="num">' + (x.pr == null ? '—' : (Number(x.pr) / 100).toFixed(2) + '%') + '</td>' +
                   '<td class="num">' + (x.mr == null ? '—' : (Number(x.mr) / 100).toFixed(2) + '%') + '</td>' +
                 '</tr>'
               ).join('') +
-              '</tbody><tfoot><tr><td colspan="4">Total Ownership (' + sumPool.length + ' interests)</td><td class="num">' + (totPr / 100).toFixed(2) + '%</td><td class="num">' + (totMr / 100).toFixed(2) + '%</td></tr></tfoot></table></div>'
+              '</tbody><tfoot><tr><td colspan="2">Total Ownership (' + sumPool.length + ' interests)</td><td class="num">' + (totPr / 100).toFixed(2) + '%</td><td class="num">' + (totMr / 100).toFixed(2) + '%</td></tr></tfoot></table></div>'
             : '<p class="note">No publishing interests recorded.</p>') +
           '</section>';
         html += listing('Linked recordings (' + linkedRecordings.length + ')', linkedRecordings, (x, idx) => {

@@ -338,7 +338,8 @@
     const base = getBaseCommands().filter((c) => !ql || c.label.toLowerCase().includes(ql) || c.sub.toLowerCase().includes(ql));
     renderCmdList(base);
 
-    if (q.length < 2 || typeof api !== 'function' || !window.OMA_ACTIVE_TOKEN) return;
+    const hasToken = Boolean(window.OMA_ACTIVE_TOKEN || (typeof activeToken !== 'undefined' && activeToken) || localStorage.getItem('oma_token'));
+    if (q.length < 2 || typeof api !== 'function' || !hasToken) return;
     const cli = document.getElementById('client') ? document.getElementById('client').value : 'ALL';
     try {
       const [rels, recs, wrks] = await Promise.all([
@@ -418,7 +419,11 @@
       cmdInput.addEventListener('input', () => {
         clearTimeout(cmdSearchTimer);
         cmdActiveIdx = 0;
-        cmdSearchTimer = setTimeout(() => queryCmdPalette(cmdInput.value), 140);
+        const q = cmdInput.value.trim();
+        const ql = q.toLowerCase();
+        const baseNow = getBaseCommands().filter((c) => !ql || c.label.toLowerCase().includes(ql) || c.sub.toLowerCase().includes(ql));
+        renderCmdList(baseNow);
+        cmdSearchTimer = setTimeout(() => queryCmdPalette(q), 120);
       });
       cmdInput.addEventListener('keydown', (e) => {
         if (e.key === 'ArrowDown') {
