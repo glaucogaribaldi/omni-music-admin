@@ -3698,16 +3698,23 @@ def handle_extended_post(handler, path: str, payload: dict, client: str, user_au
             bsize = final_path.stat().st_size
             with conn:
                 conn.execute(
-                    """INSERT OR REPLACE INTO zav_package_artifacts
-                       (package_id, revision, cliente_id, package_type, recipient, territory, file_path, package_sha256, byte_size, release_ids_json, work_ids_json, receipts_json, created_by)
-                       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                    """INSERT OR REPLACE INTO zav_package_artifacts (
+                        package_id, revision, cliente_id, package_type, recipient,
+                        release_ids_json, work_ids_json, public_manifest_json, receipts_json,
+                        file_path, byte_size
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
                     (
-                        pkg_id, rev, pl_cli, pkg_type, recipient, territory,
-                        str(final_path), pkg_sha, bsize,
+                        pkg_id,
+                        rev,
+                        pl_cli,
+                        pkg_type,
+                        recipient,
                         json.dumps([u["uscita_id"] for u in rel_rows]),
                         json.dumps(work_ids),
+                        json.dumps(public_manifest),
                         json.dumps([]),
-                        user_auth.get("user_id") or "",
+                        str(final_path),
+                        bsize,
                     ),
                 )
             handler.send_json({
