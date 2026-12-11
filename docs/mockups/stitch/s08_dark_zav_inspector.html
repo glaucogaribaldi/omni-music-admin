@@ -1,0 +1,480 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>ZAV Package Inspector &amp; Private Vault Gateway — Omni Music Admin</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "secondary": "#10b981",
+            "tertiary": "#f59e0b",
+            "outline": "#2A313A",
+            "primary-fixed": "#1e3a8a",
+            "error": "#ef4444",
+            "surface-container-lowest": "#1D2228",
+            "surface-container-high": "#252B33",
+            "surface": "#161A1E",
+            "surface-container": "#1D2228",
+            "on-tertiary-fixed": "#FDE68A",
+            "tertiary-fixed": "#2C2314",
+            "on-primary-container": "#E6EAEF",
+            "on-secondary-container": "#6ee7b7",
+            "on-error": "#ffffff",
+            "error-container": "#450a0a",
+            "primary": "#2F66D6",
+            "surface-bright": "#222830",
+            "primary-container": "#2F66D6",
+            "surface-variant": "#252B33",
+            "secondary-fixed": "#064e3b",
+            "secondary-container": "#064e3b",
+            "on-secondary": "#ffffff",
+            "on-tertiary-container": "#FDE68A",
+            "on-tertiary": "#ffffff",
+            "inverse-surface": "#111417",
+            "surface-container-highest": "#2A313A",
+            "on-surface-variant": "#A1ACB8",
+            "secondary-fixed-dim": "#34d399",
+            "inverse-on-surface": "#E6EAEF",
+            "tertiary-fixed-dim": "#4A381D",
+            "on-surface": "#E6EAEF",
+            "on-error-container": "#fca5a5",
+            "tertiary-container": "#4A381D",
+            "outline-variant": "#2A313A",
+            "on-background": "#E6EAEF",
+            "on-primary-fixed-variant": "#93c5fd",
+            "on-secondary-fixed": "#a7f3d0",
+            "surface-container-low": "#161A1E",
+            "primary-fixed-dim": "#60a5fa",
+            "on-primary": "#ffffff",
+            "on-tertiary-fixed-variant": "#FCD34D",
+            "background": "#161A1E",
+            "surface-dim": "#111417",
+            "inverse-primary": "#60a5fa",
+            "on-primary-fixed": "#dbeafe",
+            "surface-tint": "#2F66D6",
+            "on-secondary-fixed-variant": "#6ee7b7"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-xs": "0.25rem",
+            "space-md": "1rem",
+            "space-lg": "1.5rem",
+            "gutter": "1.25rem",
+            "space-sm": "0.5rem",
+            "margin": "2rem",
+            "space-xl": "2rem"
+          },
+          "fontFamily": {
+            "body-lg": ["Inter"],
+            "title-md": ["DM Sans"],
+            "label-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "headline-lg": ["DM Sans"],
+            "label-sm": ["Inter"],
+            "body-md": ["Inter"],
+            "mono-md": ["IBM Plex Mono"],
+            "headline-sm": ["DM Sans"],
+            "mono-sm": ["IBM Plex Mono"],
+            "headline-lg-mobile": ["DM Sans"],
+            "headline-md": ["DM Sans"]
+          },
+          "fontSize": {
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "title-md": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-sm": ["18px", { "lineHeight": "26px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+  </style>
+<style>table button, header button, .font-mono { white-space: nowrap; }</style>
+</head>
+<body class="bg-[#161A1E] text-[#E6EAEF] font-body-md text-body-md antialiased selection:bg-[#2F66D6]/30 selection:text-[#E6EAEF]">
+<!-- SideNavBar (Fixed Left Rail) -->
+<aside class="fixed left-0 top-0 z-50 flex flex-col w-60 h-screen py-space-md px-space-md bg-[#111417] border-r border-[#2A313A]">
+<!-- Brand Mark -->
+<div class="flex items-center gap-space-sm px-space-sm py-space-sm mb-space-lg">
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="text-headline-sm font-headline-sm font-semibold text-[#E6EAEF] leading-none tracking-tight">OMA</span>
+<span aria-hidden="true" class="w-2.5 h-2.5 rounded-DEFAULT bg-[#FF7950] shrink-0"></span>
+</div>
+<span class="font-label-sm text-label-sm text-[#A1ACB8] mt-0.5">Omni Music Admin</span>
+</div>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="Primary Navigation" class="flex-1 flex flex-col gap-1">
+<a class="flex items-center gap-3 px-space-sm py-2.5 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228]/60 transition-colors duration-150 font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined text-[20px]">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-3 px-space-sm py-2.5 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228]/60 transition-colors duration-150 font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined text-[20px]">album</span>
+<span>Catalog</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 px-space-sm py-2.5 rounded-lg bg-[#1D2228] text-[#E6EAEF] border border-[#2A313A] font-semibold transition-colors duration-150 font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined text-[20px] text-[#2F66D6]" style="font-variation-settings: 'FILL' 1;">inventory_2</span>
+<span>ZAV Packages</span>
+</a>
+<a class="flex items-center gap-3 px-space-sm py-2.5 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228]/60 transition-colors duration-150 font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined text-[20px]">gavel</span>
+<span>Rights &amp; Splits</span>
+</a>
+<a class="flex items-center gap-3 px-space-sm py-2.5 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228]/60 transition-colors duration-150 font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined text-[20px]">payments</span>
+<span>Royalties &amp; Statements</span>
+</a>
+<a class="flex items-center gap-3 px-space-sm py-2.5 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228]/60 transition-colors duration-150 font-label-md text-label-md" href="#">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<span>Operations</span>
+</a>
+</nav>
+<!-- Rail Footer -->
+<div class="pt-space-md border-t border-[#2A313A] px-space-sm">
+<div class="flex items-center justify-between text-[#A1ACB8] font-mono-sm text-mono-sm">
+<span>Vault Node</span>
+<span class="text-emerald-400">EU-WEST-1</span>
+</div>
+</div>
+</aside>
+<!-- Main Workspace Wrapper -->
+<div class="pl-60 min-h-screen flex flex-col">
+<!-- TopNavBar (Sticky) -->
+<header class="sticky top-0 z-40 flex items-center justify-between w-full h-16 px-space-lg bg-[#1D2228] border-b border-[#2A313A]">
+<!-- Left: Multi-tenant switcher & Subject Representation -->
+<div class="flex items-center gap-space-md">
+<button class="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-[#2A313A] bg-[#161A1E] hover:bg-[#252B33] transition-colors duration-150 text-[#E6EAEF] font-label-md text-label-md whitespace-nowrap shrink-0" type="button">
+<span class="w-2 h-2 rounded-full bg-emerald-400"></span>
+<span class="font-semibold">Dischi Sotterranei</span>
+<span class="text-[#A1ACB8] font-mono-sm text-mono-sm">· C-00007</span>
+<span class="material-symbols-outlined text-[18px] text-[#A1ACB8]">expand_more</span>
+</button>
+<div class="hidden xl:flex items-center gap-2 px-3 py-1 rounded-full bg-[#161A1E] border border-[#2A313A] text-[#A1ACB8] font-label-md text-label-md whitespace-nowrap shrink-0">
+<span class="material-symbols-outlined text-[16px] text-[#60a5fa]">verified_user</span>
+<span>Elena Rossi · Catalog Operator</span>
+</div>
+</div>
+<!-- Right: Soft Dark Toggle, Action Buttons & Utility Icons -->
+<div class="flex items-center gap-2.5">
+<button aria-pressed="true" class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#2F66D6]/50 bg-[#2F66D6]/15 text-[#93c5fd] font-label-md text-label-md whitespace-nowrap shrink-0" id="btn-soft-dark" type="button">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">dark_mode</span>
+<span>Soft Dark</span>
+</button>
+<button class="flex items-center gap-2 px-3.5 py-2 rounded-lg border border-[#2A313A] bg-[#161A1E] hover:bg-[#252B33] text-[#E6EAEF] font-label-md text-label-md transition-colors duration-150 whitespace-nowrap shrink-0" id="btn-archive-access" type="button">
+<span class="material-symbols-outlined text-[18px] text-[#A1ACB8]">lock_open</span>
+<span>Historical Archive</span>
+</button>
+<button class="flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2F66D6] hover:bg-[#2554B8] text-white font-label-md text-label-md transition-colors duration-150 whitespace-nowrap shrink-0" id="btn-emit-replacement" type="button">
+<span class="material-symbols-outlined text-[18px]">publish</span>
+<span>Emit Replacement Full</span>
+</button>
+<div class="h-5 w-px bg-[#2A313A] mx-1"></div>
+<button aria-label="Notifications" class="p-2 rounded-lg text-[#A1ACB8] hover:bg-[#252B33] hover:text-[#E6EAEF] transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+</button>
+<button aria-label="Account" class="p-2 rounded-lg text-[#A1ACB8] hover:bg-[#252B33] hover:text-[#E6EAEF] transition-colors duration-150" type="button">
+<span class="material-symbols-outlined text-[20px]">account_circle</span>
+</button>
+</div>
+</header>
+<!-- Main Canvas -->
+<main class="flex-1 p-margin max-w-[1440px] w-full mx-auto space-y-space-lg">
+<!-- Breadcrumb & Page Header -->
+<div class="flex flex-col gap-2">
+<nav aria-label="Breadcrumb" class="flex items-center gap-2 font-label-md text-label-md text-[#A1ACB8]">
+<a class="hover:text-[#E6EAEF] transition-colors" href="#">ZAV Packages</a>
+<span class="text-[#525D6A]">/</span>
+<a class="font-mono-sm text-mono-sm hover:text-[#E6EAEF] transition-colors" href="#">ZAV-2026-AFTERIMAGE</a>
+<span class="text-[#525D6A]">/</span>
+<span class="text-[#E6EAEF] font-semibold">Revision 4 (Delta)</span>
+</nav>
+</div>
+<!-- Calm Dark-Amber Notice Banner -->
+<section aria-live="polite" class="flex items-start gap-3.5 p-space-md rounded-xl bg-[#2C2314] border border-[#4A381D] text-[#E6EAEF]" role="status">
+<span class="material-symbols-outlined text-[22px] text-[#F59E0B] shrink-0 mt-0.5">info</span>
+<div class="space-y-1">
+<p class="font-body-md text-body-md leading-relaxed text-[#E6EAEF]">
+<strong class="font-semibold text-[#FDE68A]">Artwork withdrawn — Package Revision 4 remains cryptographically authentic.</strong>
+            Ordinary distribution of base Full R3 is halted due to revoked cover <span class="font-mono-sm text-mono-sm px-1.5 py-0.5 rounded-DEFAULT bg-[#161A1E] border border-[#4A381D] text-[#FCD34D]">COV-002</span>. Emit a Replacement Full for new authorized recipients.
+          </p>
+</div>
+</section>
+<!-- Main 12-Column Split Layout -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-gutter items-start">
+<!-- Left Column (4 cols): Release Overview & Revision Lineage -->
+<section class="lg:col-span-4 bg-[#1D2228] border border-[#2A313A] rounded-xl p-space-lg space-y-space-lg">
+<!-- Suppressed Artwork Frame -->
+<div class="relative aspect-square w-full rounded-lg bg-[#161A1E] border border-[#2A313A] flex flex-col items-center justify-center p-space-lg text-center overflow-hidden">
+<div class="w-14 h-14 rounded-full bg-[#1D2228] border border-[#2A313A] flex items-center justify-center mb-3">
+<span class="material-symbols-outlined text-[28px] text-[#A1ACB8]">hide_image</span>
+</div>
+<p class="font-title-md text-title-md text-[#E6EAEF]">Artwork Suppressed (Revoked)</p>
+<p class="font-mono-sm text-mono-sm text-[#A1ACB8] mt-1">COV-002 · Withdrawn</p>
+<div class="mt-4 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#1D2228] border border-[#2A313A] text-[#A1ACB8] font-label-sm text-label-sm">
+<span class="material-symbols-outlined text-[14px]">shield_lock</span>
+<span>Archived Copy Protected</span>
+</div>
+</div>
+<!-- Release Metadata -->
+<div class="space-y-3 pt-1">
+<div>
+<h1 class="font-headline-sm text-headline-sm text-[#E6EAEF]">Afterimage EP — Elia Nord</h1>
+<div class="flex items-center gap-2 mt-1.5">
+<span class="font-label-sm text-label-sm text-[#A1ACB8] uppercase tracking-wider">UPC</span>
+<span class="font-mono-md text-mono-md text-[#E6EAEF] bg-[#161A1E] px-2 py-0.5 rounded-DEFAULT border border-[#2A313A]">809990001420</span>
+</div>
+</div>
+<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-800/50 text-emerald-300 font-label-md text-label-md">
+<span class="material-symbols-outlined text-[16px]" style="font-variation-settings: 'FILL' 1;">verified</span>
+<span>Ed25519 Signature Verified</span>
+</div>
+</div>
+<hr class="border-[#2A313A]"/>
+<!-- Vertical Revision Lineage Timeline -->
+<div class="space-y-3">
+<h2 class="font-label-sm text-label-sm text-[#A1ACB8] uppercase tracking-wider">Revision Lineage</h2>
+<ol class="relative border-l border-[#2A313A] ml-2.5 space-y-5 py-1">
+<!-- R1 -->
+<li class="ml-5 relative">
+<span class="absolute -left-[25px] top-1 w-2.5 h-2.5 rounded-full bg-[#3A434E] ring-4 ring-[#1D2228]"></span>
+<div class="flex items-center justify-between">
+<span class="font-body-sm text-body-sm font-medium text-[#A1ACB8]">Full R1 (Archived)</span>
+<span class="font-mono-sm text-mono-sm text-[#6B7684]">R1</span>
+</div>
+</li>
+<!-- R2 -->
+<li class="ml-5 relative">
+<span class="absolute -left-[25px] top-1 w-2.5 h-2.5 rounded-full bg-[#3A434E] ring-4 ring-[#1D2228]"></span>
+<div class="flex items-center justify-between">
+<span class="font-body-sm text-body-sm font-medium text-[#A1ACB8]">Delta R2 (Metadata)</span>
+<span class="font-mono-sm text-mono-sm text-[#6B7684]">R2</span>
+</div>
+</li>
+<!-- R3 -->
+<li class="ml-5 relative">
+<span class="absolute -left-[25px] top-1 w-2.5 h-2.5 rounded-full bg-[#F59E0B]/70 ring-4 ring-[#1D2228]"></span>
+<div class="flex items-center justify-between gap-2">
+<span class="font-body-sm text-body-sm font-medium text-[#E6EAEF]">Full R3 (Cover Revoked · Base Master)</span>
+<span class="font-mono-sm text-mono-sm text-[#FBBF24]">R3</span>
+</div>
+</li>
+<!-- R4 (Current) -->
+<li class="ml-5 relative">
+<span class="absolute -left-[25px] top-1 w-2.5 h-2.5 rounded-full bg-[#2F66D6] ring-4 ring-[#2F66D6]/25"></span>
+<div class="flex items-center justify-between gap-2">
+<span class="font-body-sm text-body-sm font-semibold text-[#60a5fa]">Delta R4 (Current · Bound to R3 SHA-256)</span>
+<span class="font-mono-sm text-mono-sm text-[#60a5fa] font-semibold">R4</span>
+</div>
+</li>
+</ol>
+</div>
+</section>
+<!-- Right Column (8 cols): Stacked Cards -->
+<div class="lg:col-span-8 space-y-space-lg">
+<!-- Card 1: Master Base Compatibility & Delivery Policy -->
+<section class="bg-[#1D2228] border border-[#2A313A] rounded-xl overflow-hidden">
+<div class="px-space-lg py-space-md border-b border-[#2A313A] flex items-center justify-between bg-[#1D2228]">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[20px] text-[#60a5fa]">policy</span>
+<h2 class="font-title-md text-title-md text-[#E6EAEF]">Master Base Compatibility &amp; Delivery Policy</h2>
+</div>
+<span class="font-mono-sm text-mono-sm text-[#A1ACB8]">ZAV-2026-AFTERIMAGE</span>
+</div>
+<div class="divide-y divide-[#2A313A]">
+<!-- Row 1 -->
+<div class="px-space-lg py-3.5 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+<div class="sm:col-span-4 font-label-md text-label-md text-[#A1ACB8]">Base Full Binding</div>
+<div class="sm:col-span-8 flex items-center gap-2 font-mono-md text-mono-md text-[#E6EAEF]">
+<span class="material-symbols-outlined text-[16px] text-emerald-400">check_circle</span>
+<span>Full R3 · SHA-256 verified match</span>
+</div>
+</div>
+<!-- Row 2 -->
+<div class="px-space-lg py-3.5 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+<div class="sm:col-span-4 font-label-md text-label-md text-[#A1ACB8]">Master Audio</div>
+<div class="sm:col-span-8 font-mono-md text-mono-md text-[#E6EAEF]">
+                  44.1 kHz 24-bit WAV · AES-256-GCM · 3 tracks
+                </div>
+</div>
+<!-- Row 3 -->
+<div class="px-space-lg py-3.5 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+<div class="sm:col-span-4 font-label-md text-label-md text-[#A1ACB8]">Ordinary Authenticated Download</div>
+<div class="sm:col-span-8 flex items-center gap-2">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#2C2314] border border-[#4A381D] text-[#FCD34D] font-mono-sm text-mono-sm">
+<span class="material-symbols-outlined text-[14px]">block</span>
+<span>403 ARTWORK_REVOKED_DISTRIBUTION_HALTED</span>
+</span>
+</div>
+</div>
+<!-- Row 4 -->
+<div class="px-space-lg py-3.5 grid grid-cols-1 sm:grid-cols-12 gap-2 items-center">
+<div class="sm:col-span-4 font-label-md text-label-md text-[#A1ACB8]">Operator Historical Archive</div>
+<div class="sm:col-span-8 flex items-center gap-2 font-body-sm text-body-sm text-[#E6EAEF]">
+<span class="material-symbols-outlined text-[16px] text-emerald-400">verified_user</span>
+<span>200 Authorized via <code class="font-mono-sm text-mono-sm px-1.5 py-0.5 rounded-DEFAULT bg-[#161A1E] border border-[#2A313A] text-[#E6EAEF]">?archive_access=1</code> · Audited in Private Read Ledger</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Card 2: Unified Private Online Read Gateway -->
+<section class="bg-[#1D2228] border border-[#2A313A] rounded-xl overflow-hidden">
+<div class="px-space-lg py-space-md border-b border-[#2A313A] flex items-center justify-between">
+<div class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-[20px] text-[#60a5fa]">lock</span>
+<h2 class="font-title-md text-title-md text-[#E6EAEF]">Unified Private Online Read Gateway</h2>
+</div>
+<span class="font-label-sm text-label-sm text-[#A1ACB8]">3 Authorized Assets</span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-[#161A1E] border-b border-[#2A313A]">
+<th class="px-space-lg py-2.5 font-label-sm text-label-sm text-[#A1ACB8] uppercase tracking-wider w-[44%]">Encrypted Asset</th>
+<th class="px-space-md py-2.5 font-label-sm text-label-sm text-[#A1ACB8] uppercase tracking-wider">Integrity Guard</th>
+<th class="px-space-lg py-2.5 font-label-sm text-label-sm text-[#A1ACB8] uppercase tracking-wider text-right">Action</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-[#2A313A]">
+<!-- Asset 1 -->
+<tr class="hover:bg-[#252B33]/50 transition-colors duration-150">
+<td class="px-space-lg py-3.5">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px] text-[#A1ACB8]">description</span>
+<span class="font-mono-md text-mono-md text-[#E6EAEF] font-medium">Recording Agreement ROY-2026-004.pdf</span>
+</div>
+</td>
+<td class="px-space-md py-3.5">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-800/50 text-emerald-300 font-label-sm text-label-sm whitespace-nowrap">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">verified_user</span>
+<span>SHA-256 &amp; Content-Type Guard</span>
+</span>
+</td>
+<td class="px-space-lg py-3.5 text-right">
+<button class="btn-verify-download inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#2A313A] bg-[#161A1E] hover:bg-[#252B33] text-[#E6EAEF] font-label-md text-label-md transition-colors duration-150 whitespace-nowrap" type="button">
+<span class="material-symbols-outlined text-[16px]">download</span>
+<span>Verify &amp; Download</span>
+</button>
+</td>
+</tr>
+<!-- Asset 2 -->
+<tr class="hover:bg-[#252B33]/50 transition-colors duration-150">
+<td class="px-space-lg py-3.5">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px] text-[#A1ACB8]">receipt_long</span>
+<span class="font-mono-md text-mono-md text-[#E6EAEF] font-medium">Q3 2026 Beneficiary Statement Extract EUR 12,480.00</span>
+</div>
+</td>
+<td class="px-space-md py-3.5">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-800/50 text-emerald-300 font-label-sm text-label-sm whitespace-nowrap">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">verified_user</span>
+<span>SHA-256 &amp; Content-Type Guard</span>
+</span>
+</td>
+<td class="px-space-lg py-3.5 text-right">
+<button class="btn-verify-download inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#2A313A] bg-[#161A1E] hover:bg-[#252B33] text-[#E6EAEF] font-label-md text-label-md transition-colors duration-150 whitespace-nowrap" type="button">
+<span class="material-symbols-outlined text-[16px]">download</span>
+<span>Verify &amp; Download</span>
+</button>
+</td>
+</tr>
+<!-- Asset 3 -->
+<tr class="hover:bg-[#252B33]/50 transition-colors duration-150">
+<td class="px-space-lg py-3.5">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[20px] text-[#A1ACB8]">audio_file</span>
+<span class="font-mono-md text-mono-md text-[#E6EAEF] font-medium">Original Master Track 01 Notte sul Porto ITZZ02600101.wav</span>
+</div>
+</td>
+<td class="px-space-md py-3.5">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-950/60 border border-emerald-800/50 text-emerald-300 font-label-sm text-label-sm whitespace-nowrap">
+<span class="material-symbols-outlined text-[14px]" style="font-variation-settings: 'FILL' 1;">verified_user</span>
+<span>SHA-256 &amp; Content-Type Guard</span>
+</span>
+</td>
+<td class="px-space-lg py-3.5 text-right">
+<button class="btn-verify-download inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-[#2A313A] bg-[#161A1E] hover:bg-[#252B33] text-[#E6EAEF] font-label-md text-label-md transition-colors duration-150 whitespace-nowrap" type="button">
+<span class="material-symbols-outlined text-[16px]">download</span>
+<span>Verify &amp; Download</span>
+</button>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+</div>
+</main>
+</div>
+<!-- Subtle Toast Notification -->
+<div class="fixed bottom-6 right-6 z-50 hidden items-center gap-3 px-4 py-3 rounded-xl bg-[#1D2228] text-[#E6EAEF] border border-[#2A313A] shadow-xl font-body-sm text-body-sm" id="toast">
+<span class="material-symbols-outlined text-[18px] text-emerald-400">check_circle</span>
+<span id="toast-message">Action completed.</span>
+</div>
+<script>
+    const toast = document.getElementById('toast');
+    const toastMessage = document.getElementById('toast-message');
+    let toastTimer = null;
+
+    function showToast(message) {
+      toastMessage.textContent = message;
+      toast.classList.remove('hidden');
+      toast.classList.add('flex');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+        toast.classList.remove('flex');
+      }, 3200);
+    }
+
+    document.querySelectorAll('.btn-verify-download').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const originalHTML = btn.innerHTML;
+        btn.disabled = true;
+        btn.innerHTML = '<span class="material-symbols-outlined text-[16px] animate-spin">progress_activity</span><span>Verifying SHA-256...</span>';
+        setTimeout(() => {
+          btn.disabled = false;
+          btn.innerHTML = originalHTML;
+          showToast('SHA-256 & Content-Type verified. Encrypted stream initiated.');
+        }, 700);
+      });
+    });
+
+    document.getElementById('btn-archive-access').addEventListener('click', () => {
+      showToast('Historical Archive Access (?archive_access=1) logged in Private Read Ledger.');
+    });
+
+    document.getElementById('btn-emit-replacement').addEventListener('click', () => {
+      showToast('Replacement Full emission workflow queued for ZAV-2026-AFTERIMAGE.');
+    });
+  </script>
+</body></html>

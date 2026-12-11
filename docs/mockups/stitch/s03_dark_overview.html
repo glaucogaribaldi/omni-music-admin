@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Overview — Omni Music Admin</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#3B73E0",
+            "background-light": "#f6f6f8",
+            "background-dark": "#121720",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+        },
+      },
+    }
+  </script>
+<style>
+    :root {
+      --bg-canvas: #161A1E;
+      --bg-card: #1D2228;
+      --bg-card-subtle: #232931;
+      --bg-sidebar: #111417;
+      --bg-topbar: #191E23;
+      --border-hairline: #2A313A;
+      --text-primary: #E6EAEF;
+      --text-secondary: #A1ACB8;
+      --accent-cobalt: #2F66D6;
+      --accent-cobalt-hover: #3B73E0;
+      --accent-emerald: #4ADE9A;
+      --accent-emerald-bg: #142B22;
+      --accent-emerald-border: #1E4435;
+      --accent-amber: #F0B44A;
+      --accent-amber-bg: #2C2314;
+      --accent-amber-border: #4A381D;
+      --accent-coral: #F87171;
+      --accent-coral-bg: #2D1719;
+      --accent-coral-border: #4C2327;
+      --brand-coral: #FF7950;
+    }
+
+    body {
+      background-color: var(--bg-canvas);
+      color: var(--text-primary);
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 14px;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    h1, h2, h3, .font-heading {
+      font-family: 'DM Sans', 'Public Sans', sans-serif;
+    }
+
+    .font-mono-tabular {
+      font-family: 'IBM Plex Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      vertical-align: middle;
+    }
+
+    .oma-surface {
+      background-color: var(--bg-card);
+      border: 1px solid var(--border-hairline);
+    }
+
+    .oma-sidebar {
+      background-color: var(--bg-sidebar);
+      border-right: 1px solid var(--border-hairline);
+    }
+
+    .oma-topbar {
+      background-color: var(--bg-topbar);
+      border-bottom: 1px solid var(--border-hairline);
+    }
+
+    .oma-pill-emerald {
+      color: var(--accent-emerald);
+      background-color: var(--accent-emerald-bg);
+      border: 1px solid var(--accent-emerald-border);
+    }
+
+    .oma-pill-amber {
+      color: var(--accent-amber);
+      background-color: var(--accent-amber-bg);
+      border: 1px solid var(--accent-amber-border);
+    }
+
+    .oma-pill-coral {
+      color: var(--accent-coral);
+      background-color: var(--accent-coral-bg);
+      border: 1px solid var(--accent-coral-border);
+    }
+
+    .oma-cta {
+      background-color: var(--accent-cobalt);
+      color: #F4F7FC;
+      transition: background-color 150ms ease;
+    }
+    .oma-cta:hover {
+      background-color: var(--accent-cobalt-hover);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex">
+<!-- Left Sidebar Rail -->
+<aside class="oma-sidebar fixed left-0 top-0 z-50 flex flex-col justify-between w-60 h-screen py-5 px-4 select-none">
+<div>
+<!-- Brand Header -->
+<div class="px-2.5 pb-6">
+<div class="flex items-center gap-2">
+<span class="font-heading text-xl font-semibold tracking-tight text-[#E6EAEF]">OMA</span>
+<span aria-hidden="true" class="w-1.5 h-1.5 rounded-[1px] bg-[#FF7950] inline-block"></span>
+</div>
+<p class="text-xs text-[#A1ACB8] mt-0.5 tracking-wide">Omni Music Admin</p>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="Primary Navigation" class="space-y-1">
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg bg-[#1D2228] text-[#E6EAEF] font-semibold text-sm transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px] text-[#3B73E0]">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228]/60 text-sm transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]">album</span>
+<span>Catalog</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228]/60 text-sm transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]">inventory_2</span>
+<span>ZAV Packages &amp; Delivery</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228]/60 text-sm transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]">gavel</span>
+<span>Rights &amp; Splits</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228]/60 text-sm transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]">payments</span>
+<span>Royalties &amp; Statements</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228]/60 text-sm transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]">settings</span>
+<span>Operations</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Status Footer -->
+<div class="px-2.5 pt-4 border-t border-[#2A313A]">
+<div class="flex items-center gap-2 text-xs text-[#A1ACB8]">
+<span class="w-2 h-2 rounded-full bg-[#4ADE9A] inline-block shrink-0"></span>
+<span class="font-mono-tabular truncate">OMA Node · EU-WEST-1</span>
+</div>
+</div>
+</aside>
+<!-- Main Content Shell -->
+<div class="flex-1 ml-60 flex flex-col min-h-screen">
+<!-- Sticky Top Bar -->
+<header class="oma-topbar sticky top-0 z-40 h-16 px-6 flex items-center justify-between gap-4">
+<!-- Search Input -->
+<div class="relative w-72 shrink-0">
+<span class="material-symbols-outlined text-[18px] text-[#A1ACB8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full h-9 pl-9 pr-3 rounded-lg bg-[#161A1E] border border-[#2A313A] text-sm text-[#E6EAEF] placeholder-[#A1ACB8] focus:outline-none focus:border-[#3B73E0] transition-colors" placeholder="Search ISRC, ISWC, release..." type="text"/>
+</div>
+<!-- Right Cluster (Strictly single-line, whitespace-nowrap) -->
+<div class="flex items-center gap-2.5 whitespace-nowrap">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#1D2228] border border-[#2A313A] text-xs text-[#E6EAEF] font-mono-tabular whitespace-nowrap">
+<span class="w-1.5 h-1.5 rounded-full bg-[#3B73E0]"></span>
+          Dischi Sotterranei · C-00007
+        </span>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#1D2228] border border-[#2A313A] text-xs text-[#A1ACB8] whitespace-nowrap">
+<span class="material-symbols-outlined text-[15px] text-[#A1ACB8]">account_circle</span>
+          Elena Rossi · Operator
+        </span>
+<button class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-[#232931] border border-[#2A313A] text-xs text-[#E6EAEF] whitespace-nowrap hover:border-[#3B73E0]/60 transition-colors" type="button">
+<span class="material-symbols-outlined text-[14px] text-[#A1ACB8]">dark_mode</span>
+          Soft Dark
+        </button>
+<button class="oma-cta inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg text-xs font-medium whitespace-nowrap" type="button">
+          + New Release
+        </button>
+</div>
+</header>
+<!-- Main Dashboard Canvas -->
+<main class="flex-1 px-6 py-6 max-w-[1440px] w-full mx-auto space-y-6">
+<!-- Page Header -->
+<div class="flex items-end justify-between">
+<div>
+<h1 class="font-heading text-2xl font-semibold text-[#E6EAEF] tracking-tight">Overview</h1>
+<p class="text-sm text-[#A1ACB8] mt-0.5">Dischi Sotterranei · Catalog, ZAV delivery &amp; Q3 2026 settlement summary</p>
+</div>
+<div class="text-xs text-[#A1ACB8] font-mono-tabular hidden sm:block">
+          Last synced · 14:22 UTC
+        </div>
+</div>
+<!-- Top Row: 4 Executive KPI Cards -->
+<section aria-label="Executive KPIs" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+<!-- Card 1 -->
+<div class="oma-surface rounded-xl p-4 flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium text-[#A1ACB8] uppercase tracking-wider">Catalog Size</span>
+<span class="material-symbols-outlined text-[18px] text-[#A1ACB8]">album</span>
+</div>
+<div class="mt-3">
+<div class="font-heading text-2xl font-semibold text-[#E6EAEF] font-mono-tabular">42 Releases</div>
+<div class="text-xs text-[#4ADE9A] mt-1 font-medium">+4 this month</div>
+</div>
+</div>
+<!-- Card 2 -->
+<div class="oma-surface rounded-xl p-4 flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium text-[#A1ACB8] uppercase tracking-wider">Signed ZAV Packages</span>
+<span class="material-symbols-outlined text-[18px] text-[#4ADE9A]">verified_user</span>
+</div>
+<div class="mt-3">
+<div class="font-heading text-2xl font-semibold text-[#E6EAEF] font-mono-tabular">18 Verified</div>
+<div class="text-xs text-[#A1ACB8] mt-1 font-mono-tabular">Ed25519 · SHA-256</div>
+</div>
+</div>
+<!-- Card 3 -->
+<div class="oma-surface rounded-xl p-4 flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium text-[#A1ACB8] uppercase tracking-wider">Q3 Net Royalties</span>
+<span class="material-symbols-outlined text-[18px] text-[#A1ACB8]">payments</span>
+</div>
+<div class="mt-3">
+<div class="font-heading text-2xl font-semibold text-[#E6EAEF] font-mono-tabular">€48,920.40</div>
+<div class="text-xs text-[#4ADE9A] mt-1 font-medium">Closed &amp; Reconciled</div>
+</div>
+</div>
+<!-- Card 4 -->
+<div class="oma-surface rounded-xl p-4 flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="text-xs font-medium text-[#A1ACB8] uppercase tracking-wider">Action Queue</span>
+<span class="material-symbols-outlined text-[18px] text-[#F0B44A]">pending_actions</span>
+</div>
+<div class="mt-3">
+<div class="font-heading text-2xl font-semibold text-[#E6EAEF] font-mono-tabular">3 Pending</div>
+<div class="text-xs text-[#A1ACB8] mt-1">1 Artwork Hold · 2 Split Reviews</div>
+</div>
+</div>
+</section>
+<!-- Main 12-Column Grid -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+<!-- Left 8 Columns -->
+<div class="lg:col-span-8 space-y-6">
+<!-- Latest Releases Showcase -->
+<section class="oma-surface rounded-xl p-5">
+<div class="flex items-center justify-between mb-4">
+<div>
+<h2 class="font-heading text-base font-semibold text-[#E6EAEF]">Latest Releases</h2>
+<p class="text-xs text-[#A1ACB8]">Recent catalog masters and ZAV package states</p>
+</div>
+<a class="text-xs text-[#3B73E0] hover:underline font-medium" href="#">View all 42</a>
+</div>
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-4">
+<!-- Release 1 -->
+<div class="group">
+<div class="aspect-square rounded-lg overflow-hidden bg-[#232931] border border-[#2A313A] mb-2.5">
+<img class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300" data-alt="Minimalist architectural fine-art photography of a brutalist concrete facade at dusk with deep matte graphite shadows, subtle warm ambient light, and calm geometric lines. Low-glare soft dark aesthetic matching a refined #161A1E and #1D2228 palette with restrained off-white highlights." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC2ttVE9GEtbJehPnCiPCE1t09hoR8bHIdA1XN8ZRJLbumqaKNA4BCykl7E2z7bi29fcRkE2jfMXaiooKX0VGuynaOikQAkC0mLeWv7w3q0J-rV6CKJ0mBMXbJJcq9sjSREq_AS0Tnx1gJB_Q4n7B37Q9MhhxN5EdgNqjufQm-8AoA9vmc7PsPUI-dVyOOzsF77A-lO-KD1ieWi1eaxXyvzHzjHqcL5vmSDxtRA21Pqk070aLEvBWfPILX7R5f3nNQ"/>
+</div>
+<div class="flex items-start justify-between gap-1.5">
+<div class="min-w-0">
+<h3 class="text-sm font-medium text-[#E6EAEF] truncate">Notturni Elettronici</h3>
+<p class="text-xs text-[#A1ACB8] truncate">Lorenzo Bellini</p>
+</div>
+<span class="oma-pill-emerald text-[11px] font-mono-tabular px-1.5 py-0.5 rounded shrink-0">R4</span>
+</div>
+</div>
+<!-- Release 2 -->
+<div class="group">
+<div class="aspect-square rounded-lg overflow-hidden bg-[#232931] border border-[#2A313A] mb-2.5">
+<img class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300" data-alt="Minimalist coastal fine-art photography of calm dark ocean horizon under overcast twilight sky, smooth long-exposure water surface in matte slate and charcoal tones. Soft dark editorial mood with zero harsh contrast, harmonizing with #161A1E and #A1ACB8 slate surfaces." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC2qDS5AhcVYUGukP-lWanBemDESWxfCxcDVk-EEvyyjjuon54VOk-bnY_FKpSv8Y8TVWmFC0RO4BEavca_Z2S3e9dUbqdkKufWFvrU_h7dvxmYkoAD3nTvgdUcixR5gdr3r0S1fVN_wGXCcgyWtJOyJYVbEZyYUIV4hWo2SnERjDcCSIH4_wvYkQ3SL3fPQB3IYaZy7miGeFPZf9FZoqUATftL0_iP33McX9avntm9c-_UoVle4mCwNbRyKR5tKnE"/>
+</div>
+<div class="flex items-start justify-between gap-1.5">
+<div class="min-w-0">
+<h3 class="text-sm font-medium text-[#E6EAEF] truncate">Afterimage</h3>
+<p class="text-xs text-[#A1ACB8] truncate">Elia Nord</p>
+</div>
+<span class="oma-pill-emerald text-[11px] font-mono-tabular px-1.5 py-0.5 rounded shrink-0">R4</span>
+</div>
+</div>
+<!-- Release 3 -->
+<div class="group">
+<div class="aspect-square rounded-lg overflow-hidden bg-[#232931] border border-[#2A313A] mb-2.5">
+<img class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300" data-alt="Abstract fine-art photography of rain-streaked dark glass overlooking quiet city lights in muted cobalt and slate tones, soft out-of-focus bokeh. Calm, low-fatigue dark mode aesthetic with matte graphite shadows and gentle off-white reflections." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAlL_hvc8BR-OznSp7rYZBGhb5zY7i5c8kJEsKIocT8K-y8vWRVEjVpoomNOKvlkJxOyq0jKK07cNIJq9I_UDsAy_G5-evvQARy1q4mGJwkvoiGD6KChu2LusYVq-e3A6_tMbjooLLQqun6soOMwUp85zRpYwyfl0ogXZDvntkzuhoIy7gh9Npj-zCYKj0Hqkh4CKrocJwd_SSJ2wnEttjO5j3PYZcr3cydRFx5ACQ1YHrEvba53osD6IEaC20Qrcs"/>
+</div>
+<div class="flex items-start justify-between gap-1.5">
+<div class="min-w-0">
+<h3 class="text-sm font-medium text-[#E6EAEF] truncate">Sotto la Pioggia</h3>
+<p class="text-xs text-[#A1ACB8] truncate">Chiara Ferri</p>
+</div>
+<span class="oma-pill-amber text-[11px] font-mono-tabular px-1.5 py-0.5 rounded shrink-0">R1</span>
+</div>
+</div>
+<!-- Release 4 -->
+<div class="group">
+<div class="aspect-square rounded-lg overflow-hidden bg-[#232931] border border-[#2A313A] mb-2.5">
+<img class="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300" data-alt="Minimalist abstract architectural photography of an empty museum atrium with soft diffused northern light casting gentle gradients across matte charcoal walls. Clean geometric composition in muted graphite and off-white tones, matching a calm Soft Dark UI palette." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCQTZJxaiVdxyL2wLmlcvnk2VVpLthOXBYPGxw7sr17-Y0V40UCaTHt8tJ9eRu6YHJ3JlyrL8aT-vek5GUrzrOa90w8FGgJ5c9QNjPr8CwgoafmopdTfIJA8_pFzUT4LLD2HIzrHc7lcsxQDwGqDUNpgR90VAA6wyZgqIuLpTn3lS2ZNcxMKhsn8iu-vAYzwBDhJ5LM6XCBfz3vQU7eWygM197wbyO3Eixic_eOCBpEvcfjZtrw02DdQeqDorSGKw8"/>
+</div>
+<div class="flex items-start justify-between gap-1.5">
+<div class="min-w-0">
+<h3 class="text-sm font-medium text-[#E6EAEF] truncate">Architettura del Vuoto</h3>
+<p class="text-xs text-[#A1ACB8] truncate">Quartetto Nord</p>
+</div>
+<span class="oma-pill-coral text-[11px] font-mono-tabular px-1.5 py-0.5 rounded shrink-0">Hold</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Recent Compliance & Delivery Activity -->
+<section class="oma-surface rounded-xl p-5">
+<div class="flex items-center justify-between mb-4">
+<div>
+<h2 class="font-heading text-base font-semibold text-[#E6EAEF]">Recent Compliance &amp; Delivery Activity</h2>
+<p class="text-xs text-[#A1ACB8]">Cryptographic signatures, PRO acknowledgements, and ledger events</p>
+</div>
+<span class="text-xs font-mono-tabular text-[#A1ACB8]">Audit Log</span>
+</div>
+<div class="divide-y divide-[#2A313A]">
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-3 min-w-0">
+<span class="w-2 h-2 rounded-full bg-[#4ADE9A] shrink-0"></span>
+<div class="min-w-0">
+<p class="text-sm text-[#E6EAEF] truncate">ZAV Delta R4 signed &amp; verified for <span class="font-medium">Afterimage EP</span></p>
+<p class="text-xs text-[#A1ACB8] font-mono-tabular">SHA-256 · 8f9c2a...41d0 · Ed25519</p>
+</div>
+</div>
+<span class="text-xs text-[#A1ACB8] font-mono-tabular shrink-0">12m ago</span>
+</div>
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-3 min-w-0">
+<span class="w-2 h-2 rounded-full bg-[#3B73E0] shrink-0"></span>
+<div class="min-w-0">
+<p class="text-sm text-[#E6EAEF] truncate">CWR v2.2 acknowledged by SIAE / GEMA for <span class="font-medium">Notte sul Porto</span></p>
+<p class="text-xs text-[#A1ACB8] font-mono-tabular">ACK-2026-0914 · 100% Shares Cleared</p>
+</div>
+</div>
+<span class="text-xs text-[#A1ACB8] font-mono-tabular shrink-0">2h ago</span>
+</div>
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-3 min-w-0">
+<span class="w-2 h-2 rounded-full bg-[#4ADE9A] shrink-0"></span>
+<div class="min-w-0">
+<p class="text-sm text-[#E6EAEF] truncate">Q3 2026 Beneficiary Ledger locked (<span class="font-mono-tabular">€48,920.40</span>)</p>
+<p class="text-xs text-[#A1ACB8] font-mono-tabular">Statement #ST-2026-Q3 · Reconciled</p>
+</div>
+</div>
+<span class="text-xs text-[#A1ACB8] font-mono-tabular shrink-0">Yesterday</span>
+</div>
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-3 min-w-0">
+<span class="w-2 h-2 rounded-full bg-[#F87171] shrink-0"></span>
+<div class="min-w-0">
+<p class="text-sm text-[#E6EAEF] truncate">Artwork <span class="font-mono-tabular">COV-002</span> revoked on <span class="font-medium">Architettura del Vuoto</span></p>
+<p class="text-xs text-[#A1ACB8] font-mono-tabular">Color profile mismatch · Delivery paused</p>
+</div>
+</div>
+<span class="text-xs text-[#A1ACB8] font-mono-tabular shrink-0">2d ago</span>
+</div>
+</div>
+</section>
+</div>
+<!-- Right 4 Columns -->
+<div class="lg:col-span-4 space-y-6">
+<!-- Pending Actions & Gates -->
+<section class="oma-surface rounded-xl p-5">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-heading text-base font-semibold text-[#E6EAEF]">Pending Actions &amp; Gates</h2>
+<span class="oma-pill-amber text-[11px] font-mono-tabular px-2 py-0.5 rounded-full">3 Open</span>
+</div>
+<div class="space-y-3">
+<!-- Action 1 -->
+<div class="p-3 rounded-lg bg-[#232931] border border-[#2A313A]">
+<div class="flex items-center justify-between gap-2 mb-1">
+<span class="oma-pill-coral text-[11px] font-medium px-2 py-0.5 rounded">Artwork Hold</span>
+<a class="text-xs text-[#3B73E0] hover:underline font-medium" href="#">Resolve</a>
+</div>
+<p class="text-sm font-medium text-[#E6EAEF]">COV-002 Revoked</p>
+<p class="text-xs text-[#A1ACB8] mt-0.5">Architettura del Vuoto · Upload 3000×3000 sRGB master</p>
+</div>
+<!-- Action 2 -->
+<div class="p-3 rounded-lg bg-[#232931] border border-[#2A313A]">
+<div class="flex items-center justify-between gap-2 mb-1">
+<span class="oma-pill-amber text-[11px] font-medium px-2 py-0.5 rounded">Split Review</span>
+<a class="text-xs text-[#3B73E0] hover:underline font-medium" href="#">Review</a>
+</div>
+<p class="text-sm font-medium text-[#E6EAEF]">Case #DSP-09 · 15% France Escrow</p>
+<p class="text-xs text-[#A1ACB8] mt-0.5">Awaiting co-publisher IPI confirmation</p>
+</div>
+<!-- Action 3 -->
+<div class="p-3 rounded-lg bg-[#232931] border border-[#2A313A]">
+<div class="flex items-center justify-between gap-2 mb-1">
+<span class="oma-pill-amber text-[11px] font-medium px-2 py-0.5 rounded">PRO Filing</span>
+<a class="text-xs text-[#3B73E0] hover:underline font-medium" href="#">Inspect</a>
+</div>
+<p class="text-sm font-medium text-[#E6EAEF]">CWR v2.2 Pending · Architettura del Vuoto</p>
+<p class="text-xs text-[#A1ACB8] mt-0.5">Queued for SIAE / SACEM batch window</p>
+</div>
+</div>
+</section>
+<!-- Sovereign Key Vault & Plan Health -->
+<section class="oma-surface rounded-xl p-5">
+<div class="flex items-center justify-between mb-4">
+<h2 class="font-heading text-base font-semibold text-[#E6EAEF]">Sovereign Key Vault &amp; Plan Health</h2>
+<span class="material-symbols-outlined text-[18px] text-[#4ADE9A]">shield_lock</span>
+</div>
+<div class="space-y-3 text-sm">
+<div class="flex items-center justify-between py-2 border-b border-[#2A313A]">
+<span class="text-[#A1ACB8]">Ed25519 Key Status</span>
+<span class="text-[#4ADE9A] font-medium text-xs font-mono-tabular">Active · Hardware-Backed</span>
+</div>
+<div class="flex items-center justify-between py-2 border-b border-[#2A313A]">
+<span class="text-[#A1ACB8]">Vault Node</span>
+<span class="text-[#E6EAEF] text-xs font-mono-tabular">EU-WEST-1 · 99.98% Uptime</span>
+</div>
+<div class="pt-1">
+<div class="flex items-center justify-between mb-1.5">
+<span class="text-[#A1ACB8]">Plan</span>
+<span class="text-[#E6EAEF] text-xs font-mono-tabular">Enterprise Catalog · 42/250 Releases</span>
+</div>
+<div class="w-full h-1.5 rounded-full bg-[#232931] overflow-hidden">
+<div class="h-full bg-[#3B73E0] rounded-full" style="width: 16.8%;"></div>
+</div>
+</div>
+</div>
+</section>
+</div>
+</div>
+</main>
+</div>
+</body></html>

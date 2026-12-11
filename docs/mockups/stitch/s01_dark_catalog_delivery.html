@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Catalog &amp; ZAV Delivery — Omni Music Admin (OMA)</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary": "#3B73E0",
+            "cobalt": "#2F66D6",
+            "coral": "#FF7950",
+            "canvas": "#161A1E",
+            "sidebar": "#111417",
+            "topbar": "#191E23",
+            "card": "#1D2228",
+            "hairline": "#2A313A",
+            "text-primary": "#E6EAEF",
+            "text-secondary": "#A1ACB8",
+            "text-muted": "#727D8A"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.25rem",
+            "lg": "0.5rem",
+            "xl": "0.75rem",
+            "full": "9999px"
+          },
+          "spacing": {
+            "space-lg": "1.5rem",
+            "space-xl": "2rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "space-md": "1rem",
+            "margin": "2rem",
+            "gutter": "1.25rem"
+          },
+          "fontFamily": {
+            "body-md": ["Inter", "sans-serif"],
+            "headline-md": ["DM Sans", "sans-serif"],
+            "body-sm": ["Inter", "sans-serif"],
+            "mono-sm": ["IBM Plex Mono", "monospace"],
+            "headline-sm": ["DM Sans", "sans-serif"],
+            "label-sm": ["Inter", "sans-serif"],
+            "headline-lg": ["DM Sans", "sans-serif"],
+            "label-md": ["Inter", "sans-serif"],
+            "mono-md": ["IBM Plex Mono", "monospace"]
+          },
+          "fontSize": {
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "headline-sm": ["18px", { "lineHeight": "26px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "headline-lg": ["32px", { "lineHeight": "40px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-[#161A1E] text-[#E6EAEF] font-body-md text-body-md antialiased selection:bg-[#2F66D6]/30 selection:text-[#E6EAEF]">
+<!-- SideNavBar (Fixed Left Rail, 220px) -->
+<aside class="fixed left-0 top-0 z-50 flex flex-col w-[220px] h-screen py-space-md px-3 bg-[#111417] border-r border-[#2A313A]">
+<!-- Brand Mark -->
+<div class="flex items-start justify-between px-2.5 py-2 mb-5">
+<div class="flex flex-col">
+<div class="flex items-center gap-2">
+<span class="font-headline-sm text-headline-sm font-semibold text-[#E6EAEF] tracking-tight">OMA</span>
+<span aria-hidden="true" class="w-2 h-2 rounded-[2px] bg-[#FF7950] inline-block"></span>
+</div>
+<span class="font-label-sm text-label-sm text-[#727D8A] mt-0.5">Omni Music Admin</span>
+</div>
+<span class="font-mono-sm text-[11px] text-[#727D8A] mt-1">v4.3</span>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="Primary Navigation" class="flex-1 flex flex-col gap-1 overflow-y-auto">
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#191E23] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="dashboard">dashboard</span>
+<span class="font-label-md text-label-md">Overview</span>
+</a>
+<a aria-current="page" class="flex items-center gap-3 px-2.5 py-2 rounded-lg bg-[#1D2228] text-[#E6EAEF] font-semibold border border-[#2A313A] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[#3B73E0]" data-icon="album" style="font-variation-settings: 'FILL' 1;">album</span>
+<span class="font-label-md text-label-md">Catalog</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#191E23] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="library_music">library_music</span>
+<span class="font-label-md text-label-md">Publishing</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#191E23] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="inventory_2">inventory_2</span>
+<span class="font-label-md text-label-md">ZAV Packages</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#191E23] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="description">description</span>
+<span class="font-label-md text-label-md">Agreements</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#191E23] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="gavel">gavel</span>
+<span class="font-label-md text-label-md">Disputes</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#191E23] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="payments">payments</span>
+<span class="font-label-md text-label-md">Royalties</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#191E23] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span class="font-label-md text-label-md">Operations</span>
+</a>
+</nav>
+<!-- Bottom Workspace Footer -->
+<div class="pt-3 border-t border-[#2A313A] px-2.5">
+<div class="flex items-center justify-between">
+<span class="font-label-sm text-label-sm text-[#727D8A]">Soft Dark</span>
+<span class="font-mono-sm text-mono-sm text-[#727D8A]">EU-WEST</span>
+</div>
+</div>
+</aside>
+<!-- Main Workspace Wrapper -->
+<div class="pl-[220px] min-h-screen flex flex-col">
+<!-- TopNavBar (Sticky) -->
+<header class="sticky top-0 z-40 flex items-center justify-between gap-4 w-full h-16 px-space-lg bg-[#191E23] border-b border-[#2A313A]">
+<!-- Left: Global Search -->
+<div class="flex items-center flex-1 min-w-0 max-w-md">
+<div class="relative w-full">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-[#A1ACB8]" data-icon="search">search</span>
+<input class="w-full h-9 pl-10 pr-4 bg-[#161A1E] border border-[#2A313A] rounded-lg font-body-sm text-body-sm text-[#E6EAEF] placeholder:text-[#727D8A] focus:outline-none focus:border-[#3B73E0] focus:ring-1 focus:ring-[#3B73E0]/40 transition-colors duration-150" placeholder="Search ISRC, ISWC, UPC, release..." type="text"/>
+</div>
+</div>
+<!-- Right: Multi-tenant Switcher, Role Badge, Theme Toggle, Primary CTA -->
+<div class="flex items-center gap-2.5 shrink-0">
+<!-- Multi-tenant Label/Imprint Switcher -->
+<button class="hidden xl:flex items-center gap-2 h-9 px-3 bg-[#1D2228] border border-[#2A313A] rounded-lg hover:bg-[#232930] transition-colors duration-150 whitespace-nowrap shrink-0" type="button">
+<span class="w-2 h-2 rounded-full bg-[#34D399]/80 shrink-0"></span>
+<span class="font-label-md text-label-md text-[#E6EAEF]">Dischi Sotterranei · C-00007</span>
+<span class="material-symbols-outlined text-[#A1ACB8]" data-icon="expand_more">expand_more</span>
+</button>
+<!-- Role Badge -->
+<div class="hidden lg:flex items-center gap-2 h-9 px-3 bg-[#1D2228] border border-[#2A313A] rounded-lg whitespace-nowrap shrink-0">
+<span class="font-label-md text-label-md text-[#A1ACB8]"><strong class="font-semibold text-[#E6EAEF]">Elena Rossi</strong> · Operator</span>
+</div>
+<!-- Light / Soft-Dark Theme Toggle Switch -->
+<button aria-label="Theme Switch" aria-pressed="true" class="flex items-center gap-1.5 h-9 px-3 bg-[#1D2228] border border-[#2A313A] hover:bg-[#232930] rounded-lg font-label-md text-label-md text-[#E6EAEF] transition-colors duration-150 whitespace-nowrap shrink-0" title="Soft Dark Mode" type="button"><span class="material-symbols-outlined text-[16px] text-[#3B73E0]" data-icon="dark_mode">dark_mode</span><span>Soft Dark</span></button>
+<!-- Primary CTA -->
+<button class="h-9 px-4 bg-[#2F66D6] hover:bg-[#3B73E0] text-[#E6EAEF] rounded-lg font-label-md text-label-md font-medium transition-colors duration-150 flex items-center gap-1.5 whitespace-nowrap shrink-0" id="emitZavBtn" type="button">
+<span>+ Emit ZAV Package</span>
+</button>
+</div>
+</header>
+<!-- Main Content Canvas -->
+<main class="flex-1 p-space-xl max-w-[1600px] w-full mx-auto">
+<!-- Page Header -->
+<div class="mb-space-lg">
+<h1 class="font-headline-md text-headline-md text-[#E6EAEF]">Catalog &amp; ZAV Delivery</h1>
+<p class="mt-1 font-body-md text-body-md text-[#A1ACB8]">
+          Manage releases, DDEX ERN 4.3.2 &amp; CISAC CWR v2.2 compliance, and signed ZAV package revisions.
+        </p>
+</div>
+<!-- 4-Card Executive KPI Row -->
+<section aria-label="Key Performance Indicators" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter mb-space-lg">
+<!-- KPI 1 -->
+<div class="bg-[#1D2228] border border-[#2A313A] rounded-xl p-5 flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-[#A1ACB8]">Active Releases</span>
+<span class="material-symbols-outlined text-[#727D8A]" data-icon="album">album</span>
+</div>
+<div class="mt-3 flex items-baseline justify-between gap-2">
+<span class="font-headline-lg text-headline-lg text-[#E6EAEF] tabular-nums">42</span>
+<span class="font-label-sm text-label-sm text-[#6EE7B7] bg-[#10B981]/10 border border-[#10B981]/20 px-2 py-0.5 rounded-lg">+4 this month</span>
+</div>
+</div>
+<!-- KPI 2 -->
+<div class="bg-[#1D2228] border border-[#2A313A] rounded-xl p-5 flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-[#A1ACB8]">Verified ZAV Revisions</span>
+<span class="material-symbols-outlined text-[#727D8A]" data-icon="verified">verified</span>
+</div>
+<div class="mt-3 flex items-baseline justify-between gap-2">
+<span class="font-headline-lg text-headline-lg text-[#E6EAEF] tabular-nums">18</span>
+<span class="font-mono-sm text-mono-sm text-[#A1ACB8]">SHA-256 signed</span>
+</div>
+</div>
+<!-- KPI 3 -->
+<div class="bg-[#1D2228] border border-[#2A313A] rounded-xl p-5 flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-[#A1ACB8]">ERN 4.3.2 &amp; CWR v2.2 Pass Rate</span>
+<span class="material-symbols-outlined text-[#6EE7B7]" data-icon="check_circle">check_circle</span>
+</div>
+<div class="mt-3 flex items-baseline justify-between gap-2">
+<span class="font-headline-lg text-headline-lg text-[#6EE7B7] tabular-nums">100%</span>
+<span class="font-label-sm text-label-sm text-[#A1ACB8]">0 schema errors</span>
+</div>
+</div>
+<!-- KPI 4 -->
+<div class="bg-[#1D2228] border border-[#2A313A] rounded-xl p-5 flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="font-label-md text-label-md text-[#A1ACB8]">Pending Actions</span>
+<span class="material-symbols-outlined text-[#FF7950]" data-icon="pending_actions">pending_actions</span>
+</div>
+<div class="mt-3 flex items-baseline justify-between gap-2"><span class="font-headline-lg text-headline-lg text-[#E6EAEF] tabular-nums">2</span><div class="flex items-center gap-1.5 flex-wrap justify-end"><span class="font-label-sm text-label-sm text-[#FFA88C] bg-[#FF7950]/10 border border-[#FF7950]/20 px-2 py-0.5 rounded-lg whitespace-nowrap">1 Artwork Hold</span><span class="font-label-sm text-label-sm text-[#FFA88C] bg-[#FF7950]/10 border border-[#FF7950]/20 px-2 py-0.5 rounded-lg whitespace-nowrap">1 Split Review</span></div></div>
+</div>
+</section>
+<!-- Filter Toolbar -->
+<div class="flex flex-col md:flex-row md:items-center justify-between gap-space-md mb-space-md">
+<!-- Status Filter Tabs -->
+<div aria-label="Release Status Filter" class="flex items-center gap-1.5 flex-wrap" role="tablist">
+<button class="filter-tab px-3 py-1.5 rounded-lg font-label-md text-label-md bg-[#2F66D6] text-[#E6EAEF] transition-colors duration-150" data-filter="all" type="button">
+            All Releases
+          </button>
+<button class="filter-tab px-3 py-1.5 rounded-lg font-label-md text-label-md bg-[#1D2228] border border-[#2A313A] text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#232930] transition-colors duration-150" data-filter="ready" type="button">
+            Ready
+          </button>
+<button class="filter-tab px-3 py-1.5 rounded-lg font-label-md text-label-md bg-[#1D2228] border border-[#2A313A] text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#232930] transition-colors duration-150" data-filter="live" type="button">
+            Live on DSPs
+          </button>
+<button class="filter-tab px-3 py-1.5 rounded-lg font-label-md text-label-md bg-[#1D2228] border border-[#2A313A] text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#232930] transition-colors duration-150" data-filter="hold" type="button">
+            Artwork Hold
+          </button>
+<button class="filter-tab px-3 py-1.5 rounded-lg font-label-md text-label-md bg-[#1D2228] border border-[#2A313A] text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#232930] transition-colors duration-150" data-filter="draft" type="button">
+            Draft
+          </button>
+</div>
+<!-- Profile Selector -->
+<div class="flex items-center gap-2">
+<span class="font-label-sm text-label-sm text-[#A1ACB8]">Profile:</span>
+<button class="h-9 px-3 bg-[#1D2228] border border-[#2A313A] rounded-lg font-label-md text-label-md text-[#E6EAEF] flex items-center gap-2 hover:bg-[#232930] transition-colors duration-150" type="button">
+<span class="w-2 h-2 rounded-full bg-[#3B73E0]"></span>
+<span>External Verified</span>
+<span class="material-symbols-outlined text-[#A1ACB8]" data-icon="expand_more">expand_more</span>
+</button>
+</div>
+</div>
+<!-- Releases Data Table -->
+<div class="bg-[#1D2228] border border-[#2A313A] rounded-xl overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-[#191E23] border-b border-[#2A313A]">
+<th class="py-3.5 px-space-lg font-label-sm text-label-sm text-[#A1ACB8] uppercase tracking-wider">Release</th>
+<th class="py-3.5 px-space-md font-label-sm text-label-sm text-[#A1ACB8] uppercase tracking-wider">Identifiers</th>
+<th class="py-3.5 px-space-md font-label-sm text-label-sm text-[#A1ACB8] uppercase tracking-wider">Compliance</th>
+<th class="py-3.5 px-space-md font-label-sm text-label-sm text-[#A1ACB8] uppercase tracking-wider">ZAV Lineage</th>
+<th class="py-3.5 px-space-md font-label-sm text-label-sm text-[#A1ACB8] uppercase tracking-wider">Delivery Targets</th>
+<th class="py-3.5 px-space-lg font-label-sm text-label-sm text-[#A1ACB8] uppercase tracking-wider text-right">Actions</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-[#2A313A]">
+<!-- Row 1: Notturni Elettronici -->
+<tr class="release-row hover:bg-[#232930]/60 transition-colors duration-150" data-status="live">
+<td class="py-4 px-space-lg">
+<div class="flex items-center gap-3.5">
+<img class="w-12 h-12 rounded-lg object-cover border border-[#2A313A] shrink-0" data-alt="Minimalist European electronic music album cover featuring a nocturnal architectural concrete facade illuminated by a single cool cobalt light beam against deep charcoal shadows. Clean geometric lines, crisp high-key contrast, and understated modern editorial typography aesthetic matching a light-mode institutional workstation." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB7K_BfchwNciLXQI7Yknu44CpYjic8Z19RcJVQqvk9rhqVI0TgTpkcYuw94bP041hglLe3AKmmeoC-Cb7oz7Y1-4A1NWIYh-6q3dbYd_t_zxdJFA8EaxoCS5Z0mrWnjd4TNVK5Lt5Q7X_gtGlFignO5iwNSn_-mB0A-cWShHldWEgJCQ99ygfsXbQIbTbu3V1UgzO1Bu-Ofb0gkH5Nzv_UENFymFK3DGvFsPdT0-QOeQSOoWBLuXyDBkWc_m9nhSQ"/>
+<div>
+<div class="font-body-md text-body-md font-semibold text-[#E6EAEF]">Notturni Elettronici</div>
+<div class="font-body-sm text-body-sm text-[#A1ACB8]">Lorenzo Bellini</div>
+</div>
+</div>
+</td>
+<td class="py-4 px-space-md">
+<div class="font-mono-sm text-mono-sm text-[#E6EAEF] tabular-nums">8054129004112</div>
+<div class="font-mono-sm text-mono-sm text-[#A1ACB8] tabular-nums">12 Tracks · LP</div>
+</td>
+<td class="py-4 px-space-md">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#10B981]/10 border border-[#10B981]/20 text-[#6EE7B7] font-label-md text-label-md">
+                      ERN 4.3.2 ✓
+                    </span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#10B981]/10 border border-[#10B981]/20 text-[#6EE7B7] font-label-md text-label-md">
+                      CWR v2.2 ✓
+                    </span>
+</div>
+</td>
+<td class="py-4 px-space-md">
+<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#2F66D6]/15 border border-[#3B73E0]/30 text-[#93B4F5] font-mono-sm text-mono-sm">
+                    Full R3 + Delta R4
+                  </span>
+</td>
+<td class="py-4 px-space-md">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="px-2 py-0.5 rounded-lg bg-[#161A1E] border border-[#2A313A] font-label-sm text-label-sm text-[#A1ACB8]">Spotify</span>
+<span class="px-2 py-0.5 rounded-lg bg-[#161A1E] border border-[#2A313A] font-label-sm text-label-sm text-[#A1ACB8]">Apple Music</span>
+<span class="px-2 py-0.5 rounded-lg bg-[#161A1E] border border-[#2A313A] font-label-sm text-label-sm text-[#A1ACB8]">SIAE</span>
+<span class="px-2 py-0.5 rounded-lg bg-[#161A1E] border border-[#2A313A] font-label-sm text-label-sm text-[#A1ACB8]">GEMA</span>
+</div>
+</td>
+<td class="py-4 px-space-lg text-right whitespace-nowrap">
+<div class="inline-flex items-center gap-2">
+<button class="px-2.5 py-1.5 rounded-lg border border-[#2A313A] bg-[#161A1E] hover:bg-[#232930] font-label-md text-label-md text-[#E6EAEF] transition-colors duration-150 whitespace-nowrap" type="button">Inspect</button>
+<button class="px-2.5 py-1.5 rounded-lg bg-[#2F66D6] hover:bg-[#3B73E0] font-label-md text-label-md text-[#E6EAEF] transition-colors duration-150 whitespace-nowrap" type="button">Emit Delta</button>
+</div>
+</td>
+</tr>
+<!-- Row 2: Sotto la Pioggia -->
+<tr class="release-row hover:bg-[#232930]/60 transition-colors duration-150" data-status="ready">
+<td class="py-4 px-space-lg">
+<div class="flex items-center gap-3.5">
+<img class="w-12 h-12 rounded-lg object-cover border border-[#2A313A] shrink-0" data-alt="Softly diffused European indie-folk album artwork showing rain droplets on a frosted glass window overlooking muted slate-grey rooftops in Milan. Serene overcast natural lighting, alabaster and cool grey tones, minimalist fine-art photography style." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAovTOykioy_5Bt5xr6GllAs1xBNRSz6CRSwomS04S_qja3y-k5wOok4q2OAl89Zoe--x1MptsgqZNeofXpfABffT_wHacSVzBBEDAAN9gvO8koufXhg3s8GZcNivtVas3EIw7jGkVKgrrzFG-FM1kXcTnWPphknQfVPUnCzhu-oo0rYJMxeIQhIGwmwbI10Ndn_i0PSjp72Pv0o0QfFktfYiNCBgWA_77vkeWjtmLowA1XzsqOj-kwlsNgd-F-Tzc"/>
+<div>
+<div class="font-body-md text-body-md font-semibold text-[#E6EAEF]">Sotto la Pioggia</div>
+<div class="font-body-sm text-body-sm text-[#A1ACB8]">Chiara Ferri</div>
+</div>
+</div>
+</td>
+<td class="py-4 px-space-md">
+<div class="font-mono-sm text-mono-sm text-[#E6EAEF] tabular-nums">8054129004280</div>
+<div class="font-mono-sm text-mono-sm text-[#A1ACB8] tabular-nums">4 Tracks · EP</div>
+</td>
+<td class="py-4 px-space-md">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#10B981]/10 border border-[#10B981]/20 text-[#6EE7B7] font-label-md text-label-md">
+                      ERN 4.3.2 ✓
+                    </span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#10B981]/10 border border-[#10B981]/20 text-[#6EE7B7] font-label-md text-label-md">
+                      CWR v2.2 ✓
+                    </span>
+</div>
+</td>
+<td class="py-4 px-space-md">
+<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#161A1E] border border-[#2A313A] text-[#E6EAEF] font-mono-sm text-mono-sm">
+                    Full R1
+                  </span>
+</td>
+<td class="py-4 px-space-md">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="px-2 py-0.5 rounded-lg bg-[#161A1E] border border-[#2A313A] font-label-sm text-label-sm text-[#A1ACB8]">Spotify</span>
+<span class="px-2 py-0.5 rounded-lg bg-[#161A1E] border border-[#2A313A] font-label-sm text-label-sm text-[#A1ACB8]">Apple Music</span>
+<span class="px-2 py-0.5 rounded-lg bg-[#161A1E] border border-[#2A313A] font-label-sm text-label-sm text-[#A1ACB8]">SIAE</span>
+</div>
+</td>
+<td class="py-4 px-space-lg text-right whitespace-nowrap">
+<div class="inline-flex items-center gap-2">
+<button class="px-2.5 py-1.5 rounded-lg border border-[#2A313A] bg-[#161A1E] hover:bg-[#232930] font-label-md text-label-md text-[#E6EAEF] transition-colors duration-150 whitespace-nowrap" type="button">Inspect</button>
+<button class="px-2.5 py-1.5 rounded-lg bg-[#2F66D6] hover:bg-[#3B73E0] font-label-md text-label-md text-[#E6EAEF] transition-colors duration-150 whitespace-nowrap" type="button">Emit Delta</button>
+</div>
+</td>
+</tr>
+<!-- Row 3: Architettura del Vuoto -->
+<tr class="release-row hover:bg-[#232930]/60 transition-colors duration-150" data-status="hold">
+<td class="py-4 px-space-lg">
+<div class="flex items-center gap-3.5">
+<img class="w-12 h-12 rounded-lg object-cover border border-[#2A313A] shrink-0" data-alt="Contemporary classical quartet album cover depicting a stark, sunlit travertine marble colonnade casting crisp geometric shadows across an alabaster courtyard. Minimalist European architectural photography with balanced negative space and subtle warm stone tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDeWbbD0LAS-2i-hO_qI1TTR53oKF7uwMXgUUJrJjNWFWAOt-y1k0MwMTzUGbZ49VpZU-jPLWHI_3Z0g_Eicz3QsgN76HFJfM96lSUPlCcRHYOb055PndLyeSTZ1KyzlswDQ_HPXj8Jpv3x_ch6J2iWW395ZBjJciNBlp38c_91UuAUyihYqDvgDwu7P-qlnEbbZ13zD14Ic9g85jgESQEriB5eXiL8Jq0O6BqC4nrqFS7sisu2tgZ1QSmL_GSW2yk"/>
+<div>
+<div class="font-body-md text-body-md font-semibold text-[#E6EAEF]">Architettura del Vuoto</div>
+<div class="font-body-sm text-body-sm text-[#A1ACB8]">Quartetto Nord</div>
+</div>
+</div>
+</td>
+<td class="py-4 px-space-md">
+<div class="font-mono-sm text-mono-sm text-[#E6EAEF] tabular-nums">8054129004358</div>
+<div class="font-mono-sm text-mono-sm text-[#A1ACB8] tabular-nums">8 Tracks · LP</div>
+</td>
+<td class="py-4 px-space-md">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#10B981]/10 border border-[#10B981]/20 text-[#6EE7B7] font-label-md text-label-md">
+                      ERN 4.3.2 ✓
+                    </span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#FF7950]/10 border border-[#FF7950]/20 text-[#FFA88C] font-label-md text-label-md">
+                      CWR v2.2 Pending
+                    </span>
+</div>
+</td>
+<td class="py-4 px-space-md">
+<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#EF4444]/10 border border-[#EF4444]/25 text-[#FCA5A5] font-mono-sm text-mono-sm">
+                    Revoked Cover
+                  </span>
+</td>
+<td class="py-4 px-space-md">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="px-2 py-0.5 rounded-lg bg-[#161A1E] border border-[#2A313A] font-label-sm text-label-sm text-[#A1ACB8]">Apple Music</span>
+<span class="px-2 py-0.5 rounded-lg bg-[#161A1E] border border-[#2A313A] font-label-sm text-label-sm text-[#A1ACB8]">GEMA</span>
+</div>
+</td>
+<td class="py-4 px-space-lg text-right whitespace-nowrap">
+<div class="inline-flex items-center gap-2">
+<button class="px-2.5 py-1.5 rounded-lg border border-[#2A313A] bg-[#161A1E] hover:bg-[#232930] font-label-md text-label-md text-[#E6EAEF] transition-colors duration-150 whitespace-nowrap" type="button">Inspect</button>
+<button class="px-2.5 py-1.5 rounded-lg bg-[#2F66D6] hover:bg-[#3B73E0] font-label-md text-label-md text-[#E6EAEF] transition-colors duration-150 whitespace-nowrap" type="button">Emit Delta</button>
+</div>
+</td>
+</tr>
+<!-- Row 4: Vetro & Cemento -->
+<tr class="release-row hover:bg-[#232930]/60 transition-colors duration-150" data-status="live">
+<td class="py-4 px-space-lg">
+<div class="flex items-center gap-3.5">
+<img class="w-12 h-12 rounded-lg object-cover border border-[#2A313A] shrink-0" data-alt="Brutalist ambient music cover art featuring intersecting panes of frosted industrial glass and raw concrete textures under bright, diffused studio lighting. Monochromatic palette of cool whites and graphite greys with a single subtle cobalt accent." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAVY1DaioGxMbI7H_89y8UB0nU6uXIVBKB-VBl6jVEr2Z7gog4vglJVH09qaWyZ0OffoqzZ1MpGhZqPZ_ATqPf6uxueN5iF6Tr6Bi6OeidKdH401BrSKb6V4eeVoYTscP2c7wyDsBcftpJJAMBlaXt3sDEKbJfFYqIy9qe1XzH3ytYKXoD6DlbXczJQ15xSCZEbOy3i73t8cWOqsPVdEp6gtrbPHFaim2i4SAfwctaapXjW7dzLH27FxFx38MmjxOw"/>
+<div>
+<div class="font-body-md text-body-md font-semibold text-[#E6EAEF]">Vetro &amp; Cemento</div>
+<div class="font-body-sm text-body-sm text-[#A1ACB8]">Marco Valeri</div>
+</div>
+</div>
+</td>
+<td class="py-4 px-space-md">
+<div class="font-mono-sm text-mono-sm text-[#E6EAEF] tabular-nums">8054129004495</div>
+<div class="font-mono-sm text-mono-sm text-[#A1ACB8] tabular-nums">1 Track · Single</div>
+</td>
+<td class="py-4 px-space-md">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#10B981]/10 border border-[#10B981]/20 text-[#6EE7B7] font-label-md text-label-md">
+                      ERN 4.3.2 ✓
+                    </span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#10B981]/10 border border-[#10B981]/20 text-[#6EE7B7] font-label-md text-label-md">
+                      CWR v2.2 ✓
+                    </span>
+</div>
+</td>
+<td class="py-4 px-space-md">
+<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#2F66D6]/15 border border-[#3B73E0]/30 text-[#93B4F5] font-mono-sm text-mono-sm">
+                    Full R1
+                  </span>
+</td>
+<td class="py-4 px-space-md">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="px-2 py-0.5 rounded-lg bg-[#161A1E] border border-[#2A313A] font-label-sm text-label-sm text-[#A1ACB8]">Spotify</span>
+<span class="px-2 py-0.5 rounded-lg bg-[#161A1E] border border-[#2A313A] font-label-sm text-label-sm text-[#A1ACB8]">Apple Music</span>
+<span class="px-2 py-0.5 rounded-lg bg-[#161A1E] border border-[#2A313A] font-label-sm text-label-sm text-[#A1ACB8]">SIAE</span>
+<span class="px-2 py-0.5 rounded-lg bg-[#161A1E] border border-[#2A313A] font-label-sm text-label-sm text-[#A1ACB8]">GEMA</span>
+</div>
+</td>
+<td class="py-4 px-space-lg text-right whitespace-nowrap">
+<div class="inline-flex items-center gap-2">
+<button class="px-2.5 py-1.5 rounded-lg border border-[#2A313A] bg-[#161A1E] hover:bg-[#232930] font-label-md text-label-md text-[#E6EAEF] transition-colors duration-150 whitespace-nowrap" type="button">Inspect</button>
+<button class="px-2.5 py-1.5 rounded-lg bg-[#2F66D6] hover:bg-[#3B73E0] font-label-md text-label-md text-[#E6EAEF] transition-colors duration-150 whitespace-nowrap" type="button">Emit Delta</button>
+</div>
+</td>
+</tr>
+<!-- Row 5: Frequenze Alpine -->
+<tr class="release-row hover:bg-[#232930]/60 transition-colors duration-150" data-status="draft">
+<td class="py-4 px-space-lg">
+<div class="flex items-center gap-3.5">
+<img class="w-12 h-12 rounded-lg object-cover border border-[#2A313A] shrink-0" data-alt="Atmospheric Alpine landscape album cover showing snow-dusted Dolomite peaks emerging through crisp morning mist. High-key natural daylight, clean minimalist composition with pale alabaster sky and deep slate rock tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD1EGft6i2b1zM065nSAgtZIE-b_cMQ3mQO43DlzaInEU4p7A41U__0Xm6mku8EggX2wDwydHOL_1BK_mzcB34cPlUK0JL8e7q8S2thxl_--58sRqSAfykc_sPXTjjLRLB_988cU_544BV2o_fKogKe6y_xRikxUdgC-a-xfj7k5sAX5JSmvUxDi1Og0QN1V9DC8qXoeSGj3uotyIIYdY3MdvmLGIuo_gnxVTExXTNg7a0bX7kc0Graq0UKQAuwPjc"/>
+<div>
+<div class="font-body-md text-body-md font-semibold text-[#E6EAEF]">Frequenze Alpine</div>
+<div class="font-body-sm text-body-sm text-[#A1ACB8]">Elena &amp; The Alps</div>
+</div>
+</div>
+</td>
+<td class="py-4 px-space-md">
+<div class="font-mono-sm text-mono-sm text-[#E6EAEF] tabular-nums">8054129004525</div>
+<div class="font-mono-sm text-mono-sm text-[#A1ACB8] tabular-nums">6 Tracks · EP</div>
+</td>
+<td class="py-4 px-space-md">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#10B981]/10 border border-[#10B981]/20 text-[#6EE7B7] font-label-md text-label-md">
+                      ERN 4.3.2 ✓
+                    </span>
+<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-[#10B981]/10 border border-[#10B981]/20 text-[#6EE7B7] font-label-md text-label-md">
+                      CWR v2.2 ✓
+                    </span>
+</div>
+</td>
+<td class="py-4 px-space-md">
+<span class="inline-flex items-center px-2.5 py-1 rounded-lg bg-[#161A1E] border border-[#2A313A] text-[#A1ACB8] font-mono-sm text-mono-sm">
+                    Draft R0
+                  </span>
+</td>
+<td class="py-4 px-space-md">
+<div class="flex items-center gap-1.5 flex-wrap">
+<span class="px-2 py-0.5 rounded-lg bg-[#161A1E] border border-[#2A313A] font-label-sm text-label-sm text-[#A1ACB8]">Spotify</span>
+<span class="px-2 py-0.5 rounded-lg bg-[#161A1E] border border-[#2A313A] font-label-sm text-label-sm text-[#A1ACB8]">SIAE</span>
+</div>
+</td>
+<td class="py-4 px-space-lg text-right whitespace-nowrap">
+<div class="inline-flex items-center gap-2">
+<button class="px-2.5 py-1.5 rounded-lg border border-[#2A313A] bg-[#161A1E] hover:bg-[#232930] font-label-md text-label-md text-[#E6EAEF] transition-colors duration-150 whitespace-nowrap" type="button">Inspect</button>
+<button class="px-2.5 py-1.5 rounded-lg bg-[#2F66D6] hover:bg-[#3B73E0] font-label-md text-label-md text-[#E6EAEF] transition-colors duration-150 whitespace-nowrap" type="button">Emit Delta</button>
+</div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</main>
+</div>
+<!-- Minimal Interactive Filter Script -->
+<script>
+    document.querySelectorAll('.filter-tab').forEach(tab => {
+      tab.addEventListener('click', () => {
+        const filter = tab.getAttribute('data-filter');
+
+        document.querySelectorAll('.filter-tab').forEach(t => {
+          t.classList.remove('bg-[#2F66D6]', 'text-[#E6EAEF]');
+          t.classList.add('bg-[#1D2228]', 'border', 'border-[#2A313A]', 'text-[#A1ACB8]', 'hover:text-[#E6EAEF]', 'hover:bg-[#232930]');
+        });
+
+        tab.classList.remove('bg-[#1D2228]', 'border', 'border-[#2A313A]', 'text-[#A1ACB8]', 'hover:text-[#E6EAEF]', 'hover:bg-[#232930]');
+        tab.classList.add('bg-[#2F66D6]', 'text-[#E6EAEF]');
+
+        document.querySelectorAll('.release-row').forEach(row => {
+          if (filter === 'all' || row.getAttribute('data-status') === filter) {
+            row.style.display = '';
+          } else {
+            row.style.display = 'none';
+          }
+        });
+      });
+    });
+  </script>
+</body></html>

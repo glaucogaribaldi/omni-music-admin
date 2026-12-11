@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+
+<html class="dark" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Disputes · Neutral Resolution Room &amp; Ledger Adjustments — Omni Music Admin</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600&amp;family=Public+Sans:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#3B73E0",
+            "background-light": "#f6f6f8",
+            "background-dark": "#121720",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #161A1E;
+      color: #E6EAEF;
+      line-height: 1.55;
+      -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, .font-heading {
+      font-family: 'DM Sans', 'Public Sans', sans-serif;
+    }
+    .font-mono-tabular {
+      font-family: 'IBM Plex Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+    /* Custom subtle scrollbar for dark mode */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: #161A1E;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #2A313A;
+      border-radius: 3px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: #3A434F;
+    }
+  </style>
+</head>
+<body class="bg-[#161A1E] text-[#E6EAEF] min-h-screen flex">
+<!-- Left Sidebar (#111417) -->
+<aside class="fixed left-0 top-0 z-50 flex flex-col w-[220px] h-screen bg-[#111417] border-r border-[#2A313A] py-5 px-4 select-none">
+<!-- Brand Mark -->
+<div class="px-2 mb-7">
+<div class="flex items-center gap-2">
+<span class="font-heading text-lg font-bold tracking-tight text-[#E6EAEF]">OMA</span>
+<span aria-hidden="true" class="w-1.5 h-1.5 bg-[#FF7950] rounded-[1px] inline-block"></span>
+</div>
+<p class="text-[11px] text-[#A1ACB8] mt-0.5 tracking-wide">Omni Music Admin</p>
+</div>
+<!-- Navigation Items -->
+<nav aria-label="Primary Navigation" class="flex-1 space-y-1">
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="dashboard">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="album">album</span>
+<span>Catalog</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="inventory_2">inventory_2</span>
+<span>ZAV Packages &amp; Delivery</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="gavel">gavel</span>
+<span>Rights &amp; Splits</span>
+</a>
+<!-- Active State: Disputes -->
+<a aria-current="page" class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-semibold text-[#E6EAEF] bg-[#1D2228] border border-[#2A313A] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px] text-primary" data-icon="balance" style="font-variation-settings: 'FILL' 1;">balance</span>
+<span>Disputes</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="payments">payments</span>
+<span>Royalties &amp; Statements</span>
+</a>
+<a class="flex items-center gap-3 px-2.5 py-2 rounded-lg text-[13px] font-medium text-[#A1ACB8] hover:text-[#E6EAEF] hover:bg-[#1D2228] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[18px]" data-icon="settings">settings</span>
+<span>Operations</span>
+</a>
+</nav>
+<!-- Bottom System Status -->
+<div class="pt-4 border-t border-[#2A313A] px-2">
+<div class="flex items-center justify-between text-[11px] text-[#A1ACB8]">
+<span>Ledger Sync</span>
+<span class="flex items-center gap-1.5 text-[#4ADE9A]">
+<span class="w-1.5 h-1.5 rounded-full bg-[#4ADE9A]"></span>
+          Verified
+        </span>
+</div>
+</div>
+</aside>
+<!-- Main Shell Wrapper -->
+<div class="flex-1 ml-[220px] flex flex-col min-h-screen">
+<!-- Sticky Top Bar (#191E23) -->
+<header class="sticky top-0 z-40 flex items-center justify-between h-14 px-6 bg-[#191E23] border-b border-[#2A313A] gap-4">
+<!-- Left: Search Input -->
+<div class="relative w-80 max-w-full">
+<span class="material-symbols-outlined text-[18px] text-[#A1ACB8] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" data-icon="search">search</span>
+<input class="w-full h-9 pl-9 pr-3 bg-[#161A1E] border border-[#2A313A] rounded-lg text-[13px] text-[#E6EAEF] placeholder-[#A1ACB8] focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors" placeholder="Search cases, ISRC, IPI, or claimants..." type="text"/>
+</div>
+<!-- Right: Tenant Pill, Soft Dark Toggle, Primary CTA -->
+<div class="flex items-center gap-3 whitespace-nowrap">
+<!-- Tenant Pill -->
+<div class="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#1D2228] border border-[#2A313A] text-[12px] font-medium text-[#E6EAEF] whitespace-nowrap">
+<span class="w-1.5 h-1.5 rounded-full bg-[#3B73E0]"></span>
+<span>Dischi Sotterranei · <span class="font-mono-tabular text-[#A1ACB8]">C-00007</span></span>
+</div>
+<!-- Soft Dark Toggle (Active) -->
+<button class="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[#232931] border border-[#2A313A] text-[12px] font-medium text-[#E6EAEF] hover:bg-[#2A313A] transition-colors whitespace-nowrap" title="Soft Dark (Low-Fatigue Reading) Active" type="button">
+<span class="material-symbols-outlined text-[16px] text-[#F0B44A]" data-icon="dark_mode" style="font-variation-settings: 'FILL' 1;">dark_mode</span>
+<span>Soft Dark</span>
+</button>
+<!-- Primary Action -->
+<button class="flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary hover:bg-[#2F66D6] text-[#F4F7FC] text-[13px] font-medium transition-colors whitespace-nowrap" type="button">
+<span>+ Open Dispute Room</span>
+</button>
+</div>
+</header>
+<!-- Main Content Canvas (#161A1E) -->
+<main class="flex-1 p-6 max-w-[1440px] w-full mx-auto space-y-5">
+<!-- 1. Page Header -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+<div class="space-y-1.5">
+<div class="flex flex-wrap items-center gap-3">
+<h1 class="font-heading text-xl font-semibold tracking-tight text-[#E6EAEF]">
+              Dispute Room · Case #DSP-09 (France · Publishing Performing 15%)
+            </h1>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[12px] font-medium bg-[#232931] text-[#E6EAEF] border border-[#2A313A] whitespace-nowrap">
+<span class="w-1.5 h-1.5 rounded-full bg-[#F0B44A]"></span>
+              Open · Surgical Escrow Active
+            </span>
+</div>
+<p class="text-[13px] text-[#A1ACB8]">
+            Work: <span class="text-[#E6EAEF] font-medium">Notturno Adriatico</span> · ISWC <span class="font-mono-tabular text-[#E6EAEF]">T-928.441.019-2</span> · Territory: <span class="text-[#E6EAEF]">FR (SACEM)</span>
+</p>
+</div>
+<div class="flex items-center gap-3 shrink-0">
+<button class="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#1D2228] hover:bg-[#232931] border border-[#2A313A] text-[13px] font-medium text-[#E6EAEF] transition-colors whitespace-nowrap" onclick="openCounterproposalModal()" type="button">
+<span class="material-symbols-outlined text-[17px] text-primary" data-icon="edit_document">edit_document</span>
+<span>Submit Counterproposal</span>
+</button>
+</div>
+</div>
+<!-- 2. Calm Surgical-Isolation Banner -->
+<div class="flex items-start gap-3 px-4 py-3 rounded-lg bg-[#2C2314] border border-[#4A381D] text-[13px] text-[#E6EAEF]">
+<span class="material-symbols-outlined text-[19px] text-[#F0B44A] shrink-0 mt-0.5" data-icon="shield_lock">shield_lock</span>
+<p class="leading-relaxed">
+<span class="font-medium text-[#F0B44A]">Surgical Escrow Isolation:</span> Only the contested 15% performing share in France is quarantined in escrow. Italy, DACH, and 85% uncontested shares continue distributing without interruption.
+        </p>
+</div>
+<!-- 3. Two-Column Workspace (12-column grid: 7 cols left / 5 cols right) -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+<!-- Left Column (7 cols) -->
+<div class="lg:col-span-7 space-y-5">
+<!-- Card A: Split Proposal Comparison (Current vs Proposal v2) -->
+<section class="bg-[#1D2228] border border-[#2A313A] rounded-xl overflow-hidden">
+<div class="px-5 py-4 border-b border-[#2A313A] flex items-center justify-between gap-4">
+<div>
+<h2 class="font-heading text-[15px] font-semibold text-[#E6EAEF]">Split Proposal Comparison (Current vs Proposal v2)</h2>
+<p class="text-[12px] text-[#A1ACB8] mt-0.5">France · Publishing Performing Share · Basis Points (bps) &amp; Percentage</p>
+</div>
+<span class="px-2.5 py-1 rounded-md bg-[#232931] border border-[#2A313A] text-[11px] font-mono-tabular text-[#A1ACB8]">
+                v2 · Active Draft
+              </span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-[#232931] border-b border-[#2A313A] text-[11px] font-semibold uppercase tracking-wider text-[#A1ACB8]">
+<th class="py-2.5 px-5">Interested Party</th>
+<th class="py-2.5 px-4 text-right">Current (bps)</th>
+<th class="py-2.5 px-4 text-right">Current (%)</th>
+<th class="py-2.5 px-4 text-right">Proposal v2 (bps)</th>
+<th class="py-2.5 px-5 text-right">Proposal v2 (%)</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-[#2A313A] text-[13px]">
+<tr class="hover:bg-[#232931]/50 transition-colors">
+<td class="py-3.5 px-5">
+<div class="font-medium text-[#E6EAEF]">Marco Valeri</div>
+<div class="text-[11px] text-[#A1ACB8]">Author · IPI <span class="font-mono-tabular">00419283741</span></div>
+</td>
+<td class="py-3.5 px-4 text-right font-mono-tabular text-[#A1ACB8]">5,000</td>
+<td class="py-3.5 px-4 text-right font-mono-tabular text-[#A1ACB8]">50.00%</td>
+<td class="py-3.5 px-4 text-right font-mono-tabular text-[#E6EAEF]">5,000</td>
+<td class="py-3.5 px-5 text-right font-mono-tabular text-[#E6EAEF]">50.00%</td>
+</tr>
+<tr class="hover:bg-[#232931]/50 transition-colors">
+<td class="py-3.5 px-5">
+<div class="font-medium text-[#E6EAEF]">Edizioni Porto</div>
+<div class="text-[11px] text-[#A1ACB8]">Publisher · IPI <span class="font-mono-tabular">00881726354</span></div>
+</td>
+<td class="py-3.5 px-4 text-right font-mono-tabular text-[#A1ACB8]">5,000</td>
+<td class="py-3.5 px-4 text-right font-mono-tabular text-[#A1ACB8]">50.00%</td>
+<td class="py-3.5 px-4 text-right font-mono-tabular text-[#F0B44A]">3,500</td>
+<td class="py-3.5 px-5 text-right font-mono-tabular text-[#F0B44A]">35.00%</td>
+</tr>
+<tr class="hover:bg-[#232931]/50 transition-colors">
+<td class="py-3.5 px-5">
+<div class="font-medium text-[#E6EAEF]">Co-Claimant Lumière Editions (FR)</div>
+<div class="text-[11px] text-[#A1ACB8]">Sub-Publisher · IPI <span class="font-mono-tabular">00654321987</span></div>
+</td>
+<td class="py-3.5 px-4 text-right font-mono-tabular text-[#A1ACB8]">0</td>
+<td class="py-3.5 px-4 text-right font-mono-tabular text-[#A1ACB8]">0.00%</td>
+<td class="py-3.5 px-4 text-right font-mono-tabular text-[#4ADE9A]">1,500</td>
+<td class="py-3.5 px-5 text-right font-mono-tabular text-[#4ADE9A]">15.00%</td>
+</tr>
+</tbody>
+<tfoot>
+<tr class="bg-[#232931] border-t border-[#2A313A] text-[13px] font-semibold">
+<td class="py-3 px-5 text-[#E6EAEF]">Total Allocation</td>
+<td class="py-3 px-4 text-right font-mono-tabular text-[#A1ACB8]">10,000</td>
+<td class="py-3 px-4 text-right font-mono-tabular text-[#A1ACB8]">100.00%</td>
+<td class="py-3 px-4 text-right font-mono-tabular text-[#4ADE9A]">10,000</td>
+<td class="py-3 px-5 text-right font-mono-tabular text-[#4ADE9A]">100.00%</td>
+</tr>
+</tfoot>
+</table>
+</div>
+</section>
+<!-- Card B: Retroactive Ledger Adjustment Preview (zav_adjustment_instructions) -->
+<section class="bg-[#1D2228] border border-[#2A313A] rounded-xl overflow-hidden">
+<div class="px-5 py-4 border-b border-[#2A313A] flex items-center justify-between gap-4">
+<div>
+<h2 class="font-heading text-[15px] font-semibold text-[#E6EAEF]">
+                  Retroactive Ledger Adjustment Preview <span class="font-mono-tabular text-[13px] font-normal text-[#A1ACB8]">(zav_adjustment_instructions)</span>
+</h2>
+<p class="text-[12px] text-[#A1ACB8] mt-0.5">Q3 2026 Escrow Settlement · Idempotent execution upon unanimous approval</p>
+</div>
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-[#142B22] text-[#4ADE9A] border border-[#1E4435] whitespace-nowrap">
+<span class="material-symbols-outlined text-[14px]" data-icon="verified">verified</span>
+                €0.00 Variance
+              </span>
+</div>
+<div class="p-5 space-y-4">
+<!-- Key-Value Summary Grid -->
+<div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+<div class="p-3.5 rounded-lg bg-[#161A1E] border border-[#2A313A]">
+<div class="text-[11px] text-[#A1ACB8] uppercase tracking-wider">Escrow Held (Q3 2026)</div>
+<div class="font-mono-tabular text-lg font-semibold text-[#E6EAEF] mt-1">€2,250.00</div>
+</div>
+<div class="p-3.5 rounded-lg bg-[#161A1E] border border-[#2A313A]">
+<div class="text-[11px] text-[#A1ACB8] uppercase tracking-wider">Idempotency Key</div>
+<div class="font-mono-tabular text-[13px] font-medium text-[#E6EAEF] mt-2 truncate" title="zav_adj_dsp09_q3_2026_v2">zav_adj_dsp09_q3_2026_v2</div>
+</div>
+<div class="p-3.5 rounded-lg bg-[#161A1E] border border-[#2A313A]">
+<div class="text-[11px] text-[#A1ACB8] uppercase tracking-wider">Settlement Variance</div>
+<div class="font-mono-tabular text-lg font-semibold text-[#4ADE9A] mt-1">€0.00</div>
+</div>
+</div>
+<!-- Beneficiary Allocations Table -->
+<div class="border border-[#2A313A] rounded-lg overflow-hidden">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-[#232931] border-b border-[#2A313A] text-[11px] font-semibold uppercase tracking-wider text-[#A1ACB8]">
+<th class="py-2 px-4">Beneficiary</th>
+<th class="py-2 px-4">Instruction Type</th>
+<th class="py-2 px-4 text-right">Amount (EUR)</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-[#2A313A] text-[13px]">
+<tr>
+<td class="py-2.5 px-4 text-[#E6EAEF] font-medium">Lumière Editions (FR)</td>
+<td class="py-2.5 px-4 text-[#A1ACB8] font-mono-tabular text-[12px]">ESCROW_RELEASE_CREDIT</td>
+<td class="py-2.5 px-4 text-right font-mono-tabular text-[#4ADE9A]">+€2,250.00</td>
+</tr>
+<tr>
+<td class="py-2.5 px-4 text-[#E6EAEF] font-medium">Edizioni Porto</td>
+<td class="py-2.5 px-4 text-[#A1ACB8] font-mono-tabular text-[12px]">NO_CLAWBACK_REQUIRED</td>
+<td class="py-2.5 px-4 text-right font-mono-tabular text-[#A1ACB8]">€0.00</td>
+</tr>
+<tr>
+<td class="py-2.5 px-4 text-[#E6EAEF] font-medium">Marco Valeri</td>
+<td class="py-2.5 px-4 text-[#A1ACB8] font-mono-tabular text-[12px]">UNAFFECTED_SHARE</td>
+<td class="py-2.5 px-4 text-right font-mono-tabular text-[#A1ACB8]">€0.00</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</section>
+</div>
+<!-- Right Column (5 cols) -->
+<div class="lg:col-span-5 space-y-5">
+<!-- Card A: Unanimous Co-Claimant Consensus (2 of 3 Accepted) -->
+<section class="bg-[#1D2228] border border-[#2A313A] rounded-xl overflow-hidden">
+<div class="px-5 py-4 border-b border-[#2A313A] flex items-center justify-between gap-3">
+<h2 class="font-heading text-[15px] font-semibold text-[#E6EAEF]">
+                Unanimous Co-Claimant Consensus (2 of 3 Accepted)
+              </h2>
+</div>
+<div class="p-5 space-y-3">
+<!-- Checklist Item 1 -->
+<div class="flex items-center justify-between p-3 rounded-lg bg-[#161A1E] border border-[#2A313A]">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[18px] text-[#4ADE9A]" data-icon="check_circle" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<div>
+<div class="text-[13px] font-medium text-[#E6EAEF]">Marco Valeri</div>
+<div class="text-[11px] text-[#A1ACB8]">Author · Signed Oct 14, 2026</div>
+</div>
+</div>
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#142B22] text-[#4ADE9A] border border-[#1E4435]">
+                  ✓ Accepted
+                </span>
+</div>
+<!-- Checklist Item 2 -->
+<div class="flex items-center justify-between p-3 rounded-lg bg-[#161A1E] border border-[#2A313A]">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[18px] text-[#4ADE9A]" data-icon="check_circle" style="font-variation-settings: 'FILL' 1;">check_circle</span>
+<div>
+<div class="text-[13px] font-medium text-[#E6EAEF]">Edizioni Porto</div>
+<div class="text-[11px] text-[#A1ACB8]">Publisher · Signed Oct 15, 2026</div>
+</div>
+</div>
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#142B22] text-[#4ADE9A] border border-[#1E4435]">
+                  ✓ Accepted
+                </span>
+</div>
+<!-- Checklist Item 3 -->
+<div class="flex items-center justify-between p-3 rounded-lg bg-[#161A1E] border border-[#2A313A]">
+<div class="flex items-center gap-3">
+<span class="material-symbols-outlined text-[18px] text-[#F0B44A]" data-icon="schedule">schedule</span>
+<div>
+<div class="text-[13px] font-medium text-[#E6EAEF]">Lumière Editions</div>
+<div class="text-[11px] text-[#A1ACB8]">Co-Claimant (FR) · Awaiting signature</div>
+</div>
+</div>
+<span class="px-2.5 py-0.5 rounded-full text-[11px] font-medium bg-[#2C2314] text-[#F0B44A] border border-[#4A381D]">
+                  ⏳ Pending Review
+                </span>
+</div>
+<!-- Calm Note -->
+<div class="pt-2 flex items-start gap-2.5 text-[12px] text-[#A1ACB8]">
+<span class="material-symbols-outlined text-[16px] text-[#A1ACB8] shrink-0 mt-0.5" data-icon="info">info</span>
+<p>Chat messages never transfer rights; only signed proposal acceptance executes settlement.</p>
+</div>
+</div>
+</section>
+<!-- Card B: Neutral Room Audit Thread -->
+<section class="bg-[#1D2228] border border-[#2A313A] rounded-xl overflow-hidden flex flex-col">
+<div class="px-5 py-4 border-b border-[#2A313A] flex items-center justify-between">
+<h2 class="font-heading text-[15px] font-semibold text-[#E6EAEF]">Neutral Room Audit Thread</h2>
+<span class="text-[11px] text-[#A1ACB8]">Immutable Log</span>
+</div>
+<div class="p-5 space-y-4">
+<!-- Message 1 -->
+<div class="space-y-1.5">
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-2">
+<span class="text-[13px] font-medium text-[#E6EAEF]">Edizioni Porto</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#232931] text-[#A1ACB8] border border-[#2A313A]">Publisher</span>
+</div>
+<span class="text-[11px] font-mono-tabular text-[#A1ACB8]">Oct 14 · 11:20 CET</span>
+</div>
+<p class="text-[13px] text-[#A1ACB8] bg-[#161A1E] border border-[#2A313A] rounded-lg p-3 leading-relaxed">
+                  Uploaded French sub-publishing addendum. Proposal v2 reflects the agreed 1,500 bps (15.00%) performing share for France only.
+                </p>
+<div class="flex items-center gap-1.5 text-[11px] text-[#4ADE9A]">
+<span class="material-symbols-outlined text-[13px]" data-icon="mark_email_read">mark_email_read</span>
+<span>Reachability Consent Verified</span>
+</div>
+</div>
+<!-- Message 2 -->
+<div class="space-y-1.5">
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-2">
+<span class="text-[13px] font-medium text-[#E6EAEF]">Marco Valeri</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#232931] text-[#A1ACB8] border border-[#2A313A]">Author</span>
+</div>
+<span class="text-[11px] font-mono-tabular text-[#A1ACB8]">Oct 14 · 16:45 CET</span>
+</div>
+<p class="text-[13px] text-[#A1ACB8] bg-[#161A1E] border border-[#2A313A] rounded-lg p-3 leading-relaxed">
+                  Confirmed. My 50.00% author share remains unchanged. Signed Proposal v2.
+                </p>
+<div class="flex items-center gap-1.5 text-[11px] text-[#4ADE9A]">
+<span class="material-symbols-outlined text-[13px]" data-icon="mark_email_read">mark_email_read</span>
+<span>Reachability Consent Verified</span>
+</div>
+</div>
+<!-- Message 3 -->
+<div class="space-y-1.5">
+<div class="flex items-center justify-between gap-2">
+<div class="flex items-center gap-2">
+<span class="text-[13px] font-medium text-[#E6EAEF]">Lumière Editions</span>
+<span class="px-1.5 py-0.5 rounded text-[10px] font-medium bg-[#232931] text-[#A1ACB8] border border-[#2A313A]">Co-Claimant (FR)</span>
+</div>
+<span class="text-[11px] font-mono-tabular text-[#A1ACB8]">Oct 15 · 09:12 CET</span>
+</div>
+<p class="text-[13px] text-[#A1ACB8] bg-[#161A1E] border border-[#2A313A] rounded-lg p-3 leading-relaxed">
+                  Reviewing Q3 2026 SACEM statement alignment before countersigning v2.
+                </p>
+<div class="flex items-center gap-1.5 text-[11px] text-[#4ADE9A]">
+<span class="material-symbols-outlined text-[13px]" data-icon="mark_email_read">mark_email_read</span>
+<span>Reachability Consent Verified</span>
+</div>
+</div>
+</div>
+<!-- Calm Audit Note Input -->
+<div class="px-5 py-3.5 bg-[#191E23] border-t border-[#2A313A] flex items-center gap-2.5">
+<input class="flex-1 h-9 px-3 bg-[#161A1E] border border-[#2A313A] rounded-lg text-[13px] text-[#E6EAEF] placeholder-[#A1ACB8] focus:outline-none focus:border-primary" placeholder="Add neutral audit note..." type="text"/>
+<button class="px-3.5 h-9 rounded-lg bg-[#232931] hover:bg-[#2A313A] border border-[#2A313A] text-[12px] font-medium text-[#E6EAEF] transition-colors" type="button">
+                Post
+              </button>
+</div>
+</section>
+</div>
+</div>
+</main>
+</div>
+<!-- Lightweight Counterproposal Modal -->
+<div class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4" id="counterproposal-modal">
+<div class="w-full max-w-md bg-[#1D2228] border border-[#2A313A] rounded-xl overflow-hidden">
+<div class="px-5 py-4 border-b border-[#2A313A] flex items-center justify-between">
+<h3 class="font-heading text-[15px] font-semibold text-[#E6EAEF]">Submit Counterproposal (v3)</h3>
+<button class="text-[#A1ACB8] hover:text-[#E6EAEF]" onclick="closeCounterproposalModal()" type="button">
+<span class="material-symbols-outlined text-[20px]" data-icon="close">close</span>
+</button>
+</div>
+<div class="p-5 space-y-4 text-[13px]">
+<p class="text-[#A1ACB8]">
+          Proposing a new split resets unanimous consensus (0 of 3). Total must equal <span class="font-mono-tabular text-[#E6EAEF]">10,000 bps</span>.
+        </p>
+<div class="space-y-3">
+<div class="flex items-center justify-between">
+<span class="text-[#E6EAEF]">Marco Valeri (Author)</span>
+<span class="font-mono-tabular text-[#A1ACB8]">5,000 bps</span>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-[#E6EAEF]">Edizioni Porto (Publisher)</span>
+<input class="w-24 h-8 px-2 bg-[#161A1E] border border-[#2A313A] rounded text-right font-mono-tabular text-[#E6EAEF]" type="number" value="3500"/>
+</div>
+<div class="flex items-center justify-between">
+<span class="text-[#E6EAEF]">Lumière Editions (FR)</span>
+<input class="w-24 h-8 px-2 bg-[#161A1E] border border-[#2A313A] rounded text-right font-mono-tabular text-[#E6EAEF]" type="number" value="1500"/>
+</div>
+</div>
+</div>
+<div class="px-5 py-3.5 bg-[#191E23] border-t border-[#2A313A] flex items-center justify-end gap-2.5">
+<button class="px-3.5 py-1.5 rounded-lg bg-[#232931] border border-[#2A313A] text-[12px] font-medium text-[#E6EAEF]" onclick="closeCounterproposalModal()" type="button">Cancel</button>
+<button class="px-3.5 py-1.5 rounded-lg bg-primary hover:bg-[#2F66D6] text-[12px] font-medium text-[#F4F7FC]" onclick="closeCounterproposalModal()" type="button">Submit Draft v3</button>
+</div>
+</div>
+</div>
+<script>
+    function openCounterproposalModal() {
+      const modal = document.getElementById('counterproposal-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+    function closeCounterproposalModal() {
+      const modal = document.getElementById('counterproposal-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+  </script>
+</body></html>

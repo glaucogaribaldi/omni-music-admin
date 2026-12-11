@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>OMA &amp; ZAV — Google Stitch Redesign Proposal</title>
+  <title>OMA &amp; ZAV — Google Stitch Complete Design System (Light · Soft Dark · Agent Proposals)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet" />
@@ -17,7 +17,8 @@
       --muted: #9da49f;
       --coral: #ff7950;
       --mint: #86d6ae;
-      --cobalt: #3b82f6;
+      --cobalt: #5b8def;
+      --amber: #f0b44a;
       --font-sans: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
       --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
     }
@@ -44,7 +45,7 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 14px;
       flex-wrap: wrap;
     }
     .brand {
@@ -98,6 +99,7 @@
       padding: 5px 11px;
       border-radius: 5px;
       cursor: pointer;
+      white-space: nowrap;
     }
     .seg button.active {
       background: var(--surface);
@@ -120,6 +122,14 @@
       white-space: nowrap;
     }
     .btn:hover { border-color: var(--coral); }
+    .btn.pair-btn {
+      border-color: var(--cobalt);
+      color: #dbeafe;
+      background: #172338;
+    }
+    .btn.pair-btn:hover {
+      background: #1f3252;
+    }
     .btn.primary {
       background: var(--ink);
       color: #111513;
@@ -130,35 +140,68 @@
       border-color: var(--coral);
       color: #111513;
     }
-    nav.screen-bar {
-      background: #121613;
+    .filter-bar {
+      background: #131714;
       border-bottom: 1px solid var(--border);
-      padding: 10px 20px;
+      padding: 8px 20px;
       display: flex;
       align-items: center;
-      gap: 8px;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .cat-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .cat-pill {
+      border: 1px solid var(--border);
+      background: transparent;
+      color: var(--muted);
+      font-family: var(--font-sans);
+      font-size: 12px;
+      font-weight: 500;
+      padding: 5px 11px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .cat-pill:hover { color: var(--ink); border-color: #46524b; }
+    .cat-pill.active {
+      background: var(--surface);
+      color: var(--ink);
+      border-color: var(--coral);
+    }
+    .cat-pill .cnt {
+      font-family: var(--font-mono);
+      font-size: 11px;
+      opacity: 0.78;
+      margin-left: 4px;
+    }
+    nav.screen-bar {
+      background: #111412;
+      border-bottom: 1px solid var(--border);
+      padding: 9px 20px;
+      display: flex;
+      align-items: center;
+      gap: 7px;
       overflow-x: auto;
       scrollbar-width: thin;
-    }
-    .group-sep {
-      width: 1px;
-      height: 22px;
-      background: var(--border);
-      margin: 0 4px;
-      flex: 0 0 auto;
     }
     .tab {
       flex: 0 0 auto;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
+      gap: 7px;
       border: 1px solid transparent;
       background: transparent;
       color: var(--muted);
       font-family: var(--font-sans);
-      font-size: 13px;
+      font-size: 12.5px;
       font-weight: 500;
-      padding: 7px 12px;
+      padding: 6px 11px;
       border-radius: 7px;
       cursor: pointer;
       white-space: nowrap;
@@ -172,12 +215,15 @@
       background: var(--surface);
       border-color: var(--border);
     }
+    .tab.hidden-tab { display: none; }
     .tab .num {
       font-family: var(--font-mono);
       font-size: 11px;
       color: var(--coral);
     }
-    .tab.player-tab .num { color: var(--mint); }
+    .tab.g-dark .num { color: var(--cobalt); }
+    .tab.g-agent .num { color: var(--amber); }
+    .tab.g-player .num { color: var(--mint); }
     .meta-strip {
       padding: 10px 20px;
       background: var(--bg);
@@ -185,14 +231,14 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 16px;
+      gap: 14px;
       flex-wrap: wrap;
       font-size: 13px;
     }
     .meta-left {
       display: flex;
       align-items: center;
-      gap: 12px;
+      gap: 10px;
       flex-wrap: wrap;
     }
     .bench-pill {
@@ -204,17 +250,19 @@
       background: var(--surface);
       color: var(--mint);
     }
+    .bench-pill.dark { color: #93c5fd; }
+    .bench-pill.agent { color: #fde68a; }
     .meta-desc { color: var(--muted); }
     main {
       flex: 1 1 auto;
       display: flex;
       flex-direction: column;
       min-height: 0;
-      padding: 16px 20px 24px;
+      padding: 14px 20px 24px;
     }
     .viewport-shell {
       flex: 1 1 auto;
-      min-height: 760px;
+      min-height: 780px;
       border: 1px solid var(--border);
       border-radius: 10px;
       overflow: hidden;
@@ -223,11 +271,11 @@
       flex-direction: column;
       box-shadow: 0 24px 64px rgba(0, 0, 0, 0.45);
     }
-    .viewport-shell.dark-bg { background: #101311; }
+    .viewport-shell.dark-bg { background: #161a1e; }
     iframe#liveFrame {
       width: 100%;
       flex: 1 1 auto;
-      min-height: 760px;
+      min-height: 780px;
       border: 0;
       display: block;
       background: inherit;
@@ -247,7 +295,6 @@
       border: 1px solid var(--border);
       display: inline-block;
     }
-    .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
     button:focus-visible, a:focus-visible {
       outline: 2px solid var(--coral);
       outline-offset: 2px;
@@ -258,28 +305,39 @@
   <header>
     <div class="brand">
       <span class="wordmark">OMA <span class="wordmark-dot"></span> ZAV</span>
-      <span class="subtitle">Google Stitch Redesign · Believe · FUGA · The Orchard · SIAE · GEMA</span>
+      <span class="subtitle">Google Stitch · Light + Soft Dark + Agent Improvements</span>
     </div>
     <div class="controls">
+      <button id="pairToggleBtn" class="btn pair-btn" type="button" hidden>Switch to Soft Dark</button>
       <div class="seg" role="group" aria-label="View mode">
         <button id="modeHtml" class="active" type="button">Interactive HTML</button>
         <button id="modePng" type="button">Retina PNG</button>
       </div>
-      <a id="openStandalone" class="btn" href="stitch/01_oma_catalog_delivery.html" target="_blank" rel="noopener">Open Fullscreen ↗</a>
-      <a class="btn primary" href="https://stitch.google.com/projects/14129450989082307720" target="_blank" rel="noopener">Open in Google Stitch ↗</a>
+      <a id="openStandalone" class="btn" href="stitch/01_oma_catalog_delivery.html" target="_blank" rel="noopener">Fullscreen ↗</a>
+      <a id="openStitchNode" class="btn primary" href="https://stitch.google.com/projects/14129450989082307720" target="_blank" rel="noopener">Open Node in Stitch ↗</a>
     </div>
   </header>
+
+  <div class="filter-bar">
+    <div class="cat-pills" id="categoryPills" role="tablist" aria-label="Filter design groups">
+      <button type="button" class="cat-pill active" data-cat="all">Tutte <span class="cnt">18</span></button>
+      <button type="button" class="cat-pill" data-cat="light">OMA Light · 8 Sezioni <span class="cnt">8</span></button>
+      <button type="button" class="cat-pill" data-cat="dark">OMA Soft Dark · Lettura Riposante <span class="cnt">4</span></button>
+      <button type="button" class="cat-pill" data-cat="agent">Miglioramenti Agent Stitch <span class="cnt">3</span></button>
+      <button type="button" class="cat-pill" data-cat="player">ZAV Desktop Player <span class="cnt">3</span></button>
+    </div>
+    <div style="font-family: var(--font-mono); font-size: 11px; color: var(--muted);">
+      Frecce ← / → · Base approvata: node e733552a · Stitch #14129450989082307720
+    </div>
+  </div>
 
   <nav class="screen-bar" id="tabs" aria-label="Stitch Screens"></nav>
 
   <div class="meta-strip">
     <div class="meta-left">
-      <strong id="metaTitle">OMA Workstation · Catalog &amp; ZAV Delivery</strong>
-      <span id="metaBench" class="bench-pill">Ref: Believe Backstage · FUGA Next</span>
+      <strong id="metaTitle">OMA · Catalog &amp; ZAV Delivery (Base Approvata)</strong>
+      <span id="metaBench" class="bench-pill">Precision Catalog · Light</span>
       <span id="metaDesc" class="meta-desc"></span>
-    </div>
-    <div style="font-family: var(--font-mono); font-size: 11px; color: var(--muted);">
-      Keys ← / → to switch screens · Stitch Project #14129450989082307720
     </div>
   </div>
 
@@ -293,94 +351,270 @@
   </main>
 
   <script>
+    const PROJECT_URL = "https://stitch.google.com/projects/14129450989082307720";
     const SCREENS = [
+      // === OMA LIGHT (ALL 8 SECTIONS) ===
       {
-        id: "oma_catalog",
+        id: "oma_light_catalog",
+        pairId: "oma_dark_catalog",
+        pairLabel: "Confronta in Soft Dark ☾",
         num: "01",
-        group: "oma",
-        label: "OMA · Catalog & Delivery",
-        title: "OMA Workstation · Catalog & ZAV Delivery",
-        bench: "Ref: Believe Backstage · FUGA Next · The Orchard",
-        desc: "Workstation light B2B con sidebar graphite OMA, switcher multi-tenant (Dischi Sotterranei · C-00007), stato DDEX ERN 4.3.2 & CISAC CWR v2.2 e lineage ZAV.",
+        group: "light",
+        label: "Catalog & Delivery (Base ★)",
+        title: "OMA Light · Catalog & ZAV Delivery (Base di Partenza Approvata)",
+        bench: "Precision Catalog · Light · Believe / FUGA / Orchard",
+        desc: "Base approvata (node e733552a): catalogo release con copertine 48×48, stato DDEX ERN 4.3.2 & CISAC CWR v2.2, lineage ZAV e switcher tenant/ruolo.",
         html: "stitch/01_oma_catalog_delivery.html",
         png: "stitch/01_oma_catalog_delivery.png",
+        stitchNode: "5a50688e086e41c78c8b6f37e2cc6f49",
+        stitchDirect: "https://stitch.google.com/projects/14129450989082307720?node-id=e733552a96da4a00a381e11dd6e3fdfe",
         dark: false
       },
       {
-        id: "oma_inspector",
+        id: "oma_light_overview",
+        pairId: "oma_dark_overview",
+        pairLabel: "Confronta in Soft Dark ☾",
         num: "02",
-        group: "oma",
-        label: "OMA · ZAV Inspector & Vault",
-        title: "OMA Workstation · ZAV Package Inspector & Private Vault Gateway",
-        bench: "Ref: The Orchard Workstation · FUGA Next",
-        desc: "Distinzione netta tra Artwork Revoked e pacchetto autentico (Full R3 + Delta R4), CTA Emit Replacement Full, accesso operatore ?archive_access=1 e Private Gateway verificato SHA-256.",
+        group: "light",
+        label: "Overview Dashboard",
+        title: "OMA Light · Overview (Executive Dashboard)",
+        bench: "Precision Catalog · Light · Sezione 1/8",
+        desc: "Dashboard esecutiva: KPI catalogo/ZAV/royalties, griglia Latest Releases con copertine quadrate, feed conformità ERN/CWR e coda azioni pendenti.",
+        html: "stitch/s02_light_overview.html",
+        png: "stitch/s02_light_overview.png",
+        stitchNode: "80f3260c7fd646ac880403c6ac57df3f",
+        dark: false
+      },
+      {
+        id: "oma_light_publishing",
+        num: "03",
+        group: "light",
+        label: "Publishing & CWR v2.2",
+        title: "OMA Light · Publishing Repertoire & CISAC CWR v2.2",
+        bench: "Precision Catalog · Light · SIAE / GEMA",
+        desc: "Repertorio opere (10.059), ISWC, codici IPI, mini-barre split Performing/Mechanical, monitor batch CWR v2.2 e quarantena ACK a zero mutazioni.",
+        html: "stitch/s04_light_publishing_works.html",
+        png: "stitch/s04_light_publishing_works.png",
+        stitchNode: "4c815bd8d100496e8a6d42fd86d8ca01",
+        dark: false
+      },
+      {
+        id: "oma_light_zav",
+        pairId: "oma_dark_zav",
+        pairLabel: "Confronta in Soft Dark ☾",
+        num: "04",
+        group: "light",
+        label: "ZAV Inspector & Vault",
+        title: "OMA Light · ZAV Package Inspector & Private Vault Gateway",
+        bench: "Precision Catalog · Light · The Orchard / FUGA",
+        desc: "Distinzione chiara Artwork Withdrawn vs pacchetto autentico (Full R3 + Delta R4), Emit Replacement Full, ?archive_access=1 operatore e Private Gateway SHA-256.",
         html: "stitch/02_oma_zav_inspector_gateway.html",
         png: "stitch/02_oma_zav_inspector_gateway.png",
+        stitchNode: "83d2aa8de470",
         dark: false
       },
       {
-        id: "oma_rights",
-        num: "03",
-        group: "oma",
-        label: "OMA · Rights Chain & Splits",
-        title: "OMA Workstation · Catena del Diritto, Split & Dispute Escrow",
-        bench: "Ref: SIAE Portale Autori ed Editori · GEMA Online Portal",
-        desc: "Barre 100% stacked per Master, Publishing (Performing/Mechanical), SCF e Nuovo IMAIE, matrice deleghe territoriali con IPI/ISWC/ISRC e quarantena chirurgica 15% FR.",
+        id: "oma_light_agreements",
+        num: "05",
+        group: "light",
+        label: "Agreements & Territories",
+        title: "OMA Light · Agreements (7 Forms), Territorial Map & ERC-5192",
+        bench: "Precision Catalog · Light · Sezione 5/8",
+        desc: "Registro 7 forme contrattuali ZAV (ROY/DST/LIC/OWN/PUB/SUB/NR), PDF cifrati AES-256-GCM, proiezione mandati territoriali EU/Global e registro ERC-5192 Soulbound.",
+        html: "stitch/s05_light_agreements_territories.html",
+        png: "stitch/s05_light_agreements_territories.png",
+        stitchNode: "4c11a2fabebb4ec7b59e58af9ca2ac5d",
+        dark: false
+      },
+      {
+        id: "oma_light_rights_splits",
+        pairId: "oma_dark_disputes",
+        pairLabel: "Apri Dispute Room (Soft Dark) ☾",
+        num: "06",
+        group: "light",
+        label: "Rights Chain & Splits",
+        title: "OMA Light · Catena del Diritto, Split 100% & Surgical Escrow",
+        bench: "Precision Catalog · Light · SIAE / GEMA",
+        desc: "Barre 100% stacked per Master, Publishing (Performing/Mechanical), SCF e Nuovo IMAIE, matrice deleghe digitali e quarantena chirurgica 15% FR.",
         html: "stitch/03_oma_rights_chain_splits.html",
         png: "stitch/03_oma_rights_chain_splits.png",
+        stitchNode: "81e46097ad9c",
         dark: false
       },
       {
-        id: "oma_royalties",
-        num: "04",
-        group: "oma",
-        label: "OMA · Royalties & Statements",
-        title: "OMA Workstation · Royalties, Accounting & Beneficiary Extracts",
-        bench: "Ref: Believe Backstage Financials · GEMA My Royalties · SIAE",
-        desc: "Riconciliazione cent-exact (€0.00 variance), canali/territori, donut domini diritti e estratti conto isolati per singolo avente diritto via Private Gateway.",
+        id: "oma_light_royalties",
+        num: "07",
+        group: "light",
+        label: "Royalties & Statements",
+        title: "OMA Light · Royalties, Accounting & Beneficiary Extracts",
+        bench: "Precision Catalog · Light · Believe / GEMA / SIAE",
+        desc: "Riconciliazione cent-exact (€0.00 variance), grafici per canale/territorio e dominio diritti, estratti conto isolati per singolo avente diritto.",
         html: "stitch/04_oma_royalties_statements.html",
         png: "stitch/04_oma_royalties_statements.png",
+        stitchNode: "b0b6864ca6cc",
         dark: false
       },
       {
+        id: "oma_light_operations",
+        num: "08",
+        group: "light",
+        label: "Operations & Sessions",
+        title: "OMA Light · Operations, Admin Hash Approvals & Active Sessions",
+        bench: "Precision Catalog · Light · Sezione 8/8 + Sessioni",
+        desc: "Coda approvazioni crittografiche SHA-256 fail-closed, gestione sessioni HMAC attive, switcher Multi-Representation, 4-stage Identity e salute Key Vault KEK.",
+        html: "stitch/s07_light_operations_sessions.html",
+        png: "stitch/s07_light_operations_sessions.png",
+        stitchNode: "617db1c4e0874504aab7b17325178016",
+        dark: false
+      },
+
+      // === OMA SOFT DARK (LOW-FATIGUE READING) ===
+      {
+        id: "oma_dark_catalog",
+        pairId: "oma_light_catalog",
+        pairLabel: "Confronta in Light ☀",
+        num: "D1",
+        group: "dark",
+        label: "Catalog · Soft Dark",
+        title: "OMA Soft Dark · Catalog & ZAV Delivery (Versione Scura Riposante)",
+        bench: "Precision Catalog · Soft Dark (#161A1E / #1D2228)",
+        desc: "Controparte scura della base approvata: grafite opaca senza nero puro, testo avorio morbido #E6EAEF, zero neon, badge semantici desaturati per lunghe sessioni.",
+        html: "stitch/s01_dark_catalog_delivery.html",
+        png: "stitch/s01_dark_catalog_delivery.png",
+        stitchNode: "69ea12586a024fc18d378e8bc8983060",
+        dark: true
+      },
+      {
+        id: "oma_dark_overview",
+        pairId: "oma_light_overview",
+        pairLabel: "Confronta in Light ☀",
+        num: "D2",
+        group: "dark",
+        label: "Overview · Soft Dark",
+        title: "OMA Soft Dark · Overview Dashboard",
+        bench: "Precision Catalog · Soft Dark",
+        desc: "Dashboard esecutiva in modalità scura ad alta leggibilità: KPI impilati con ritmo calmo, copertine release valorizzate su sfondo grafite e feed attività leggibile.",
+        html: "stitch/s03_dark_overview.html",
+        png: "stitch/s03_dark_overview.png",
+        stitchNode: "e9e9aa016599469fbfbe58417161ceb1",
+        dark: true
+      },
+      {
+        id: "oma_dark_zav",
+        pairId: "oma_light_zav",
+        pairLabel: "Confronta in Light ☀",
+        num: "D3",
+        group: "dark",
+        label: "ZAV Inspector · Soft Dark",
+        title: "OMA Soft Dark · ZAV Package Inspector & Private Vault Gateway",
+        bench: "Precision Catalog · Soft Dark",
+        desc: "Inspector pacchetti ZAV e Private Online Read Gateway in Soft Dark: banner ambra calibrato per revoca copertina, timeline R1→R4 e tabella vault priva di abbagliamento.",
+        html: "stitch/s08_dark_zav_inspector.html",
+        png: "stitch/s08_dark_zav_inspector.png",
+        stitchNode: "48158c25332749238a5e4976757b7e8e",
+        dark: true
+      },
+      {
+        id: "oma_dark_disputes",
+        pairId: "oma_light_rights_splits",
+        pairLabel: "Apri Rights Chain (Light) ☀",
+        num: "D4",
+        group: "dark",
+        label: "Disputes Room · Soft Dark",
+        title: "OMA Soft Dark · Neutral Dispute Room & Retroactive Ledger Adjustments",
+        bench: "Precision Catalog · Soft Dark · Sezione 6/8",
+        desc: "Sala trattative neutrale in Soft Dark: isolamento chirurgico 15% FR, diff split in basis points (10.000 bps), consenso unanime co-claimant e rettifica €0.00 variance.",
+        html: "stitch/s06_dark_disputes_escrow.html",
+        png: "stitch/s06_dark_disputes_escrow.png",
+        stitchNode: "0aafcd642bbe4da1846052d5fef1bf7a",
+        dark: true
+      },
+
+      // === STITCH AGENT IMPROVEMENTS (VARIANTS ON BASELINE) ===
+      {
+        id: "agent_v1",
+        num: "A1",
+        group: "agent",
+        label: "Agent V1 · Quick-Inspector Drawer",
+        title: "Stitch Agent Proposal 1 · Split-View Release Quick-Inspector (Light)",
+        bench: "Stitch Agent Variant · EXPLORE on e733552a",
+        desc: "Miglioramento proposto dall'Agent Stitch: drawer laterale di ispezione rapida (copertina, catena R1→R4, check ERN/CWR) per operare senza abbandonare la tabella catalogo.",
+        html: "stitch/v01_stitch_agent_improvement.html",
+        png: "stitch/v01_stitch_agent_improvement.png",
+        stitchNode: "5e8cba791c44417bbcb4a20a8727a9f5",
+        dark: false
+      },
+      {
+        id: "agent_v2",
+        num: "A2",
+        group: "agent",
+        label: "Agent V2 · Soft Dark Reading",
+        title: "Stitch Agent Proposal 2 · Soft Dark Low-Fatigue Catalog Edition",
+        bench: "Stitch Agent Variant · EXPLORE on e733552a",
+        desc: "Miglioramento proposto dall'Agent Stitch: traduzione diretta della base e733552a in tema scuro riposante a basso contrasto con pillole semantiche morbide.",
+        html: "stitch/v02_stitch_agent_improvement.html",
+        png: "stitch/v02_stitch_agent_improvement.png",
+        stitchNode: "625f43b8abf348bf9cdd60811b6e94d9",
+        dark: true
+      },
+      {
+        id: "agent_v3",
+        num: "A3",
+        group: "agent",
+        label: "Agent V3 · Compact Telemetry & Batch",
+        title: "Stitch Agent Proposal 3 · Executive Telemetry Strip & Batch Delivery",
+        bench: "Stitch Agent Variant · EXPLORE on e733552a",
+        desc: "Miglioramento proposto dall'Agent Stitch: striscia KPI compatta (+100px verticali per il catalogo), selezione multipla con barra batch e barre inline conformità ERN/CWR.",
+        html: "stitch/v03_stitch_agent_improvement.html",
+        png: "stitch/v03_stitch_agent_improvement.png",
+        stitchNode: "ca05b5428c0247988a8c6f31e79f0f39",
+        dark: false
+      },
+
+      // === ZAV FREE DESKTOP PLAYER ===
+      {
         id: "zav_public",
-        num: "05",
+        num: "P1",
         group: "player",
         label: "ZAV Player · Public Release",
         title: "ZAV Player · Editorial Record-Sleeve (Public Release)",
-        bench: "Stitch Design System · Editorial Record-Sleeve",
-        desc: "Schermata base del tuo progetto Stitch originale (Omni Music Admin Redesign): copertina quadrata tattile, verifica OMA mint, transport audio persistente.",
+        bench: "Editorial Record-Sleeve · Dark",
+        desc: "Schermata base del tuo progetto Stitch originale: copertina quadrata tattile, verifica OMA mint e barra transport persistente.",
         html: "stitch/00_zav_player_public_release.html",
         png: null,
+        stitchDirect: "https://stitch.google.com/projects/9032893708216558038",
         dark: true
       },
       {
         id: "zav_auth",
-        num: "06",
+        num: "P2",
         group: "player",
-        label: "ZAV Player · Authorized Vault",
+        label: "ZAV Player · Authorized Vault R6",
         title: "ZAV Player · Authorized Rightsholder & Private Vault (R6 Replacement)",
-        bench: "Stitch Design System · Editorial Record-Sleeve",
-        desc: "Destinatario autenticato (sessione RAM-only): Full R3 + R6 convergenti, riproduzione Master 44.1 kHz, rollback r6→r3→r1 e Private Vault integrato senza clutter tecnico.",
+        bench: "Editorial Record-Sleeve · Dark",
+        desc: "Destinatario autenticato (sessione RAM-only): Full R3 + R6 convergenti, riproduzione Master 44.1 kHz, rollback r6→r3→r1 e Private Vault pulito.",
         html: "stitch/05_zav_player_authorized_vault.html",
         png: "stitch/05_zav_player_authorized_vault.png",
+        stitchNode: "720e64b77bb8",
         dark: true
       },
       {
         id: "zav_guest_revoked",
-        num: "07",
+        num: "P3",
         group: "player",
         label: "ZAV Player · Guest & Cover Withdrawn",
         title: "ZAV Player · Guest Auth-Required & Artwork Withdrawn",
-        bench: "Stitch Design System · Editorial Record-Sleeve",
-        desc: "Ospite su Delta R4 con copertina revocata soppressa localmente (cached_from_oma) e invito editoriale a firmare l'accesso OMA per sbloccare il Master Full R3.",
+        bench: "Editorial Record-Sleeve · Dark",
+        desc: "Ospite su Delta R4 con copertina revocata soppressa localmente (cached_from_oma) e invito pulito a effettuare il login OMA per sbloccare il Master Full R3.",
         html: "stitch/06_zav_player_guest_artwork_revoked.html",
         png: "stitch/06_zav_player_guest_artwork_revoked.png",
+        stitchNode: "67d260a362c7",
         dark: true
       }
     ];
 
     let activeIdx = 0;
+    let activeCategory = "all";
     let viewMode = "html";
 
     const tabsEl = document.getElementById("tabs");
@@ -389,37 +623,59 @@
     const pngImgEl = document.getElementById("pngImg");
     const shellEl = document.getElementById("viewportShell");
     const openLinkEl = document.getElementById("openStandalone");
+    const stitchNodeEl = document.getElementById("openStitchNode");
+    const pairBtnEl = document.getElementById("pairToggleBtn");
     const modeHtmlBtn = document.getElementById("modeHtml");
     const modePngBtn = document.getElementById("modePng");
 
     function buildTabs() {
       tabsEl.innerHTML = "";
-      let prevGroup = null;
       SCREENS.forEach((s, idx) => {
-        if (prevGroup && prevGroup !== s.group) {
-          const sep = document.createElement("span");
-          sep.className = "group-sep";
-          sep.setAttribute("aria-hidden", "true");
-          tabsEl.appendChild(sep);
-        }
-        prevGroup = s.group;
         const btn = document.createElement("button");
         btn.type = "button";
-        btn.className = "tab" + (s.group === "player" ? " player-tab" : "");
+        btn.className = "tab g-" + s.group;
         btn.dataset.screenId = s.id;
+        btn.dataset.group = s.group;
         btn.innerHTML = `<span class="num">${s.num}</span><span>${s.label}</span>`;
         btn.addEventListener("click", () => selectScreen(idx));
         tabsEl.appendChild(btn);
       });
     }
 
+    function applyCategory(cat) {
+      activeCategory = cat;
+      document.querySelectorAll("#categoryPills button").forEach((b) => {
+        b.classList.toggle("active", b.dataset.cat === cat);
+      });
+      const visibleIndices = [];
+      document.querySelectorAll("#tabs button.tab").forEach((b, idx) => {
+        const show = cat === "all" || b.dataset.group === cat;
+        b.classList.toggle("hidden-tab", !show);
+        if (show) visibleIndices.push(idx);
+      });
+      if (!visibleIndices.includes(activeIdx) && visibleIndices.length) {
+        activeIdx = visibleIndices[0];
+      }
+      renderView();
+    }
+
     function renderView() {
       const s = SCREENS[activeIdx];
       document.getElementById("metaTitle").textContent = s.title;
-      document.getElementById("metaBench").textContent = s.bench;
+      const benchEl = document.getElementById("metaBench");
+      benchEl.textContent = s.bench;
+      benchEl.className = "bench-pill" + (s.group === "dark" ? " dark" : s.group === "agent" ? " agent" : "");
       document.getElementById("metaDesc").textContent = s.desc;
       openLinkEl.href = s.html;
+      stitchNodeEl.href = s.stitchDirect || (s.stitchNode ? `${PROJECT_URL}?node-id=${s.stitchNode}` : PROJECT_URL);
       shellEl.classList.toggle("dark-bg", !!s.dark);
+
+      if (s.pairId) {
+        pairBtnEl.hidden = false;
+        pairBtnEl.textContent = s.pairLabel || "Switch Theme";
+      } else {
+        pairBtnEl.hidden = true;
+      }
 
       modePngBtn.disabled = !s.png;
       modePngBtn.style.opacity = s.png ? "1" : "0.4";
@@ -451,16 +707,42 @@
       renderView();
     }
 
+    function stepVisible(delta) {
+      const vis = [];
+      SCREENS.forEach((s, i) => {
+        if (activeCategory === "all" || s.group === activeCategory) vis.push(i);
+      });
+      if (!vis.length) return;
+      const pos = vis.indexOf(activeIdx);
+      const next = vis[(pos + delta + vis.length) % vis.length];
+      selectScreen(next);
+    }
+
+    pairBtnEl.addEventListener("click", () => {
+      const targetId = SCREENS[activeIdx].pairId;
+      const idx = SCREENS.findIndex((x) => x.id === targetId);
+      if (idx >= 0) {
+        if (activeCategory !== "all" && SCREENS[idx].group !== activeCategory) {
+          applyCategory("all");
+        }
+        selectScreen(idx);
+      }
+    });
+
+    document.querySelectorAll("#categoryPills button").forEach((b) => {
+      b.addEventListener("click", () => applyCategory(b.dataset.cat));
+    });
+
     modeHtmlBtn.addEventListener("click", () => { viewMode = "html"; renderView(); });
     modePngBtn.addEventListener("click", () => { if (SCREENS[activeIdx].png) { viewMode = "png"; renderView(); } });
 
     document.addEventListener("keydown", (ev) => {
-      if (ev.key === "ArrowRight") selectScreen(activeIdx + 1);
-      if (ev.key === "ArrowLeft") selectScreen(activeIdx - 1);
+      if (ev.key === "ArrowRight") stepVisible(1);
+      if (ev.key === "ArrowLeft") stepVisible(-1);
     });
 
     buildTabs();
-    renderView();
+    applyCategory("all");
   </script>
 </body>
 </html>

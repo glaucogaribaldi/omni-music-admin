@@ -1,0 +1,106 @@
+{
+  "project_id": "14129450989082307720",
+  "light_ds": "assets/05884510f75545a0aa392129efd4eac2",
+  "dark_ds": "assets/8275118031376807652",
+  "screens": [
+    {
+      "slug": "s01_dark_catalog_delivery",
+      "screen_id": "69ea12586a024fc18d378e8bc8983060",
+      "stitch_title": "Catalog & ZAV Delivery (Soft Dark) \u2014 Omni Music Admin",
+      "html_file": "s01_dark_catalog_delivery.html",
+      "shot_file": "s01_dark_catalog_delivery.png",
+      "html_bytes": 32688,
+      "shot_bytes": 554284
+    },
+    {
+      "slug": "s02_light_overview",
+      "screen_id": "80f3260c7fd646ac880403c6ac57df3f",
+      "stitch_title": "Overview (Executive Dashboard) \u2014 Omni Music Admin",
+      "html_file": "s02_light_overview.html",
+      "shot_file": "s02_light_overview.png",
+      "html_bytes": 30718,
+      "shot_bytes": 782449
+    },
+    {
+      "slug": "s03_dark_overview",
+      "screen_id": "e9e9aa016599469fbfbe58417161ceb1",
+      "stitch_title": "Overview (Executive Dashboard) \u2014 Omni Music Admin (Soft Dark)",
+      "html_file": "s03_dark_overview.html",
+      "shot_file": "s03_dark_overview.png",
+      "html_bytes": 22293,
+      "shot_bytes": 837881
+    },
+    {
+      "slug": "s04_light_publishing_works",
+      "screen_id": "4c815bd8d100496e8a6d42fd86d8ca01",
+      "stitch_title": "Publishing & Works (Repertoire & CWR v2.2) \u2014 Omni Music Admin",
+      "html_file": "s04_light_publishing_works.html",
+      "shot_file": "s04_light_publishing_works.png",
+      "html_bytes": 32271,
+      "shot_bytes": 500705
+    },
+    {
+      "slug": "s05_light_agreements_territories",
+      "screen_id": "4c11a2fabebb4ec7b59e58af9ca2ac5d",
+      "stitch_title": "Agreements, Territorial Grants & ERC-5192 Attestations \u2014 Omni Music Admin",
+      "html_file": "s05_light_agreements_territories.html",
+      "shot_file": "s05_light_agreements_territories.png",
+      "html_bytes": 31461,
+      "shot_bytes": 456942
+    },
+    {
+      "slug": "s06_dark_disputes_escrow",
+      "screen_id": "0aafcd642bbe4da1846052d5fef1bf7a",
+      "stitch_title": "Disputes \u00b7 Neutral Resolution Room & Ledger Adjustments \u2014 Omni Music Admin",
+      "html_file": "s06_dark_disputes_escrow.html",
+      "shot_file": "s06_dark_disputes_escrow.png",
+      "html_bytes": 25668,
+      "shot_bytes": 630794
+    },
+    {
+      "slug": "s07_light_operations_sessions",
+      "screen_id": "617db1c4e0874504aab7b17325178016",
+      "stitch_title": "Operations, Governance & Active Sessions \u2014 Omni Music Admin",
+      "html_file": "s07_light_operations_sessions.html",
+      "shot_file": "s07_light_operations_sessions.png",
+      "html_bytes": 27407,
+      "shot_bytes": 443228
+    },
+    {
+      "slug": "s08_dark_zav_inspector",
+      "screen_id": "48158c25332749238a5e4976757b7e8e",
+      "stitch_title": "ZAV Package Inspector & Private Vault Gateway (Soft Dark) \u2014 Omni Music Admin",
+      "html_file": "s08_dark_zav_inspector.html",
+      "shot_file": "s08_dark_zav_inspector.png",
+      "html_bytes": 25678,
+      "shot_bytes": 463052
+    },
+    {
+      "slug": "v01_stitch_agent_improvement",
+      "screen_id": "5e8cba791c44417bbcb4a20a8727a9f5",
+      "stitch_title": "Catalog & ZAV Delivery \u2014 Variant 1: Light Ergonomic Refinement",
+      "html_file": "v01_stitch_agent_improvement.html",
+      "shot_file": "v01_stitch_agent_improvement.png",
+      "html_bytes": 43367,
+      "shot_bytes": 554185
+    },
+    {
+      "slug": "v02_stitch_agent_improvement",
+      "screen_id": "625f43b8abf348bf9cdd60811b6e94d9",
+      "stitch_title": "Catalog & ZAV Delivery \u2014 Variant 2: Soft Dark Reading Edition",
+      "html_file": "v02_stitch_agent_improvement.html",
+      "shot_file": "v02_stitch_agent_improvement.png",
+      "html_bytes": 36550,
+      "shot_bytes": 529755
+    },
+    {
+      "slug": "v03_stitch_agent_improvement",
+      "screen_id": "ca05b5428c0247988a8c6f31e79f0f39",
+      "stitch_title": "Catalog & ZAV Delivery \u2014 Variant 3: Executive Split-Density Workflow",
+      "html_file": "v03_stitch_agent_improvement.html",
+      "shot_file": "v03_stitch_agent_improvement.png",
+      "html_bytes": 40280,
+      "shot_bytes": 509253
+    }
+  ]
+}

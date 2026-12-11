@@ -1,0 +1,420 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Operations, Governance &amp; Active Sessions — Omni Music Admin</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "primary-container": "#1d4ed8",
+            "secondary-fixed": "#85f8c4",
+            "surface-container-lowest": "#ffffff",
+            "error-container": "#ffdad6",
+            "outline-variant": "#c4c5d7",
+            "secondary-container": "#82f5c1",
+            "on-surface-variant": "#434655",
+            "on-tertiary-container": "#ffc9b9",
+            "on-surface": "#181c1a",
+            "primary-fixed": "#dce1ff",
+            "on-secondary-container": "#00714e",
+            "inverse-surface": "#2d312f",
+            "on-error": "#ffffff",
+            "primary": "#0037b0",
+            "surface-tint": "#2151da",
+            "on-primary-container": "#cad3ff",
+            "surface-bright": "#f7faf6",
+            "inverse-primary": "#b7c4ff",
+            "on-primary-fixed-variant": "#0039b5",
+            "on-secondary": "#ffffff",
+            "on-tertiary-fixed-variant": "#862300",
+            "on-background": "#181c1a",
+            "background": "#f7faf6",
+            "on-secondary-fixed": "#002114",
+            "surface-container": "#ecefeb",
+            "tertiary-fixed-dim": "#ffb59f",
+            "surface-dim": "#d8dbd7",
+            "on-tertiary": "#ffffff",
+            "on-tertiary-fixed": "#3a0a00",
+            "on-primary-fixed": "#001551",
+            "on-error-container": "#93000a",
+            "surface-variant": "#e0e3df",
+            "surface-container-high": "#e6e9e5",
+            "tertiary-fixed": "#ffdbd1",
+            "surface": "#f7faf6",
+            "surface-container-low": "#f1f4f0",
+            "outline": "#747686",
+            "on-secondary-fixed-variant": "#005137",
+            "on-primary": "#ffffff",
+            "secondary": "#006c4a",
+            "primary-fixed-dim": "#b7c4ff",
+            "inverse-on-surface": "#eef2ee",
+            "error": "#ba1a1a",
+            "secondary-fixed-dim": "#68dba9",
+            "tertiary": "#822200",
+            "tertiary-container": "#a43713",
+            "surface-container-highest": "#e0e3df"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "space-md": "1rem",
+            "gutter": "1.25rem",
+            "space-xl": "2rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "margin": "2rem",
+            "space-lg": "1.5rem"
+          },
+          "fontFamily": {
+            "body-lg": ["Inter"],
+            "headline-lg": ["DM Sans"],
+            "label-md": ["Inter"],
+            "body-sm": ["Inter"],
+            "label-sm": ["Inter"],
+            "mono-md": ["IBM Plex Mono"],
+            "title-md": ["DM Sans"],
+            "headline-lg-mobile": ["DM Sans"],
+            "headline-sm": ["DM Sans"],
+            "mono-sm": ["IBM Plex Mono"],
+            "body-md": ["Inter"],
+            "headline-md": ["DM Sans"]
+          },
+          "fontSize": {
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }],
+            "mono-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "title-md": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "headline-sm": ["18px", { "lineHeight": "26px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+    }
+  </style>
+</head>
+<body class="bg-background text-on-surface font-body-md text-body-md antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- Left Dark Sidebar (SideNavBar) -->
+<aside class="fixed left-0 top-0 z-50 flex flex-col w-60 h-screen py-space-md px-space-md bg-inverse-surface dark:bg-on-surface border-r border-outline-variant dark:border-outline">
+<!-- Brand Mark -->
+<div class="px-space-sm pt-space-xs pb-space-lg border-b border-outline/30">
+<div class="flex items-center gap-space-sm">
+<span class="font-headline-sm text-headline-sm font-semibold text-inverse-on-surface dark:text-on-surface tracking-tight">OMA</span>
+<span aria-hidden="true" class="w-2 h-2 rounded-DEFAULT bg-tertiary-container inline-block"></span>
+</div>
+<p class="font-body-sm text-body-sm text-outline-variant mt-0.5">Omni Music Admin</p>
+</div>
+<!-- Navigation Links -->
+<nav aria-label="Main Navigation" class="flex-1 mt-space-md space-y-1"><a class="flex items-center gap-3 px-space-sm py-2 rounded-lg font-label-md text-label-md text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#"><span class="material-symbols-outlined text-[20px]">dashboard</span><span>Overview</span></a><a class="flex items-center gap-3 px-space-sm py-2 rounded-lg font-label-md text-label-md text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#"><span class="material-symbols-outlined text-[20px]">album</span><span>Catalog</span></a><a class="flex items-center gap-3 px-space-sm py-2 rounded-lg font-label-md text-label-md text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#"><span class="material-symbols-outlined text-[20px]">library_music</span><span>Publishing</span></a><a class="flex items-center gap-3 px-space-sm py-2 rounded-lg font-label-md text-label-md text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#"><span class="material-symbols-outlined text-[20px]">inventory_2</span><span>ZAV Packages</span></a><a class="flex items-center gap-3 px-space-sm py-2 rounded-lg font-label-md text-label-md text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#"><span class="material-symbols-outlined text-[20px]">description</span><span>Agreements</span></a><a class="flex items-center gap-3 px-space-sm py-2 rounded-lg font-label-md text-label-md text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#"><span class="material-symbols-outlined text-[20px]">gavel</span><span>Disputes</span></a><a class="flex items-center gap-3 px-space-sm py-2 rounded-lg font-label-md text-label-md text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface transition-colors duration-150" href="#"><span class="material-symbols-outlined text-[20px]">payments</span><span>Royalties</span></a><a aria-current="page" class="flex items-center gap-3 px-space-sm py-2 rounded-lg font-label-md text-label-md text-inverse-on-surface dark:text-on-surface font-semibold bg-on-surface/40 transition-colors duration-150" href="#"><span class="material-symbols-outlined text-[20px]" style="font-variation-settings: 'FILL' 1;">settings</span><span>Operations</span></a></nav>
+<!-- Bottom Vault Node Status -->
+<div class="pt-space-md border-t border-outline/30 px-space-sm">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-secondary-container inline-block shrink-0"></span>
+<span class="font-mono-sm text-mono-sm text-outline-variant truncate">Vault Node: EU-WEST-1</span>
+</div>
+</div>
+</aside>
+<!-- Main Workspace Wrapper -->
+<div class="ml-60 min-h-screen flex flex-col">
+<!-- Sticky Top Bar (TopNavBar) -->
+<header class="sticky top-0 z-40 flex items-center justify-between w-full h-16 px-space-lg bg-surface-container-lowest dark:bg-inverse-surface border-b border-outline-variant dark:border-outline">
+<!-- Left Search Input -->
+<div class="relative w-80">
+<span class="material-symbols-outlined text-[18px] text-on-surface-variant absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full h-9 pl-9 pr-3 rounded-lg bg-surface-container-low border border-outline-variant font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary-container focus:ring-2 focus:ring-primary-container/15 transition-colors" placeholder="Search approvals, sessions, hashes..." type="text"/>
+</div>
+<!-- Right Controls -->
+<div class="flex items-center gap-space-md">
+<!-- Tenant Switcher -->
+<button class="flex items-center gap-2 h-9 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant font-label-md text-label-md text-on-surface hover:bg-surface-container-low transition-colors" type="button">
+<span class="w-2 h-2 rounded-full bg-primary-container"></span>
+<span>Dischi Sotterranei · C-00007</span>
+<span class="material-symbols-outlined text-[16px] text-on-surface-variant">expand_more</span>
+</button>
+<!-- Light/Dark Toggle -->
+<button aria-label="Toggle color theme" class="flex items-center justify-center w-9 h-9 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" id="theme-toggle" type="button">
+<span class="material-symbols-outlined text-[18px]">dark_mode</span>
+</button>
+<!-- Primary Cobalt CTA -->
+<button class="h-9 px-4 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md whitespace-nowrap hover:bg-primary transition-colors" type="button">
+          + Export Audit Log
+        </button>
+<!-- Trailing Icon Actions -->
+<div class="flex items-center gap-1 pl-1 border-l border-outline-variant">
+<button aria-label="Notifications" class="flex items-center justify-center w-9 h-9 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">notifications</span>
+</button>
+<button aria-label="Account" class="flex items-center justify-center w-9 h-9 rounded-lg text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors" type="button">
+<span class="material-symbols-outlined text-[20px]">account_circle</span>
+</button>
+</div>
+</div>
+</header>
+<!-- Main Canvas -->
+<main class="flex-1 p-space-xl max-w-[1440px] w-full mx-auto space-y-space-lg">
+<!-- Page Header & Sub-Tabs -->
+<div class="border-b border-outline-variant">
+<h1 class="font-headline-md text-headline-md text-on-surface">Operations, Governance &amp; Active Sessions</h1>
+<nav aria-label="Operations Sub-navigation" class="flex items-center gap-space-lg mt-space-md -mb-px">
+<button class="subtab-btn pb-3 border-b-2 border-primary-container font-label-md text-label-md font-semibold text-primary-container whitespace-nowrap" data-subtab="approvals" type="button">
+            Approvals &amp; Gates (Active)
+          </button>
+<button class="subtab-btn pb-3 border-b-2 border-transparent font-label-md text-label-md text-on-surface-variant hover:text-on-surface whitespace-nowrap transition-colors" data-subtab="sessions" type="button">
+            Active Sessions &amp; Representations
+          </button>
+<button class="subtab-btn pb-3 border-b-2 border-transparent font-label-md text-label-md text-on-surface-variant hover:text-on-surface whitespace-nowrap transition-colors" data-subtab="youtube" type="button">
+            YouTube &amp; Metadata
+          </button>
+<button class="subtab-btn pb-3 border-b-2 border-transparent font-label-md text-label-md text-on-surface-variant hover:text-on-surface whitespace-nowrap transition-colors" data-subtab="calendar" type="button">
+            Live Calendar
+          </button>
+<button class="subtab-btn pb-3 border-b-2 border-transparent font-label-md text-label-md text-on-surface-variant hover:text-on-surface whitespace-nowrap transition-colors" data-subtab="jobs" type="button">
+            Agent Jobs
+          </button>
+</nav>
+</div>
+<!-- Two-Column Upper Section (7 cols / 5 cols) -->
+<div class="grid gap-gutter items-start grid-cols-1 lg:grid-cols-12">
+<!-- Left Card (7 cols): Cryptographic Admin Approval Queue -->
+<section class="col-span-12 bg-surface-container-lowest border border-outline-variant rounded-xl overflow-hidden lg:col-span-8">
+<div class="px-space-lg py-space-md border-b border-outline-variant flex items-center justify-between">
+<div>
+<h2 class="font-title-md text-title-md text-on-surface">Cryptographic Admin Approval Queue (Fail-Closed Gates)</h2>
+<p class="font-body-sm text-body-sm text-on-surface-variant mt-0.5">Sensitive external actions requiring explicit owner SHA-256 snapshot approval</p>
+</div>
+<span class="px-2.5 py-1 rounded-lg bg-tertiary-fixed/50 text-on-tertiary-fixed-variant font-label-sm text-label-sm whitespace-nowrap shrink-0">3 Pending</span>
+</div>
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="bg-surface-container-low border-b border-outline-variant">
+<th class="py-2.5 px-space-lg font-label-sm text-label-sm text-on-surface-variant uppercase">Action &amp; Target</th>
+<th class="py-2.5 px-space-md font-label-sm text-label-sm text-on-surface-variant uppercase">SHA-256</th>
+<th class="py-2.5 px-space-md font-label-sm text-label-sm text-on-surface-variant uppercase">Status</th>
+<th class="py-2.5 px-space-lg font-label-sm text-label-sm text-on-surface-variant uppercase text-right">Gates</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-outline-variant">
+<!-- Row 1 -->
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-3.5 px-space-lg">
+<div class="font-body-md text-body-md font-medium text-on-surface">CWR v2.2 Batch Dispatch</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Target: SIAE</div>
+</td>
+<td class="py-3.5 px-space-md">
+<code class="font-mono-sm text-mono-sm px-2 py-0.5 rounded-DEFAULT bg-surface-container-low border border-outline-variant text-on-surface whitespace-nowrap">9f4a…c21e</code>
+</td>
+<td class="py-3.5 px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-tertiary-fixed/40 text-on-tertiary-fixed-variant font-label-md text-label-md whitespace-nowrap">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container"></span>
+                      Pending Owner Hash
+                    </span>
+</td>
+<td class="py-3.5 px-space-lg text-right">
+<div class="flex flex-col sm:flex-row items-end justify-end gap-1.5"><button class="h-8 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-label-md text-label-md text-on-surface hover:bg-surface-container-low transition-colors whitespace-nowrap" type="button">Review</button><button class="h-8 px-3 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-colors whitespace-nowrap" onclick="approveGate(this)" type="button">Approve</button></div>
+</td>
+</tr>
+<!-- Row 2 -->
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-3.5 px-space-lg">
+<div class="font-body-md text-body-md font-medium text-on-surface">ZAV Package Replacement Full R6 Emission</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Target: Afterimage EP</div>
+</td>
+<td class="py-3.5 px-space-md">
+<code class="font-mono-sm text-mono-sm px-2 py-0.5 rounded-DEFAULT bg-surface-container-low border border-outline-variant text-on-surface whitespace-nowrap">3b8e…71d4</code>
+</td>
+<td class="py-3.5 px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-tertiary-fixed/40 text-on-tertiary-fixed-variant font-label-md text-label-md whitespace-nowrap">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container"></span>
+                      Pending Owner Hash
+                    </span>
+</td>
+<td class="py-3.5 px-space-lg text-right">
+<div class="flex flex-col sm:flex-row items-end justify-end gap-1.5"><button class="h-8 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-label-md text-label-md text-on-surface hover:bg-surface-container-low transition-colors whitespace-nowrap" type="button">Review</button><button class="h-8 px-3 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-colors whitespace-nowrap" onclick="approveGate(this)" type="button">Approve</button></div>
+</td>
+</tr>
+<!-- Row 3 -->
+<tr class="hover:bg-surface-container-low/50 transition-colors">
+<td class="py-3.5 px-space-lg">
+<div class="font-body-md text-body-md font-medium text-on-surface">Q3 Royalty Statement Payout Lock</div>
+<div class="font-body-sm text-body-sm text-on-surface-variant">Target: Dischi Sotterranei (€48,920.40)</div>
+</td>
+<td class="py-3.5 px-space-md">
+<code class="font-mono-sm text-mono-sm px-2 py-0.5 rounded-DEFAULT bg-surface-container-low border border-outline-variant text-on-surface whitespace-nowrap">a12c…88f0</code>
+</td>
+<td class="py-3.5 px-space-md">
+<span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-tertiary-fixed/40 text-on-tertiary-fixed-variant font-label-md text-label-md whitespace-nowrap">
+<span class="w-1.5 h-1.5 rounded-full bg-tertiary-container"></span>
+                      Pending Owner Hash
+                    </span>
+</td>
+<td class="py-3.5 px-space-lg text-right">
+<div class="flex flex-col sm:flex-row items-end justify-end gap-1.5"><button class="h-8 px-2.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-label-md text-label-md text-on-surface hover:bg-surface-container-low transition-colors whitespace-nowrap" type="button">Review</button><button class="h-8 px-3 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-colors whitespace-nowrap" onclick="approveGate(this)" type="button">Approve</button></div>
+</td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+<!-- Right Card (5 cols): Active Sessions & Multi-Representation Security -->
+<section class="col-span-12 bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg space-y-space-md lg:col-span-4">
+<div>
+<h2 class="font-title-md text-title-md text-on-surface">Active Sessions &amp; Multi-Representation Security</h2>
+</div>
+<!-- Current Signed-In Session Block -->
+<div class="p-3.5 rounded-lg bg-surface-container-low border border-outline-variant flex items-center justify-between gap-3">
+<div class="flex items-center gap-2.5">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary shrink-0"></span>
+<span class="font-body-sm text-body-sm font-medium text-on-surface">Elena Rossi · HMAC Session · Expires 18:00 UTC</span>
+</div>
+<span class="font-mono-sm text-mono-sm text-on-secondary-container">LIVE</span>
+</div>
+<!-- Active Subject Representations Switcher List -->
+<div class="space-y-2">
+<p class="font-label-sm text-label-sm text-on-surface-variant uppercase">Active Subject Representations</p>
+<div class="space-y-2" id="representation-list">
+<label class="flex items-center justify-between p-3 rounded-lg border border-primary-container bg-primary-fixed/20 cursor-pointer transition-colors">
+<div class="flex items-center gap-3">
+<input checked="" class="w-4 h-4 text-primary-container border-outline focus:ring-primary-container/20" name="representation" type="radio"/>
+<span class="font-body-sm text-body-sm font-medium text-on-surface">Dischi Sotterranei · Catalog Operator</span>
+</div>
+<span class="font-label-sm text-label-sm text-primary-container">Active</span>
+</label>
+<label class="flex items-center justify-between p-3 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low cursor-pointer transition-colors">
+<div class="flex items-center gap-3">
+<input class="w-4 h-4 text-primary-container border-outline focus:ring-primary-container/20" name="representation" type="radio"/>
+<span class="font-body-sm text-body-sm text-on-surface">Marco Valeri · Delegate IT/DE</span>
+</div>
+</label>
+<label class="flex items-center justify-between p-3 rounded-lg border border-outline-variant bg-surface-container-lowest hover:bg-surface-container-low cursor-pointer transition-colors">
+<div class="flex items-center gap-3">
+<input class="w-4 h-4 text-primary-container border-outline focus:ring-primary-container/20" name="representation" type="radio"/>
+<span class="font-body-sm text-body-sm text-on-surface">External Partner · Read-Only Scope</span>
+</div>
+</label>
+</div>
+</div>
+<!-- Identity Verification Status Badge -->
+<div class="pt-1">
+<span class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-secondary-fixed/40 text-on-secondary-fixed-variant font-label-md text-label-md">
+<span class="w-2 h-2 rounded-full bg-secondary"></span>
+              4-Stage Identity Verification: Independent Istruttoria ✓
+            </span>
+</div>
+<!-- Action Buttons -->
+<div class="pt-space-sm border-t border-outline-variant flex items-center justify-end gap-space-sm">
+<button class="h-9 px-3.5 rounded-lg border border-error/40 bg-surface-container-lowest font-label-md text-label-md text-error hover:bg-error-container/30 transition-colors" type="button">
+              Revoke Session
+            </button>
+<button class="h-9 px-3.5 rounded-lg border border-outline-variant bg-surface-container-lowest font-label-md text-label-md text-on-surface hover:bg-surface-container-low transition-colors" type="button">
+              Rotate HMAC Key
+            </button>
+</div>
+</section>
+</div>
+<!-- Lower Clean White Card: System & Sovereign Vault Health -->
+<section class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<div class="flex items-center justify-between mb-space-md">
+<h2 class="font-title-md text-title-md text-on-surface">System &amp; Sovereign Vault Health</h2>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">All Subsystems Nominal</span>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-space-md">
+<!-- Tile 1 -->
+<div class="p-space-md rounded-lg border border-outline-variant bg-surface-container-low/50 flex items-start gap-3">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary mt-1.5 shrink-0"></span>
+<div>
+<div class="font-body-md text-body-md font-medium text-on-surface">ZavKeyService KEK Vault</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant mt-0.5">0600 · Encrypted Backup Verified</div>
+</div>
+</div>
+<!-- Tile 2 -->
+<div class="p-space-md rounded-lg border border-outline-variant bg-surface-container-low/50 flex items-start gap-3">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary mt-1.5 shrink-0"></span>
+<div>
+<div class="font-body-md text-body-md font-medium text-on-surface">DDEX ERN 4.3.2 &amp; CWR v2.2 Validators</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant mt-0.5">Online · 0 Errors</div>
+</div>
+</div>
+<!-- Tile 3 -->
+<div class="p-space-md rounded-lg border border-outline-variant bg-surface-container-low/50 flex items-start gap-3">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary mt-1.5 shrink-0"></span>
+<div>
+<div class="font-body-md text-body-md font-medium text-on-surface">YouTube Metadata Sync</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant mt-0.5">Connected · Read-Safe</div>
+</div>
+</div>
+<!-- Tile 4 -->
+<div class="p-space-md rounded-lg border border-outline-variant bg-surface-container-low/50 flex items-start gap-3">
+<span class="w-2.5 h-2.5 rounded-full bg-secondary mt-1.5 shrink-0"></span>
+<div>
+<div class="font-body-md text-body-md font-medium text-on-surface">Systemd Isolation</div>
+<div class="font-mono-sm text-mono-sm text-on-surface-variant mt-0.5">Brody Target Ready</div>
+</div>
+</div>
+</div>
+</section>
+</main>
+</div>
+<script>
+    // Light/Dark mode toggle
+    const themeToggle = document.getElementById('theme-toggle');
+    themeToggle.addEventListener('click', () => {
+      const html = document.documentElement;
+      const isDark = html.classList.toggle('dark');
+      html.classList.toggle('light', !isDark);
+      themeToggle.querySelector('.material-symbols-outlined').textContent = isDark ? 'light_mode' : 'dark_mode';
+    });
+
+    // Sub-tab active state switching
+    document.querySelectorAll('.subtab-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        document.querySelectorAll('.subtab-btn').forEach(b => {
+          b.classList.remove('border-primary-container', 'font-semibold', 'text-primary-container');
+          b.classList.add('border-transparent', 'text-on-surface-variant');
+        });
+        btn.classList.remove('border-transparent', 'text-on-surface-variant');
+        btn.classList.add('border-primary-container', 'font-semibold', 'text-primary-container');
+      });
+    });
+
+    // Approve Hash inline feedback
+    function approveGate(button) {
+      const row = button.closest('tr');
+      const statusCell = row.querySelector('td:nth-child(3)');
+      statusCell.innerHTML = `
+        <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-secondary-fixed/40 text-on-secondary-fixed-variant font-label-md text-label-md whitespace-nowrap">
+          <span class="w-1.5 h-1.5 rounded-full bg-secondary"></span>
+          Hash Approved ✓
+        </span>
+      `;
+      button.disabled = true;
+      button.textContent = 'Approved';
+      button.classList.remove('bg-primary-container', 'hover:bg-primary');
+      button.classList.add('bg-surface-container', 'text-on-surface-variant', 'cursor-default');
+    }
+  </script>
+</body></html>

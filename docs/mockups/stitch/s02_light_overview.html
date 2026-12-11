@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Overview — Omni Music Admin</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&amp;family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          "colors": {
+            "inverse-surface": "#2d312f",
+            "on-tertiary-container": "#ffc9b9",
+            "on-surface": "#181c1a",
+            "on-error-container": "#93000a",
+            "secondary-fixed-dim": "#68dba9",
+            "tertiary-fixed-dim": "#ffb59f",
+            "on-secondary": "#ffffff",
+            "on-primary-fixed-variant": "#0039b5",
+            "on-secondary-container": "#00714e",
+            "surface-bright": "#f7faf6",
+            "on-tertiary": "#ffffff",
+            "on-secondary-fixed": "#002114",
+            "surface-dim": "#d8dbd7",
+            "on-tertiary-fixed-variant": "#862300",
+            "inverse-primary": "#b7c4ff",
+            "on-error": "#ffffff",
+            "surface-container-highest": "#e0e3df",
+            "primary": "#0037b0",
+            "tertiary-container": "#a43713",
+            "secondary-fixed": "#85f8c4",
+            "on-secondary-fixed-variant": "#005137",
+            "outline-variant": "#c4c5d7",
+            "error-container": "#ffdad6",
+            "primary-container": "#1d4ed8",
+            "inverse-on-surface": "#eef2ee",
+            "primary-fixed": "#dce1ff",
+            "tertiary-fixed": "#ffdbd1",
+            "surface-variant": "#e0e3df",
+            "on-surface-variant": "#434655",
+            "on-primary-container": "#cad3ff",
+            "background": "#f7faf6",
+            "primary-fixed-dim": "#b7c4ff",
+            "secondary": "#006c4a",
+            "surface-container-lowest": "#ffffff",
+            "secondary-container": "#82f5c1",
+            "on-primary-fixed": "#001551",
+            "surface": "#f7faf6",
+            "on-background": "#181c1a",
+            "surface-tint": "#2151da",
+            "surface-container": "#ecefeb",
+            "surface-container-high": "#e6e9e5",
+            "on-tertiary-fixed": "#3a0a00",
+            "outline": "#747686",
+            "surface-container-low": "#f1f4f0",
+            "on-primary": "#ffffff",
+            "tertiary": "#822200",
+            "error": "#ba1a1a"
+          },
+          "borderRadius": {
+            "DEFAULT": "0.125rem",
+            "lg": "0.25rem",
+            "xl": "0.5rem",
+            "full": "0.75rem"
+          },
+          "spacing": {
+            "gutter": "1.25rem",
+            "space-lg": "1.5rem",
+            "space-xs": "0.25rem",
+            "space-sm": "0.5rem",
+            "space-xl": "2rem",
+            "space-md": "1rem",
+            "margin": "2rem"
+          },
+          "fontFamily": {
+            "mono-md": ["IBM Plex Mono"],
+            "headline-sm": ["DM Sans"],
+            "headline-lg-mobile": ["DM Sans"],
+            "body-sm": ["Inter"],
+            "headline-md": ["DM Sans"],
+            "body-lg": ["Inter"],
+            "title-md": ["DM Sans"],
+            "headline-lg": ["DM Sans"],
+            "label-md": ["Inter"],
+            "mono-sm": ["IBM Plex Mono"],
+            "body-md": ["Inter"],
+            "label-sm": ["Inter"]
+          },
+          "fontSize": {
+            "mono-md": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-sm": ["18px", { "lineHeight": "26px", "letterSpacing": "-0.01em", "fontWeight": "600" }],
+            "headline-lg-mobile": ["28px", { "lineHeight": "36px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "body-sm": ["13px", { "lineHeight": "18px", "fontWeight": "400" }],
+            "headline-md": ["24px", { "lineHeight": "32px", "letterSpacing": "-0.015em", "fontWeight": "600" }],
+            "body-lg": ["15px", { "lineHeight": "22px", "fontWeight": "400" }],
+            "title-md": ["16px", { "lineHeight": "24px", "letterSpacing": "-0.005em", "fontWeight": "600" }],
+            "headline-lg": ["36px", { "lineHeight": "44px", "letterSpacing": "-0.02em", "fontWeight": "600" }],
+            "label-md": ["12px", { "lineHeight": "16px", "letterSpacing": "0.01em", "fontWeight": "500" }],
+            "mono-sm": ["12px", { "lineHeight": "16px", "fontWeight": "500" }],
+            "body-md": ["14px", { "lineHeight": "20px", "fontWeight": "400" }],
+            "label-sm": ["11px", { "lineHeight": "14px", "letterSpacing": "0.03em", "fontWeight": "600" }]
+          }
+        }
+      }
+    }
+  </script>
+<style>
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+  </style>
+</head>
+<body class="bg-surface text-on-surface font-body-md text-body-md antialiased selection:bg-primary-fixed selection:text-on-primary-fixed">
+<!-- Left Sidebar Rail (220px / w-60) -->
+<aside class="fixed left-0 top-0 z-50 flex flex-col w-60 h-screen py-space-md px-space-md bg-inverse-surface dark:bg-on-surface border-r border-outline-variant dark:border-outline">
+<!-- Brand Header -->
+<div class="flex flex-col px-space-sm pt-space-xs pb-space-lg border-b border-outline/30">
+<div class="flex items-center gap-space-sm">
+<span class="font-headline-sm text-headline-sm font-semibold text-inverse-on-surface dark:text-on-surface tracking-tight">OMA</span>
+<span aria-hidden="true" class="w-2 h-2 rounded-DEFAULT bg-tertiary-container inline-block"></span>
+</div>
+<span class="font-body-sm text-body-sm text-outline-variant mt-0.5">Omni Music Admin</span>
+</div>
+<!-- Navigation Items -->
+<nav aria-label="Main Navigation" class="flex-1 flex flex-col gap-1 mt-space-lg"><a class="flex items-center gap-3 px-space-sm py-2.5 rounded-lg bg-on-surface/40 text-inverse-on-surface dark:text-on-surface font-semibold transition-colors duration-150" href="#"><span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">dashboard</span><span class="font-label-md text-label-md">Overview</span></a><a class="flex items-center gap-3 px-space-sm py-2.5 rounded-lg text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface hover:bg-on-surface/20 transition-colors duration-150" href="#"><span class="material-symbols-outlined">album</span><span class="font-label-md text-label-md">Catalog</span></a><a class="flex items-center gap-3 px-space-sm py-2.5 rounded-lg text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface hover:bg-on-surface/20 transition-colors duration-150" href="#"><span class="material-symbols-outlined">library_music</span><span class="font-label-md text-label-md">Publishing</span></a><a class="flex items-center gap-3 px-space-sm py-2.5 rounded-lg text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface hover:bg-on-surface/20 transition-colors duration-150" href="#"><span class="material-symbols-outlined">inventory_2</span><span class="font-label-md text-label-md">ZAV Packages</span></a><a class="flex items-center gap-3 px-space-sm py-2.5 rounded-lg text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface hover:bg-on-surface/20 transition-colors duration-150" href="#"><span class="material-symbols-outlined">description</span><span class="font-label-md text-label-md">Agreements</span></a><a class="flex items-center gap-3 px-space-sm py-2.5 rounded-lg text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface hover:bg-on-surface/20 transition-colors duration-150" href="#"><span class="material-symbols-outlined">gavel</span><span class="font-label-md text-label-md">Disputes</span></a><a class="flex items-center gap-3 px-space-sm py-2.5 rounded-lg text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface hover:bg-on-surface/20 transition-colors duration-150" href="#"><span class="material-symbols-outlined">payments</span><span class="font-label-md text-label-md">Royalties</span></a><a class="flex items-center gap-3 px-space-sm py-2.5 rounded-lg text-outline-variant dark:text-on-surface-variant hover:text-inverse-on-surface dark:hover:text-on-surface hover:bg-on-surface/20 transition-colors duration-150" href="#"><span class="material-symbols-outlined">settings</span><span class="font-label-md text-label-md">Operations</span></a></nav>
+<!-- Bottom Status Footer -->
+<div class="mt-auto pt-space-md border-t border-outline/30 px-space-sm flex flex-col gap-1.5">
+<div class="flex items-center gap-2">
+<span class="w-2 h-2 rounded-full bg-secondary-fixed-dim shrink-0"></span>
+<span class="font-mono-sm text-mono-sm text-inverse-on-surface">Vault Node: EU-WEST-1</span>
+</div>
+<span class="font-label-sm text-label-sm text-outline-variant">SIAE / GEMA Sync · Online</span>
+</div>
+</aside>
+<!-- Main Workspace Wrapper -->
+<div class="pl-60 min-h-screen flex flex-col">
+<!-- Sticky White Top Bar -->
+<header class="sticky top-0 z-40 flex items-center justify-between w-full h-16 px-space-lg bg-surface-container-lowest dark:bg-inverse-surface border-b border-outline-variant dark:border-outline gap-space-md">
+<!-- Left: Search Input -->
+<div class="relative flex items-center w-80 shrink-0">
+<span class="material-symbols-outlined absolute left-3 text-on-surface-variant pointer-events-none">search</span>
+<input class="w-full h-9 pl-9 pr-3 bg-surface-container-low border border-outline-variant rounded-lg font-body-sm text-body-sm text-on-surface placeholder:text-on-surface-variant focus:outline-none focus:border-primary-container focus:ring-1 focus:ring-primary-container" placeholder="Search ISRC, ISWC, UPC, release..." type="text"/>
+</div>
+<!-- Right: Single-line Controls -->
+<div class="flex items-center gap-3 shrink-0">
+<!-- Tenant Switcher Pill -->
+<button class="flex items-center gap-2 h-8 px-3 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface hover:bg-surface-container transition-colors duration-150 whitespace-nowrap shrink-0" type="button">
+<span class="w-2 h-2 rounded-full bg-primary-container"></span>
+<span class="font-label-md text-label-md">Dischi Sotterranei · C-00007</span>
+<span class="material-symbols-outlined text-on-surface-variant" style="font-size: 16px;">expand_more</span>
+</button>
+<!-- Subject Representation Pill -->
+<button class="flex items-center gap-2 h-8 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface-variant hover:bg-surface-container-low transition-colors duration-150 whitespace-nowrap shrink-0" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">account_circle</span>
+<span class="font-label-md text-label-md">Elena Rossi · Operator</span>
+</button>
+<!-- Light/Dark Theme Toggle -->
+<button aria-label="Toggle theme" class="flex items-center justify-center w-8 h-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 shrink-0" id="themeToggle" type="button">
+<span class="material-symbols-outlined" style="font-size: 18px;">light_mode</span>
+</button>
+<!-- Notifications -->
+<button aria-label="Notifications" class="relative flex items-center justify-center w-8 h-8 rounded-lg border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low hover:text-on-surface transition-colors duration-150 shrink-0" type="button">
+<span class="material-symbols-outlined" style="font-size: 18px;">notifications</span>
+<span class="absolute top-1.5 right-1.5 w-1.5 h-1.5 rounded-full bg-tertiary-container"></span>
+</button>
+<!-- Primary CTA -->
+<button class="flex items-center gap-1.5 h-9 px-4 rounded-lg bg-primary-container text-on-primary font-label-md text-label-md hover:bg-primary transition-colors duration-150 whitespace-nowrap shrink-0" type="button">
+<span>+ New Release</span>
+</button>
+</div>
+</header>
+<!-- Main Alabaster Canvas -->
+<main class="flex-1 p-margin max-w-[1600px] w-full mx-auto flex flex-col gap-space-lg">
+<!-- 1. Welcome Header -->
+<section class="flex flex-wrap items-end justify-between gap-space-md">
+<div>
+<h1 class="font-headline-md text-headline-md text-on-surface">Overview · Dischi Sotterranei</h1>
+<p class="font-body-md text-body-md text-on-surface-variant mt-1">Catalog health, recent releases, compliance gates, and pending rightsholder actions</p>
+</div>
+<div class="flex items-center gap-3 shrink-0">
+<button class="flex items-center gap-2 h-9 px-4 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md hover:bg-surface-container-low transition-colors duration-150 whitespace-nowrap" type="button">
+<span class="material-symbols-outlined" style="font-size: 18px;">package_2</span>
+<span>Emit ZAV</span>
+</button>
+<button class="flex items-center gap-2 h-9 px-4 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-md text-label-md hover:bg-surface-container-low transition-colors duration-150 whitespace-nowrap" type="button">
+<span class="material-symbols-outlined" style="font-size: 18px;">upload_file</span>
+<span>Import Statement</span>
+</button>
+</div>
+</section>
+<!-- 2. 4 Aligned KPI Cards -->
+<section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-gutter"><div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between"><div class="flex items-center justify-between"><span class="font-label-md text-label-md text-on-surface-variant">Catalog Size</span><span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">album</span></div><div class="mt-3 font-headline-md text-headline-md text-on-surface tabular-nums">42</div><div class="mt-1 font-body-sm text-body-sm text-on-surface-variant">Releases · <strong class="font-medium text-on-surface tabular-nums">318 Masters</strong></div></div><div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between"><div class="flex items-center justify-between"><span class="font-label-md text-label-md text-on-surface-variant">Signed ZAV Packages</span><span class="material-symbols-outlined text-secondary" style="font-size: 18px;">verified_user</span></div><div class="mt-3 font-headline-md text-headline-md text-on-surface tabular-nums">18</div><div class="mt-1 font-body-sm text-body-sm text-secondary">Verified · <strong class="font-medium tabular-nums">0 Integrity Errors</strong></div></div><div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between"><div class="flex items-center justify-between"><span class="font-label-md text-label-md text-on-surface-variant">Q3 Net Royalties</span><span class="material-symbols-outlined text-on-surface-variant" style="font-size: 18px;">payments</span></div><div class="mt-3 font-headline-md text-headline-md text-on-surface tabular-nums">€48,920.40</div><div class="mt-1 font-body-sm text-body-sm text-on-surface-variant"><span class="tabular-nums">€0.00</span> Variance</div></div><div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg flex flex-col justify-between"><div class="flex items-center justify-between"><span class="font-label-md text-label-md text-on-surface-variant">Action Queue</span><span class="material-symbols-outlined text-tertiary" style="font-size: 18px;">pending_actions</span></div><div class="mt-3 font-headline-md text-headline-md text-on-surface tabular-nums">3</div><div class="mt-1 font-body-sm text-body-sm text-on-surface-variant">1 Approval, 1 Split Dispute, 1 Hold</div></div></section>
+<!-- 3. Two-Column Main Grid (8 cols left / 4 cols right) -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-gutter items-start">
+<!-- Left Column (8 cols) -->
+<div class="lg:col-span-8 flex flex-col gap-space-lg">
+<!-- a) Latest Releases: 4-card visual sleeve grid -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<div class="flex items-center justify-between mb-space-md">
+<h2 class="font-title-md text-title-md text-on-surface">Latest Releases</h2>
+<a class="font-label-md text-label-md text-primary-container hover:underline" href="#">View All Releases →</a>
+</div>
+<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-space-md">
+<!-- Release 1: Afterimage EP -->
+<article class="flex flex-col border border-outline-variant rounded-lg overflow-hidden bg-surface-container-lowest hover:border-outline transition-colors duration-150">
+<div class="aspect-square w-full bg-surface-container-low overflow-hidden border-b border-outline-variant">
+<img alt="Afterimage EP cover artwork" class="w-full h-full object-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuC2ttVE9GEtbJehPnCiPCE1t09hoR8bHIdA1XN8ZRJLbumqaKNA4BCykl7E2z7bi29fcRkE2jfMXaiooKX0VGuynaOikQAkC0mLeWv7w3q0J-rV6CKJ0mBMXbJJcq9sjSREq_AS0Tnx1gJB_Q4n7B37Q9MhhxN5EdgNqjufQm-8AoA9vmc7PsPUI-dVyOOzsF77A-lO-KD1ieWi1eaxXyvzHzjHqcL5vmSDxtRA21Pqk070aLEvBWfPILX7R5f3nNQ"/>
+</div>
+<div class="p-3 flex flex-col flex-1 justify-between gap-2">
+<div>
+<h3 class="font-body-md text-body-md font-semibold text-on-surface truncate">Afterimage EP</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Elia Nord</p>
+<p class="font-mono-sm text-mono-sm text-on-surface-variant mt-1 tabular-nums">809990001420</p>
+</div>
+<div class="pt-1">
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">Full R3 + Delta R4</span>
+</div>
+</div>
+</article>
+<!-- Release 2: Notte sul Porto -->
+<article class="flex flex-col border border-outline-variant rounded-lg overflow-hidden bg-surface-container-lowest hover:border-outline transition-colors duration-150">
+<div class="aspect-square w-full bg-surface-container-low overflow-hidden border-b border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Minimalist fine-art architectural photography for a vinyl record album cover, quiet Mediterranean harbor dock at twilight, dark slate blue water reflecting distant warm amber pier lights, subtle analog film grain, matte paper texture, serene and atmospheric, pure photography with no text or borders." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDWq9dMg9NfPExgA84rJTidSfWStKc3-fFqcmzxoNccppMxK_ts2Lfzu8_pB2ap8H0s_Fw7jNLfrEBRQUFi8Y4Ms_aq2GSjZnSecEGYCmcaSLRdRSjosklynA0M4HMODSeh2rKVsyGl4FToTc16KJGwsJmCKc4zcjL3euth-VagrzSaIG0Yu95EX11Kswb5IXXjBtPwqnTcZ13FbH6LvU1OtLkzfgcKH-8J1WkiDwvz68VIrMWBYM5k6c-gzdYXnn8"/>
+</div>
+<div class="p-3 flex flex-col flex-1 justify-between gap-2">
+<div>
+<h3 class="font-body-md text-body-md font-semibold text-on-surface truncate">Notte sul Porto</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Marco Valeri</p>
+<p class="font-mono-sm text-mono-sm text-on-surface-variant mt-1 tabular-nums">8054129004112</p>
+</div>
+<div class="pt-1">
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed-variant font-label-sm text-label-sm">Live · ERN ✓</span>
+</div>
+</div>
+</article>
+<!-- Release 3: Marea di Quarzo -->
+<article class="flex flex-col border border-outline-variant rounded-lg overflow-hidden bg-surface-container-lowest hover:border-outline transition-colors duration-150">
+<div class="aspect-square w-full bg-surface-container-low overflow-hidden border-b border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Minimalist fine-art macro photography for a vinyl record album cover, smooth pale quartz stones and shallow tidal ripples on wet sand, soft diffused overcast daylight, muted alabaster, cool grey, and warm stone palette, subtle film grain, serene and tactile, pure photography with no text." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB5rj9rOu0PptceNk-XsUmrGezeMwdTGIzybNETjswAOYVFCLXP_vfj26XJWizNoi8OzEXoqCac0e4_efrAzmqi9gWVlZCbiMmKkbEFfHQV2rjeHMqrvV5pg_YlivdDStRCwN7a0r9t6nqxwnVDc4qIVI9iIwUFH_jd7gnApfQczMau4YcBhEO0nSkdiYejtZ4K9vhRdyiQdTepF1a-xTGulC7yBQ6mn4b_2gt5m3M_VAwIBc25iJCbc7SEq7jVsNM"/>
+</div>
+<div class="p-3 flex flex-col flex-1 justify-between gap-2">
+<div>
+<h3 class="font-body-md text-body-md font-semibold text-on-surface truncate">Marea di Quarzo</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Chiara Ferri</p>
+<p class="font-mono-sm text-mono-sm text-on-surface-variant mt-1 tabular-nums">8054129004280</p>
+</div>
+<div class="pt-1">
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed-variant font-label-sm text-label-sm">Live · ERN ✓</span>
+</div>
+</div>
+</article>
+<!-- Release 4: Correnti -->
+<article class="flex flex-col border border-outline-variant rounded-lg overflow-hidden bg-surface-container-lowest hover:border-outline transition-colors duration-150">
+<div class="aspect-square w-full bg-surface-container-low overflow-hidden border-b border-outline-variant">
+<img class="w-full h-full object-cover" data-alt="Minimalist fine-art landscape photography for a vinyl record album cover, misty alpine wind currents over dark basalt rock ridges at dawn, muted charcoal, slate grey, and pale fog tones, subtle analog film grain, calm and contemplative mood, pure photography with no text or borders." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCS92QIdccWVcFx1qjhn7Y6dLrgafzEgFj4mzJBCcW-yIcFZACRn5QOcfEOSqsde1qvZ7k-eE6WuZPbtlH-aZGOrUI-h700iHfakqk_PyM4j1ZmKsXlOPX27hH7RFmKnE3TqvI8RDVeaZIdpqWnl8iwcmnZXmT9sVvuf_WS5cqHX9nRhRUQESnPZQPEUzWh-sASi5MdloB1hAnvK-LeVavUZqYNTUu3Wu5Tw0_ql_TaW8ntWGc3alDTLTaFn-wPWGk"/>
+</div>
+<div class="p-3 flex flex-col flex-1 justify-between gap-2">
+<div>
+<h3 class="font-body-md text-body-md font-semibold text-on-surface truncate">Correnti</h3>
+<p class="font-body-sm text-body-sm text-on-surface-variant truncate">Quartetto Nord</p>
+<p class="font-mono-sm text-mono-sm text-on-surface-variant mt-1 tabular-nums">8054129004358</p>
+</div>
+<div class="pt-1">
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm">Cover Hold</span>
+</div>
+</div>
+</article>
+</div>
+</div>
+<!-- b) Recent Compliance & Delivery Activity -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<div class="flex items-center justify-between mb-space-md">
+<h2 class="font-title-md text-title-md text-on-surface">Recent Compliance &amp; Delivery Activity</h2>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant">UTC+1</span>
+</div>
+<div class="divide-y divide-outline-variant">
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-3 min-w-0">
+<span class="material-symbols-outlined text-secondary shrink-0" style="font-size: 18px;">check_circle</span>
+<span class="font-body-md text-body-md text-on-surface truncate">SIAE CWR v2.2 ACK Confirmed</span>
+</div>
+<div class="flex items-center gap-3 shrink-0">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">14:22</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed-variant font-label-sm text-label-sm">Confirmed</span>
+</div>
+</div>
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-3 min-w-0">
+<span class="material-symbols-outlined text-secondary shrink-0" style="font-size: 18px;">verified</span>
+<span class="font-body-md text-body-md text-on-surface truncate">DDEX ERN 4.3.2 Validated</span>
+</div>
+<div class="flex items-center gap-3 shrink-0">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">11:08</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-secondary-container text-on-secondary-fixed-variant font-label-sm text-label-sm">Validated</span>
+</div>
+</div>
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-3 min-w-0">
+<span class="material-symbols-outlined text-primary-container shrink-0" style="font-size: 18px;">key</span>
+<span class="font-body-md text-body-md text-on-surface truncate">ZAV Revision R4 Signed by ZavKeyService</span>
+</div>
+<div class="flex items-center gap-3 shrink-0">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">Yesterday, 18:45</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-primary-fixed text-on-primary-fixed font-label-sm text-label-sm">Signed</span>
+</div>
+</div>
+<div class="py-3 flex items-center justify-between gap-4">
+<div class="flex items-center gap-3 min-w-0">
+<span class="material-symbols-outlined text-secondary shrink-0" style="font-size: 18px;">receipt_long</span>
+<span class="font-body-md text-body-md text-on-surface truncate">Royalty CSV SHA-256 Reconciled</span>
+</div>
+<div class="flex items-center gap-3 shrink-0">
+<span class="font-mono-sm text-mono-sm text-on-surface-variant tabular-nums">Yesterday, 09:12</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-surface-container-low border border-outline-variant text-on-surface-variant font-label-sm text-label-sm">Reconciled</span>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- Right Column (4 cols) -->
+<div class="lg:col-span-4 flex flex-col gap-space-lg">
+<!-- a) Pending Actions & Gates -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<div class="flex items-center justify-between mb-space-md">
+<h2 class="font-title-md text-title-md text-on-surface">Pending Actions &amp; Gates</h2>
+<span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm tabular-nums">3</span>
+</div>
+<div class="flex flex-col gap-3">
+<!-- Action 1 -->
+<div class="p-3 rounded-lg border border-outline-variant bg-surface-container-low/50 flex flex-col gap-2">
+<div class="flex items-start justify-between gap-2">
+<span class="font-body-md text-body-md font-medium text-on-surface">Admin Hash Approval needed</span>
+<span class="font-mono-sm text-mono-sm text-on-surface-variant shrink-0">Gate 1</span>
+</div>
+<p class="font-mono-sm text-mono-sm text-on-surface-variant">CWR Batch #2026-09</p>
+<div class="pt-1">
+<button class="h-7 px-3 rounded-lg bg-primary-container text-on-primary font-label-sm text-label-sm hover:bg-primary transition-colors duration-150" type="button">Review &amp; Sign</button>
+</div>
+</div>
+<!-- Action 2 -->
+<div class="p-3 rounded-lg border border-outline-variant bg-surface-container-low/50 flex flex-col gap-2">
+<div class="flex items-start justify-between gap-2">
+<span class="font-body-md text-body-md font-medium text-on-surface">Dispute Room <span class="font-mono-sm text-mono-sm">#DSP-09</span></span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm shrink-0">Dispute</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">2/3 votes — France 15%</p>
+<div class="pt-1">
+<button class="h-7 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-sm text-label-sm hover:bg-surface-container-low transition-colors duration-150" type="button">Open Dispute Room</button>
+</div>
+</div>
+<!-- Action 3 -->
+<div class="p-3 rounded-lg border border-outline-variant bg-surface-container-low/50 flex flex-col gap-2">
+<div class="flex items-start justify-between gap-2">
+<span class="font-body-md text-body-md font-medium text-on-surface">Artwork Hold on <span class="font-mono-sm text-mono-sm">Afterimage R3</span></span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-lg bg-tertiary-fixed text-on-tertiary-fixed-variant font-label-sm text-label-sm shrink-0">Hold</span>
+</div>
+<p class="font-body-sm text-body-sm text-on-surface-variant">Emit Replacement Full</p>
+<div class="pt-1">
+<button class="h-7 px-3 rounded-lg bg-surface-container-lowest border border-outline-variant text-on-surface font-label-sm text-label-sm hover:bg-surface-container-low transition-colors duration-150" type="button">Emit Replacement</button>
+</div>
+</div>
+</div>
+</div>
+<!-- b) Plan & Sovereign Capacity -->
+<div class="bg-surface-container-lowest border border-outline-variant rounded-xl p-space-lg">
+<h2 class="font-title-md text-title-md text-on-surface mb-space-md">Plan &amp; Sovereign Capacity</h2>
+<div class="flex flex-col gap-3"><div class="grid grid-cols-2 items-center gap-3 py-2 border-b border-outline-variant"><span class="font-body-sm text-body-sm text-on-surface-variant">Subscription</span><span class="font-label-md text-label-md text-on-surface text-right">Pro Plan · 318 / Unlimited</span></div><div class="grid grid-cols-2 items-center gap-3 py-1"><span class="font-body-sm text-body-sm text-on-surface-variant">Key Vault KEK</span><div class="flex items-center justify-end gap-1.5"><span class="w-2 h-2 rounded-full bg-secondary shrink-0"></span><span class="font-label-md text-label-md text-secondary">Healthy · Backup Verified</span></div></div></div>
+</div>
+</div>
+</section>
+</main>
+</div>
+<script>
+    const themeToggle = document.getElementById('themeToggle');
+    const htmlEl = document.documentElement;
+    if (themeToggle) {
+      themeToggle.addEventListener('click', () => {
+        const isDark = htmlEl.classList.toggle('dark');
+        const icon = themeToggle.querySelector('.material-symbols-outlined');
+        if (icon) {
+          icon.textContent = isDark ? 'dark_mode' : 'light_mode';
+        }
+      });
+    }
+  </script>
+</body></html>
