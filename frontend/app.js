@@ -1,5 +1,16 @@
 'use strict';
 
+// Self-heal stale edge-cached HTML shells (e.g. aruba-proxy serving legacy pre-brand index.html)
+if (location.protocol !== 'file:' && (!document.getElementById('omaBrandLanding') || !document.getElementById('inspectorDrawer'))) {
+  try {
+    const _u = new URL(location.href);
+    if (!_u.pathname.endsWith('/index.php')) {
+      _u.pathname = _u.pathname.replace(/\/(?:index\.html)?$/, '/') + 'index.php';
+      location.replace(_u.toString());
+    }
+  } catch {}
+}
+
 const $ = (id) => document.getElementById(id);
 const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 const sample = location.protocol === 'file:';
