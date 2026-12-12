@@ -87,7 +87,17 @@
     <section class="landing-hero">
       <div class="landing-grid-bg" aria-hidden="true"></div>
       <svg class="landing-thread-bg" viewBox="0 0 1440 640" preserveAspectRatio="none" aria-hidden="true">
-        <path d="M-60 610 Q 340 120 740 340 T 1500 50" fill="none" stroke="#FFD600" stroke-width="4" stroke-linecap="round"/>
+        <defs>
+          <linearGradient id="heroThreadFade" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#FFD600" stop-opacity="1"/>
+            <stop offset="30%" stop-color="#FFD600" stop-opacity="0.95"/>
+            <stop offset="46%" stop-color="#FFD600" stop-opacity="0.14"/>
+            <stop offset="56%" stop-color="#FFD600" stop-opacity="0.14"/>
+            <stop offset="72%" stop-color="#FFD600" stop-opacity="0.95"/>
+            <stop offset="100%" stop-color="#FFD600" stop-opacity="1"/>
+          </linearGradient>
+        </defs>
+        <path d="M-60 590 Q 320 220 720 385 T 1500 75" fill="none" stroke="url(#heroThreadFade)" stroke-width="4" stroke-linecap="round"/>
       </svg>
 
       <div class="landing-hero-inner">
