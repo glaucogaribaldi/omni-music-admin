@@ -52,8 +52,8 @@
     #ordered button,#matches button{margin:3px;font-size:12px}
     .title>div:last-child{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
   </style>
-  <link rel="stylesheet" href="urban.css">
-  <link rel="stylesheet" href="brand.css">
+  <link rel="stylesheet" href="urban.css?v=20261212-brand2">
+  <link rel="stylesheet" href="brand.css?v=20261212-brand2">
 </head>
 <body>
   <a class="skip-link" href="#mainContent">Skip to main content</a>
@@ -70,9 +70,9 @@
         </a>
         <nav class="landing-links" aria-label="Platform sections">
           <a href="#preview-platform" onclick="event.preventDefault(); document.getElementById('landingPreviewFrame').scrollIntoView({behavior:'smooth'});">Platform</a>
-          <a href="#catalogue" onclick="event.preventDefault(); openLoginModal();">Catalogue</a>
-          <a href="#rights" onclick="event.preventDefault(); openLoginModal();">Rights</a>
-          <a href="#analytics" onclick="event.preventDefault(); openLoginModal();">Analytics</a>
+          <a href="#catalogue" onclick="event.preventDefault(); openLoginForTarget('Catalog', 'Recordings');">Catalogue</a>
+          <a href="#rights" onclick="event.preventDefault(); openLoginForTarget('Publishing', 'Works');">Rights</a>
+          <a href="#analytics" onclick="event.preventDefault(); openLoginForTarget('Overview', null);">Analytics</a>
           <a href="#decoder" onclick="event.preventDefault(); openGuestDecoderFromLanding();">About</a>
         </nav>
         <div class="landing-nav-actions">
@@ -131,23 +131,23 @@
               <img src="assets/brand/OMA_Primary.svg" alt="" height="24">
             </div>
             <div class="lf-nav">
-              <button type="button" class="lf-nav-item is-active" onclick="openLoginModal()">
+              <button type="button" class="lf-nav-item is-active" onclick="openLoginForTarget('Overview', null)">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3Z"/></svg>
                 <span>Dashboard</span>
               </button>
-              <button type="button" class="lf-nav-item" onclick="openLoginModal()">
+              <button type="button" class="lf-nav-item" onclick="openLoginForTarget('Catalog', 'Recordings')">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg>
                 <span>Catalogue</span>
               </button>
-              <button type="button" class="lf-nav-item" onclick="openLoginModal()">
+              <button type="button" class="lf-nav-item" onclick="openLoginForTarget('Publishing', 'Works')">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15 9a4 4 0 1 0 0 6"/></svg>
                 <span>Rights</span>
               </button>
-              <button type="button" class="lf-nav-item" onclick="openLoginModal()">
+              <button type="button" class="lf-nav-item" onclick="openLoginForTarget('Royalties', 'Statements')">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19v-6M12 19V5M19 19v-9"/></svg>
                 <span>Royalties</span>
               </button>
-              <button type="button" class="lf-nav-item" onclick="openLoginModal()">
+              <button type="button" class="lf-nav-item" onclick="openLoginForTarget('Operations', 'Approvals')">
                 <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>
                 <span>Analytics</span>
               </button>
@@ -477,8 +477,8 @@
   <!-- Accessible Live Toast Stack -->
   <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
 
-  <script src="distribution.js"></script>
-  <script src="app.js"></script>
-  <script src="oma2.js"></script>
+  <script src="distribution.js?v=20261212-brand2"></script>
+  <script src="app.js?v=20261212-brand2"></script>
+  <script src="oma2.js?v=20261212-brand2"></script>
 </body>
 </html>

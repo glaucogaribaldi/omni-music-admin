@@ -194,6 +194,14 @@ function syncBrandLandingVisibility() {
   if (backBtn) backBtn.hidden = !(isGuest && !showLanding);
 }
 
+let pendingLandingTarget = null;
+
+function openLoginForTarget(targetArea, targetTab) {
+  pendingLandingTarget = { area: targetArea || 'Overview', tab: targetTab || null };
+  openLoginModal();
+}
+window.openLoginForTarget = openLoginForTarget;
+
 function openGuestDecoderFromLanding() {
   navigate('ZAV Packages', 'Workstation decoder');
 }
@@ -336,8 +344,13 @@ async function performLogin(userId, password) {
       }
     } catch {}
     updateSessionTelemetryUI();
+    syncBrandLandingVisibility();
 
-    if (area === 'Overview') {
+    if (pendingLandingTarget) {
+      const target = pendingLandingTarget;
+      pendingLandingTarget = null;
+      navigate(target.area, target.tab);
+    } else if (area === 'Overview') {
       showOverview();
     } else {
       await load();
