@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+
+<html lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>oma. — Catalog · Recordings</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Inter:wght@400;500;600;700;800&amp;family=Public+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#235CFF",
+            "background-light": "#f5f6f8",
+            "background-dark": "#0f1423",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+        },
+      },
+    }
+  </script>
+<style>
+    :root {
+      --oma-canvas: #F7F9FC;
+      --oma-surface: #FFFFFF;
+      --oma-border: #DFE5EF;
+      --oma-ink: #101828;
+      --oma-muted: #475467;
+      --oma-blue: #235CFF;
+      --oma-action: #1746D1;
+      --oma-tint: #E8EFFF;
+      --oma-yellow: #FFD600;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--oma-canvas);
+      color: var(--oma-ink);
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-data {
+      font-family: 'IBM Plex Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .oma-sidebar {
+      width: 228px;
+      background-color: var(--oma-surface);
+      border-right: 1px solid var(--oma-border);
+    }
+    .oma-topbar {
+      height: 64px;
+      background-color: var(--oma-surface);
+      border-bottom: 1px solid var(--oma-border);
+    }
+    .oma-drawer {
+      background-color: var(--oma-surface);
+      border-left: 1px solid var(--oma-border);
+    }
+    .oma-card {
+      background-color: var(--oma-surface);
+      border: 1px solid var(--oma-border);
+      border-radius: 16px;
+    }
+    .oma-nav-active {
+      background-color: var(--oma-tint);
+      color: var(--oma-blue);
+    }
+    .oma-nav-inactive {
+      color: var(--oma-muted);
+    }
+    .oma-nav-inactive:hover {
+      background-color: var(--oma-canvas);
+      color: var(--oma-ink);
+    }
+    .oma-btn-primary {
+      background-color: var(--oma-action);
+      color: #FFFFFF;
+      border-radius: 8px;
+    }
+    .oma-btn-primary:hover {
+      background-color: var(--oma-blue);
+    }
+    .oma-btn-secondary {
+      background-color: var(--oma-surface);
+      color: var(--oma-ink);
+      border: 1px solid var(--oma-border);
+      border-radius: 8px;
+    }
+    .oma-btn-secondary:hover {
+      background-color: var(--oma-canvas);
+    }
+    .oma-isrc-pill {
+      background-color: var(--oma-tint);
+      color: var(--oma-blue);
+    }
+    .oma-bulk-pill {
+      background-color: var(--oma-ink);
+      color: #FFFFFF;
+      box-shadow: 0 16px 36px -8px rgba(16, 24, 40, 0.28);
+    }
+    .oma-row-selected {
+      background-color: #F4F7FF;
+    }
+    .oma-yellow-bg {
+      background-color: var(--oma-yellow);
+    }
+    .oma-border-b {
+      border-bottom: 1px solid var(--oma-border);
+    }
+    .oma-border-t {
+      border-top: 1px solid var(--oma-border);
+    }
+    .oma-border-all {
+      border: 1px solid var(--oma-border);
+    }
+    .oma-text-ink {
+      color: var(--oma-ink);
+    }
+    .oma-text-muted {
+      color: var(--oma-muted);
+    }
+    .material-symbols-outlined {
+      font-size: 20px;
+      line-height: 1;
+      vertical-align: middle;
+    }
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: #CBD5E1;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="min-h-screen overflow-x-hidden">
+<!-- Left Fixed Sidebar (228px) -->
+<aside class="oma-sidebar fixed left-0 top-0 h-screen z-50 flex flex-col justify-between py-4 px-3">
+<div>
+<!-- Brand Logo: outlined blue 'oma.' pierced by horizontal yellow thread -->
+<div class="px-3 pt-1 pb-5 flex flex-col">
+<div class="relative inline-flex items-center w-fit">
+<svg aria-label="oma. logo" fill="none" height="28" viewbox="0 0 72 28" width="72" xmlns="http://www.w3.org/2000/svg">
+<text fill="none" font-family="Inter, sans-serif" font-size="25" font-weight="800" letter-spacing="-0.045em" stroke="#235CFF" stroke-width="1.6" x="0" y="22">oma.</text>
+<line stroke="#FFD600" stroke-linecap="round" stroke-width="2.2" x1="-2" x2="66" y1="15.5" y2="15.5"></line>
+</svg>
+</div>
+<span class="text-xs font-medium oma-text-muted tracking-tight mt-0.5">Catalog &amp; Rights</span>
+</div>
+<!-- 8 Navigation Items -->
+<nav aria-label="Primary Navigation" class="space-y-1 text-sm tracking-tight">
+<a class="oma-nav-inactive flex items-center gap-3 px-3 py-2 rounded-lg font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="oma-nav-active flex items-center gap-3 px-3 py-2 rounded-lg font-semibold transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" style="font-variation-settings: 'FILL' 1;">library_music</span>
+<span>Catalog</span>
+</a>
+<a class="oma-nav-inactive flex items-center gap-3 px-3 py-2 rounded-lg font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">menu_book</span>
+<span>Publishing</span>
+</a>
+<a class="oma-nav-inactive flex items-center gap-3 px-3 py-2 rounded-lg font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">inventory_2</span>
+<span>ZAV Packages</span>
+</a>
+<a class="oma-nav-inactive flex items-center gap-3 px-3 py-2 rounded-lg font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">description</span>
+<span>Agreements</span>
+</a>
+<a class="oma-nav-inactive flex items-center gap-3 px-3 py-2 rounded-lg font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">gavel</span>
+<span>Disputes</span>
+</a>
+<a class="oma-nav-inactive flex items-center gap-3 px-3 py-2 rounded-lg font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">payments</span>
+<span>Royalties</span>
+</a>
+<a class="oma-nav-inactive flex items-center gap-3 px-3 py-2 rounded-lg font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">settings_suggest</span>
+<span>Operations</span>
+</a>
+</nav>
+</div>
+<!-- Bottom Sidebar Status -->
+<div class="px-3 pt-3 oma-border-t">
+<div class="flex items-center justify-between text-xs oma-text-muted">
+<span class="font-medium">Rights Engine v4.2</span>
+<span class="inline-block w-2 h-2 rounded-full bg-primary"></span>
+</div>
+</div>
+</aside>
+<!-- Main Shell Wrapper (offset by 228px sidebar) -->
+<div class="pl-[228px] min-h-screen flex flex-col">
+<!-- Topbar (64px) spanning above BOTH main canvas and right-side drawer -->
+<header class="oma-topbar sticky top-0 z-40 px-6 flex items-center justify-between w-full">
+<!-- Left: Cmd+K Search Input -->
+<div class="flex items-center gap-3 w-full max-w-md">
+<div class="relative w-full">
+<span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 oma-text-muted" style="font-size: 18px;">search</span>
+<input class="w-full pl-9 pr-16 py-1.5 text-sm bg-background-light oma-border-all rounded-lg oma-text-ink placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all" placeholder="Search recordings, ISRCs, artists, or releases..." type="text"/>
+<kbd class="absolute right-2.5 top-1/2 -translate-y-1/2 px-1.5 py-0.5 text-[11px] font-mono-data font-medium oma-text-muted bg-white oma-border-all rounded">Cmd+K</kbd>
+</div>
+</div>
+<!-- Right: Tenant Chip, Light/Dark Switch, Account Pill -->
+<div class="flex items-center gap-3 shrink-0">
+<!-- Tenant Chip -->
+<div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-background-light oma-border-all text-xs font-medium oma-text-ink">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span class="font-mono-data">C-00007</span>
+<span class="oma-text-muted">·</span>
+<span>Dischi Sotterranei</span>
+</div>
+<!-- Light/Dark Switch -->
+<button class="p-2 rounded-lg oma-text-muted hover:bg-background-light hover:text-slate-900 transition-colors" title="Toggle theme" type="button">
+<span class="material-symbols-outlined">dark_mode</span>
+</button>
+<!-- Account Pill -->
+<button class="inline-flex items-center gap-2 pl-1.5 pr-3 py-1 rounded-full oma-border-all bg-white hover:bg-background-light transition-colors" type="button">
+<span class="w-7 h-7 rounded-full bg-primary text-white text-xs font-bold flex items-center justify-center">DS</span>
+<span class="text-xs font-semibold oma-text-ink">Catalog Admin</span>
+<span class="material-symbols-outlined oma-text-muted" style="font-size: 16px;">expand_more</span>
+</button>
+</div>
+</header>
+<!-- Workspace Area: Main Canvas + Right-Side Slide-Over Inspector Drawer -->
+<div class="flex flex-1 relative">
+<!-- Main Canvas (pr-[420px] to accommodate open drawer on desktop) -->
+<main class="flex-1 min-w-0 px-6 py-5 pr-[444px] pb-24">
+<!-- Page Title & Sub-tabs -->
+<div class="mb-5">
+<div class="flex items-center justify-between mb-3">
+<h1 class="text-2xl font-extrabold tracking-tight oma-text-ink">Catalog</h1>
+<span class="text-xs font-mono-data oma-text-muted">1,248 recordings · 312 releases</span>
+</div>
+<!-- Sub-tabs -->
+<div class="flex items-center gap-6 oma-border-b text-sm">
+<a class="pb-2.5 font-semibold text-primary border-b-2 border-primary -mb-px" href="#">Recordings</a>
+<a class="pb-2.5 font-medium oma-text-muted hover:text-slate-900 transition-colors" href="#">Products</a>
+<a class="pb-2.5 font-medium oma-text-muted hover:text-slate-900 transition-colors" href="#">Playlists</a>
+<a class="pb-2.5 font-medium oma-text-muted hover:text-slate-900 transition-colors" href="#">Subjects</a>
+<a class="pb-2.5 font-medium oma-text-muted hover:text-slate-900 transition-colors" href="#">Reconciliation</a>
+</div>
+</div>
+<!-- Filter Bar & Primary Actions -->
+<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+<div class="flex items-center gap-2">
+<div class="relative">
+<span class="material-symbols-outlined absolute left-2.5 top-1/2 -translate-y-1/2 oma-text-muted" style="font-size: 17px;">filter_list</span>
+<input class="pl-8 pr-3 py-1.5 text-sm bg-white oma-border-all rounded-lg oma-text-ink placeholder:text-slate-400 focus:outline-none focus:border-primary w-56" placeholder="Filter recordings..." type="text"/>
+</div>
+<button class="oma-btn-secondary px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5" type="button">
+<span>Rights: All</span>
+<span class="material-symbols-outlined" style="font-size: 16px;">expand_more</span>
+</button>
+<button class="oma-btn-secondary px-3 py-1.5 text-xs font-medium inline-flex items-center gap-1.5" type="button">
+<span>Year: 2023–2025</span>
+<span class="material-symbols-outlined" style="font-size: 16px;">expand_more</span>
+</button>
+</div>
+<div class="flex items-center gap-2">
+<button class="oma-btn-secondary px-3.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">inventory_2</span>
+<span>Emit .zav</span>
+</button>
+<button class="oma-btn-primary px-3.5 py-1.5 text-xs font-semibold inline-flex items-center gap-1.5 shadow-sm" type="button">
+<span>+ New recording</span>
+</button>
+</div>
+</div>
+<!-- Crisp White 16px-radius Data Table -->
+<div class="oma-card overflow-hidden">
+<div class="overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="oma-border-b bg-background-light/60 text-[11px] font-semibold uppercase tracking-wider oma-text-muted">
+<th class="py-3 pl-4 pr-2 w-10">
+<input aria-label="Select all recordings" class="rounded border-slate-300 text-primary focus:ring-primary" type="checkbox"/>
+</th>
+<th class="py-3 px-2 w-10"></th>
+<th class="py-3 px-3">Track Title</th>
+<th class="py-3 px-3">Artist</th>
+<th class="py-3 px-3">ISRC</th>
+<th class="py-3 px-3 text-right">Duration</th>
+<th class="py-3 pl-3 pr-4 text-right">Releases</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-[#DFE5EF] text-sm">
+<!-- Row 1: Active Selected Row -->
+<tr class="oma-row-selected transition-colors cursor-pointer">
+<td class="py-3.5 pl-4 pr-2">
+<input aria-label="Select La mareggiata del 66" checked="" class="row-checkbox rounded border-slate-300 text-primary focus:ring-primary" type="checkbox"/>
+</td>
+<td class="py-3.5 px-2">
+<button aria-label="Play La mareggiata del 66" class="w-7 h-7 rounded-full bg-primary text-white flex items-center justify-center hover:opacity-90 transition-opacity" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px; font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+</td>
+<td class="py-3.5 px-3">
+<div class="font-semibold oma-text-ink flex items-center gap-2">
+<span>La mareggiata del 66</span>
+<span class="w-1.5 h-1.5 rounded-full oma-yellow-bg inline-block" title="Active in Inspector"></span>
+</div>
+</td>
+<td class="py-3.5 px-3 oma-text-muted font-medium">Non voglio che Clara</td>
+<td class="py-3.5 px-3">
+<span class="oma-isrc-pill font-mono-data text-xs font-medium px-2.5 py-1 rounded-md inline-block">DEBL60986814</span>
+</td>
+<td class="py-3.5 px-3 text-right font-mono-data text-xs oma-text-muted">2:58</td>
+<td class="py-3.5 pl-3 pr-4 text-right text-xs font-medium oma-text-muted">3 releases</td>
+</tr>
+<!-- Row 2: Checked Row -->
+<tr class="hover:bg-background-light/50 transition-colors cursor-pointer">
+<td class="py-3.5 pl-4 pr-2">
+<input aria-label="Select AARON NON HA LA PATENTE" checked="" class="row-checkbox rounded border-slate-300 text-primary focus:ring-primary" type="checkbox"/>
+</td>
+<td class="py-3.5 px-2">
+<button aria-label="Play AARON NON HA LA PATENTE" class="w-7 h-7 rounded-full oma-border-all bg-white oma-text-ink flex items-center justify-center hover:border-primary hover:text-primary transition-colors" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">play_arrow</span>
+</button>
+</td>
+<td class="py-3.5 px-3 font-semibold oma-text-ink">AARON NON HA LA PATENTE</td>
+<td class="py-3.5 px-3 oma-text-muted font-medium">9DEN</td>
+<td class="py-3.5 px-3">
+<span class="oma-isrc-pill font-mono-data text-xs font-medium px-2.5 py-1 rounded-md inline-block">ITYBK2400048</span>
+</td>
+<td class="py-3.5 px-3 text-right font-mono-data text-xs oma-text-muted">1:48</td>
+<td class="py-3.5 pl-3 pr-4 text-right text-xs font-medium oma-text-muted">1 release</td>
+</tr>
+<!-- Row 3 -->
+<tr class="hover:bg-background-light/50 transition-colors cursor-pointer">
+<td class="py-3.5 pl-4 pr-2">
+<input aria-label="Select Il tuo carattere e il mio" class="row-checkbox rounded border-slate-300 text-primary focus:ring-primary" type="checkbox"/>
+</td>
+<td class="py-3.5 px-2">
+<button aria-label="Play Il tuo carattere e il mio" class="w-7 h-7 rounded-full oma-border-all bg-white oma-text-ink flex items-center justify-center hover:border-primary hover:text-primary transition-colors" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">play_arrow</span>
+</button>
+</td>
+<td class="py-3.5 px-3 font-semibold oma-text-ink">Il tuo carattere e il mio</td>
+<td class="py-3.5 px-3 oma-text-muted font-medium">Non voglio che Clara</td>
+<td class="py-3.5 px-3">
+<span class="oma-isrc-pill font-mono-data text-xs font-medium px-2.5 py-1 rounded-md inline-block">DEBL60986815</span>
+</td>
+<td class="py-3.5 px-3 text-right font-mono-data text-xs oma-text-muted">3:45</td>
+<td class="py-3.5 pl-3 pr-4 text-right text-xs font-medium oma-text-muted">2 releases</td>
+</tr>
+<!-- Row 4 -->
+<tr class="hover:bg-background-light/50 transition-colors cursor-pointer">
+<td class="py-3.5 pl-4 pr-2">
+<input aria-label="Select POST GENRE I" class="row-checkbox rounded border-slate-300 text-primary focus:ring-primary" type="checkbox"/>
+</td>
+<td class="py-3.5 px-2">
+<button aria-label="Play POST GENRE I" class="w-7 h-7 rounded-full oma-border-all bg-white oma-text-ink flex items-center justify-center hover:border-primary hover:text-primary transition-colors" type="button">
+<span class="material-symbols-outlined" style="font-size: 16px;">play_arrow</span>
+</button>
+</td>
+<td class="py-3.5 px-3 font-semibold oma-text-ink">POST GENRE I</td>
+<td class="py-3.5 px-3 oma-text-muted font-medium">Post Nebbia</td>
+<td class="py-3.5 px-3">
+<span class="oma-isrc-pill font-mono-data text-xs font-medium px-2.5 py-1 rounded-md inline-block">ITYBK2300012</span>
+</td>
+<td class="py-3.5 px-3 text-right font-mono-data text-xs oma-text-muted">3:14</td>
+<td class="py-3.5 pl-3 pr-4 text-right text-xs font-medium oma-text-muted">2 releases</td>
+</tr>
+</tbody>
+</table>
+</div>
+</div>
+</main>
+<!-- Right-Side 3-Level Slide-Over Inspector Drawer (anchored BELOW 64px topbar) -->
+<aside class="oma-drawer fixed top-16 right-0 bottom-0 w-[420px] z-30 flex flex-col overflow-y-auto">
+<!-- Drawer Header -->
+<div class="px-5 py-3.5 oma-border-b flex items-center justify-between sticky top-0 bg-white z-10">
+<div class="min-w-0">
+<span class="text-[11px] font-semibold uppercase tracking-wider text-primary">Recording Inspector</span>
+<p class="text-xs font-medium oma-text-muted truncate">La mareggiata del 66 — Non voglio che Clara</p>
+</div>
+<button aria-label="Close inspector" class="p-1.5 rounded-lg oma-text-muted hover:bg-background-light hover:text-slate-900 transition-colors" type="button">
+<span class="material-symbols-outlined" style="font-size: 18px;">close</span>
+</button>
+</div>
+<div class="p-5 space-y-6">
+<!-- Album Cover + Title + ISRC Badge -->
+<div class="flex items-start gap-4">
+<img class="w-20 h-20 rounded-xl object-cover oma-border-all shrink-0" src="https://lh3.googleusercontent.com/aida/ALJJyrA7QsE4yTlixBLT4vmw3I4ua_zV_8x-UQkqAahYCQh6s6cjODjfxp2WsYuZaXMhLq9U5Qo2r7slkSTveupYKmpV3mWhwXiNcNLWpU2g9s-dXbWV6XrU5w0ch74IIVRqvTFV_4pAtdfMYD-nuxOzpB4ofNbJj_09o71jvqBPMwLILekj6-WuvRR_bg8DCYsNsWBxx-Vn_8Sjpn3wAQbx1DP2TXDGU4ueqYKG1Cgjb43d9g"/>
+<div class="min-w-0 flex-1">
+<h2 class="text-base font-bold tracking-tight oma-text-ink leading-snug">La mareggiata del 66</h2>
+<p class="text-sm oma-text-muted font-medium mt-0.5">Non voglio che Clara</p>
+<div class="mt-2 flex items-center gap-2">
+<span class="oma-isrc-pill font-mono-data text-xs font-medium px-2 py-0.5 rounded-md">DEBL60986814</span>
+<span class="text-xs font-mono-data oma-text-muted">2:58</span>
+</div>
+</div>
+</div>
+<!-- Audio Player with Electric-Blue #235CFF Waveform & #FFD600 Playhead -->
+<div class="p-3.5 rounded-xl bg-background-light oma-border-all">
+<div class="flex items-center gap-3">
+<button aria-label="Play audio" class="w-9 h-9 rounded-full bg-primary text-white flex items-center justify-center shrink-0 hover:opacity-90 transition-opacity" id="playToggleBtn" type="button">
+<span class="material-symbols-outlined" style="font-size: 20px; font-variation-settings: 'FILL' 1;">play_arrow</span>
+</button>
+<!-- Waveform Bars -->
+<div class="relative flex-1 flex items-center gap-[3px] h-9">
+<!-- Played bars (#235CFF) -->
+<span class="w-1 bg-primary rounded-full h-3"></span>
+<span class="w-1 bg-primary rounded-full h-5"></span>
+<span class="w-1 bg-primary rounded-full h-7"></span>
+<span class="w-1 bg-primary rounded-full h-4"></span>
+<span class="w-1 bg-primary rounded-full h-8"></span>
+<span class="w-1 bg-primary rounded-full h-6"></span>
+<span class="w-1 bg-primary rounded-full h-5"></span>
+<span class="w-1 bg-primary rounded-full h-7"></span>
+<span class="w-1 bg-primary rounded-full h-4"></span>
+<span class="w-1 bg-primary rounded-full h-6"></span>
+<!-- Yellow Playhead Indicator (#FFD600) -->
+<span class="w-0.5 h-9 oma-yellow-bg rounded-full shrink-0" title="Playhead"></span>
+<!-- Unplayed bars -->
+<span class="w-1 bg-slate-300 rounded-full h-5"></span>
+<span class="w-1 bg-slate-300 rounded-full h-8"></span>
+<span class="w-1 bg-slate-300 rounded-full h-4"></span>
+<span class="w-1 bg-slate-300 rounded-full h-6"></span>
+<span class="w-1 bg-slate-300 rounded-full h-7"></span>
+<span class="w-1 bg-slate-300 rounded-full h-3"></span>
+<span class="w-1 bg-slate-300 rounded-full h-5"></span>
+<span class="w-1 bg-slate-300 rounded-full h-4"></span>
+<span class="w-1 bg-slate-300 rounded-full h-6"></span>
+<span class="w-1 bg-slate-300 rounded-full h-3"></span>
+</div>
+<span class="text-xs font-mono-data oma-text-muted shrink-0">0:54 / 2:58</span>
+</div>
+</div>
+<!-- Level 1: Core Identity Metadata Grid -->
+<section>
+<div class="flex items-center justify-between mb-3">
+<h3 class="text-xs font-bold uppercase tracking-wider oma-text-muted">Level 1 · Core Identity</h3>
+<span class="text-[11px] font-medium text-primary">Verified</span>
+</div>
+<div class="grid grid-cols-2 gap-x-4 gap-y-3 p-3.5 rounded-xl oma-border-all bg-white text-xs">
+<div>
+<span class="block oma-text-muted mb-0.5">Track Title</span>
+<span class="font-semibold oma-text-ink">La mareggiata del 66</span>
+</div>
+<div>
+<span class="block oma-text-muted mb-0.5">Artist</span>
+<span class="font-semibold oma-text-ink">Non voglio che Clara</span>
+</div>
+<div>
+<span class="block oma-text-muted mb-0.5">ISRC</span>
+<span class="font-mono-data font-medium text-primary">DEBL60986814</span>
+</div>
+<div>
+<span class="block oma-text-muted mb-0.5">Duration</span>
+<span class="font-mono-data font-medium oma-text-ink">02:58</span>
+</div>
+<div>
+<span class="block oma-text-muted mb-0.5">Version</span>
+<span class="font-medium oma-text-ink">Original Mix</span>
+</div>
+<div>
+<span class="block oma-text-muted mb-0.5">Label</span>
+<span class="font-medium oma-text-ink">Dischi Sotterranei</span>
+</div>
+<div>
+<span class="block oma-text-muted mb-0.5">Release Year</span>
+<span class="font-mono-data font-medium oma-text-ink">2024</span>
+</div>
+<div>
+<span class="block oma-text-muted mb-0.5">Language</span>
+<span class="font-medium oma-text-ink">Italian (it)</span>
+</div>
+</div>
+</section>
+<!-- Level 2: Publishing & Release Links -->
+<section class="space-y-4">
+<h3 class="text-xs font-bold uppercase tracking-wider oma-text-muted">Level 2 · Publishing &amp; Releases</h3>
+<!-- Recording Credits Chips -->
+<div>
+<span class="block text-xs font-medium oma-text-muted mb-2">Recording Credits</span>
+<div class="flex flex-wrap gap-1.5">
+<span class="px-2.5 py-1 rounded-lg bg-background-light oma-border-all text-xs font-medium oma-text-ink">F. De Maria · Composer</span>
+<span class="px-2.5 py-1 rounded-lg bg-background-light oma-border-all text-xs font-medium oma-text-ink">M. Bressan · Producer</span>
+<span class="px-2.5 py-1 rounded-lg bg-background-light oma-border-all text-xs font-medium oma-text-ink">Dischi Sotterranei · P-Line</span>
+</div>
+</div>
+<!-- Appears on Releases Rows -->
+<div>
+<span class="block text-xs font-medium oma-text-muted mb-2">Appears on Releases (3)</span>
+<div class="divide-y divide-[#DFE5EF] rounded-xl oma-border-all overflow-hidden text-xs">
+<div class="px-3 py-2.5 flex items-center justify-between hover:bg-background-light transition-colors">
+<div>
+<p class="font-semibold oma-text-ink">Macchine</p>
+<p class="font-mono-data oma-text-muted text-[11px]">UPC 8055515230192 · Album</p>
+</div>
+<span class="material-symbols-outlined oma-text-muted" style="font-size: 16px;">chevron_right</span>
+</div>
+<div class="px-3 py-2.5 flex items-center justify-between hover:bg-background-light transition-colors">
+<div>
+<p class="font-semibold oma-text-ink">La mareggiata del 66 (Single)</p>
+<p class="font-mono-data oma-text-muted text-[11px]">UPC 8055515230116 · Single</p>
+</div>
+<span class="material-symbols-outlined oma-text-muted" style="font-size: 16px;">chevron_right</span>
+</div>
+</div>
+</div>
+</section>
+<!-- Level 3: Collapsed Technical Details Accordion -->
+<section class="oma-border-t pt-4">
+<button aria-expanded="false" class="w-full flex items-center justify-between text-left py-1 group" id="techAccordionBtn" type="button">
+<span class="text-xs font-bold uppercase tracking-wider oma-text-muted group-hover:text-slate-900 transition-colors">Level 3 · Technical Details</span>
+<span class="material-symbols-outlined oma-text-muted transition-transform duration-150" id="techAccordionIcon" style="font-size: 18px;">expand_more</span>
+</button>
+<div class="hidden mt-3 p-3 rounded-xl bg-background-light oma-border-all text-xs space-y-2" id="techAccordionContent">
+<div class="flex justify-between">
+<span class="oma-text-muted">Audio Format</span>
+<span class="font-mono-data font-medium oma-text-ink">WAV 24-bit / 48 kHz</span>
+</div>
+<div class="flex justify-between">
+<span class="oma-text-muted">Loudness (LUFS)</span>
+<span class="font-mono-data font-medium oma-text-ink">-11.4 LUFS</span>
+</div>
+<div class="flex justify-between">
+<span class="oma-text-muted">DDEX ZAV Hash</span>
+<span class="font-mono-data font-medium oma-text-ink">sha256:9f4c...21a8</span>
+</div>
+</div>
+</section>
+</div>
+</aside>
+</div>
+</div>
+<!-- Floating Bottom Bulk Action Pill in Deep Ink (#101828) -->
+<div class="oma-bulk-pill fixed bottom-6 left-[calc(228px+(100%-228px-420px)/2)] -translate-x-1/2 z-40 px-4 py-2.5 rounded-full flex items-center gap-4 text-xs" id="bulkActionPill">
+<span class="font-semibold pl-1" id="selectedCountLabel">2 selected</span>
+<span class="h-4 w-px bg-slate-700"></span>
+<button class="oma-btn-primary px-3.5 py-1.5 font-semibold inline-flex items-center gap-1.5" type="button">
+<span>+ Add to Playlist</span>
+</button>
+<button class="text-slate-200 hover:text-white font-medium transition-colors" type="button">Export CSV</button>
+<button class="text-slate-200 hover:text-white font-medium transition-colors pr-1" type="button">Copy IDs</button>
+</div>
+<script>
+    // Level 3 Technical Details Accordion Toggle
+    const techBtn = document.getElementById('techAccordionBtn');
+    const techContent = document.getElementById('techAccordionContent');
+    const techIcon = document.getElementById('techAccordionIcon');
+
+    if (techBtn && techContent && techIcon) {
+      techBtn.addEventListener('click', () => {
+        const isExpanded = techBtn.getAttribute('aria-expanded') === 'true';
+        techBtn.setAttribute('aria-expanded', String(!isExpanded));
+        techContent.classList.toggle('hidden');
+        techIcon.style.transform = isExpanded ? 'rotate(0deg)' : 'rotate(180deg)';
+      });
+    }
+
+    // Dynamic Selected Count for Bulk Action Pill
+    const checkboxes = document.querySelectorAll('.row-checkbox');
+    const countLabel = document.getElementById('selectedCountLabel');
+    const bulkPill = document.getElementById('bulkActionPill');
+
+    function updateSelectedCount() {
+      const checkedCount = document.querySelectorAll('.row-checkbox:checked').length;
+      if (countLabel && bulkPill) {
+        countLabel.textContent = `${checkedCount} selected`;
+        bulkPill.style.display = checkedCount > 0 ? 'flex' : 'none';
+      }
+    }
+
+    checkboxes.forEach((cb) => {
+      cb.addEventListener('change', updateSelectedCount);
+    });
+  </script>
+</body></html>

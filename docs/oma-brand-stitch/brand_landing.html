@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>oma. — Music catalogue management.</title>
+<!-- Fonts: Inter, IBM Plex Mono, Material Symbols Outlined -->
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<!-- Tailwind CSS v3 -->
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#235CFF",
+            "background-light": "#f5f6f8",
+            "background-dark": "#0f1423",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+        },
+      },
+    }
+  </script>
+<style>
+    :root {
+      --oma-canvas: #F7F9FC;
+      --oma-surface: #FFFFFF;
+      --oma-border: #DFE5EF;
+      --oma-ink: #101828;
+      --oma-muted: #475467;
+      --oma-electric: #235CFF;
+      --oma-action: #1746D1;
+      --oma-active-tint: #E8EFFF;
+      --oma-yellow: #FFD600;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--oma-ink);
+      background-color: var(--oma-surface);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .font-mono-tabular {
+      font-family: 'IBM Plex Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .oma-hero-gradient {
+      background: linear-gradient(180deg, #FFFFFF 0%, #F7F9FC 100%);
+    }
+
+    .oma-border {
+      border-color: var(--oma-border);
+    }
+
+    .oma-ink {
+      color: var(--oma-ink);
+    }
+
+    .oma-muted {
+      color: var(--oma-muted);
+    }
+
+    .oma-action-btn {
+      background-color: var(--oma-action);
+      color: #FFFFFF;
+      border-radius: 8px;
+      transition: background-color 150ms ease, transform 150ms ease;
+    }
+    .oma-action-btn:hover {
+      background-color: #1239B0;
+    }
+    .oma-action-btn:active {
+      transform: scale(0.98);
+    }
+
+    .oma-secondary-btn {
+      background-color: #FFFFFF;
+      color: var(--oma-ink);
+      border: 1px solid var(--oma-border);
+      border-radius: 8px;
+      transition: background-color 150ms ease, border-color 150ms ease, transform 150ms ease;
+    }
+    .oma-secondary-btn:hover {
+      background-color: #F7F9FC;
+      border-color: #CBD5E1;
+    }
+    .oma-secondary-btn:active {
+      transform: scale(0.98);
+    }
+
+    .oma-app-window {
+      border-top-left-radius: 24px;
+      border-top-right-radius: 24px;
+      border: 1px solid var(--oma-border);
+      box-shadow: 0 24px 60px -15px rgba(16, 24, 40, 0.08), 0 4px 16px -4px rgba(16, 24, 40, 0.04);
+    }
+
+    .oma-kpi-card {
+      border-radius: 16px;
+      border: 1px solid var(--oma-border);
+      background-color: #FFFFFF;
+    }
+
+    .oma-active-nav-pill {
+      background-color: var(--oma-active-tint);
+      color: var(--oma-electric);
+    }
+
+    .oma-headline-tracking {
+      letter-spacing: -0.04em;
+    }
+  </style>
+</head>
+<body class="bg-white text-slate-900 selection:bg-primary/10 selection:text-primary">
+<!-- TopNavBar -->
+<header class="sticky top-0 z-50 w-full h-[76px] bg-white border-b oma-border">
+<div class="flex items-center justify-between w-full max-w-7xl mx-auto px-6 h-full">
+<!-- Left: Brand Logo -->
+<a aria-label="oma. home" class="flex items-center focus:outline-none" href="#">
+<svg aria-hidden="true" fill="none" height="32" viewbox="0 0 86 32" width="86" xmlns="http://www.w3.org/2000/svg">
+<!-- Outlined lowercase 'oma.' in #235CFF -->
+<text fill="none" font-family="Inter, sans-serif" font-size="28" font-weight="800" letter-spacing="-0.04em" stroke="#235CFF" stroke-width="1.6" x="2" y="24">oma.</text>
+<!-- Horizontal Yellow Thread #FFD600 -->
+<line stroke="#FFD600" stroke-linecap="round" stroke-width="2.5" x1="0" x2="84" y1="16.5" y2="16.5"></line>
+</svg>
+</a>
+<!-- Center: 5 Navigation Links -->
+<nav class="hidden md:flex items-center gap-8">
+<a class="text-sm font-medium oma-ink hover:text-primary transition-colors duration-150" href="#platform">Platform</a>
+<a class="text-sm font-medium oma-ink hover:text-primary transition-colors duration-150" href="#catalogue">Catalogue</a>
+<a class="text-sm font-medium oma-ink hover:text-primary transition-colors duration-150" href="#rights">Rights</a>
+<a class="text-sm font-medium oma-ink hover:text-primary transition-colors duration-150" href="#analytics">Analytics</a>
+<a class="text-sm font-medium oma-ink hover:text-primary transition-colors duration-150" href="#zav-decoder">ZAV Decoder</a>
+</nav>
+<!-- Right: Trailing Primary Action -->
+<div class="flex items-center gap-4">
+<a class="oma-action-btn inline-flex items-center justify-center px-4 py-2.5 text-sm font-semibold" href="#signin">
+          Sign In -&gt;
+        </a>
+</div>
+</div>
+</header>
+<!-- Hero Canvas -->
+<main class="relative overflow-hidden oma-hero-gradient pt-16 md:pt-24 pb-0">
+<!-- Single Sweeping 3px #FFD600 Yellow Thread Curve (Bottom-Left to Top-Right) -->
+<svg aria-hidden="true" class="pointer-events-none absolute inset-0 w-full h-full" fill="none" preserveaspectratio="none" viewbox="0 0 1440 900" xmlns="http://www.w3.org/2000/svg">
+<path d="M -60 760 C 320 690, 560 440, 880 310 C 1140 205, 1320 120, 1500 40" stroke="#FFD600" stroke-linecap="round" stroke-width="3"></path>
+</svg>
+<!-- Hero Content -->
+<div class="relative z-10 max-w-4xl mx-auto px-6 text-center flex flex-col items-center">
+<!-- Centered Large 'oma.' Logo -->
+<div class="mb-6">
+<svg aria-label="oma." fill="none" height="54" viewbox="0 0 148 54" width="148" xmlns="http://www.w3.org/2000/svg">
+<text fill="none" font-family="Inter, sans-serif" font-size="48" font-weight="800" letter-spacing="-0.045em" stroke="#235CFF" stroke-width="2.2" x="4" y="41">oma.</text>
+<line stroke="#FFD600" stroke-linecap="round" stroke-width="3.5" x1="0" x2="146" y1="28" y2="28"></line>
+</svg>
+</div>
+<!-- Bold Inter 800 Headline -->
+<h1 class="text-4xl sm:text-5xl md:text-6xl font-extrabold oma-ink oma-headline-tracking leading-[1.06] mb-5">
+        Music catalogue management.
+      </h1>
+<!-- Subtitle -->
+<p class="text-lg md:text-xl oma-muted max-w-2xl leading-relaxed mb-9">
+        Manage your music catalogue, rights and royalties in one platform.
+      </p>
+<!-- Dual Centered CTAs -->
+<div class="flex flex-col sm:flex-row items-center justify-center gap-3.5 mb-16">
+<a class="oma-action-btn inline-flex items-center justify-center px-6 py-3.5 text-sm font-semibold w-full sm:w-auto" href="#workspace">
+          Sign In to Workspace →
+        </a>
+<a class="oma-secondary-btn inline-flex items-center justify-center gap-2 px-6 py-3.5 text-sm font-semibold w-full sm:w-auto" href="#zav-verify">
+<span class="material-symbols-outlined text-[18px] text-primary" style="font-variation-settings: 'FILL' 1;">play_arrow</span>
+<span>Verify ZAV Package</span>
+</a>
+</div>
+</div>
+<!-- Elevated Application Window Preview -->
+<div class="relative z-10 max-w-6xl mx-auto px-4 sm:px-6">
+<div class="oma-app-window bg-white overflow-hidden flex flex-col md:flex-row">
+<!-- White Left Sidebar (224px on desktop) -->
+<aside class="w-full md:w-[224px] shrink-0 bg-white border-b md:border-b-0 md:border-r oma-border p-5 flex flex-col justify-between">
+<div>
+<!-- Sidebar Brand -->
+<div class="mb-7 px-2">
+<svg aria-hidden="true" fill="none" height="28" viewbox="0 0 72 28" width="72" xmlns="http://www.w3.org/2000/svg">
+<text fill="none" font-family="Inter, sans-serif" font-size="24" font-weight="800" letter-spacing="-0.04em" stroke="#235CFF" stroke-width="1.5" x="2" y="21">oma.</text>
+<line stroke="#FFD600" stroke-linecap="round" stroke-width="2.2" x1="0" x2="70" y1="14.5" y2="14.5"></line>
+</svg>
+</div>
+<!-- 5 Sidebar Items -->
+<nav class="flex md:flex-col gap-1 overflow-x-auto pb-2 md:pb-0">
+<a class="oma-active-nav-pill flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-semibold whitespace-nowrap" href="#preview-dashboard">
+<span class="material-symbols-outlined text-[20px] text-primary">dashboard</span>
+<span>Dashboard</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium oma-muted hover:bg-slate-50 transition-colors whitespace-nowrap" href="#preview-catalogue">
+<span class="material-symbols-outlined text-[20px]">library_music</span>
+<span>Catalogue</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium oma-muted hover:bg-slate-50 transition-colors whitespace-nowrap" href="#preview-rights">
+<span class="material-symbols-outlined text-[20px]">verified_user</span>
+<span>Rights</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium oma-muted hover:bg-slate-50 transition-colors whitespace-nowrap" href="#preview-royalties">
+<span class="material-symbols-outlined text-[20px]">payments</span>
+<span>Royalties</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 rounded-lg text-sm font-medium oma-muted hover:bg-slate-50 transition-colors whitespace-nowrap" href="#preview-analytics">
+<span class="material-symbols-outlined text-[20px]">bar_chart</span>
+<span>Analytics</span>
+</a>
+</nav>
+</div>
+<!-- Subtle Workspace Status -->
+<div class="hidden md:flex items-center gap-2.5 px-3 pt-6 border-t oma-border mt-8">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span class="text-xs font-medium oma-muted">ZAV Sync Active</span>
+</div>
+</aside>
+<!-- Main Dashboard Area -->
+<div class="flex-1 bg-[#F7F9FC]/60 p-6 md:p-8">
+<!-- Dashboard Header -->
+<div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-6">
+<div>
+<h2 class="text-lg font-bold oma-ink tracking-tight">Catalogue Overview</h2>
+<p class="text-xs oma-muted">Real-time ingestion, rights clearance, and royalty accounting</p>
+</div>
+<div class="inline-flex items-center gap-2 px-3 py-1.5 bg-white border oma-border rounded-lg text-xs font-mono-tabular oma-muted">
+<span>Q1 2025</span>
+<span class="text-slate-300">|</span>
+<span>USD</span>
+</div>
+</div>
+<!-- 4 KPI Cards in a Row -->
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+<!-- KPI 1: Recordings -->
+<div class="oma-kpi-card p-5">
+<div class="flex items-center justify-between mb-3">
+<span class="text-xs font-medium oma-muted">Recordings</span>
+<span class="material-symbols-outlined text-[20px] text-primary">graphic_eq</span>
+</div>
+<div class="text-2xl font-bold oma-ink font-mono-tabular tracking-tight">1,083</div>
+</div>
+<!-- KPI 2: Releases -->
+<div class="oma-kpi-card p-5">
+<div class="flex items-center justify-between mb-3">
+<span class="text-xs font-medium oma-muted">Releases</span>
+<span class="material-symbols-outlined text-[20px] text-primary">album</span>
+</div>
+<div class="text-2xl font-bold oma-ink font-mono-tabular tracking-tight">394</div>
+</div>
+<!-- KPI 3: Musical Works -->
+<div class="oma-kpi-card p-5">
+<div class="flex items-center justify-between mb-3">
+<span class="text-xs font-medium oma-muted">Musical Works</span>
+<span class="material-symbols-outlined text-[20px] text-primary">music_note</span>
+</div>
+<div class="text-2xl font-bold oma-ink font-mono-tabular tracking-tight">1,059</div>
+</div>
+<!-- KPI 4: Review Queue -->
+<div class="oma-kpi-card p-5">
+<div class="flex items-center justify-between mb-3">
+<span class="text-xs font-medium oma-muted">Review Queue</span>
+<span class="material-symbols-outlined text-[20px] text-primary">fact_check</span>
+</div>
+<div class="text-2xl font-bold oma-ink font-mono-tabular tracking-tight">494</div>
+</div>
+</div>
+<!-- 2-Column Grid Below KPI Cards -->
+<div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+<!-- Left Column: Smooth #235CFF Gradient Area 'Royalties' Chart -->
+<div class="lg:col-span-7 oma-kpi-card p-6 flex flex-col justify-between">
+<div class="flex items-center justify-between mb-6">
+<div>
+<h3 class="text-sm font-semibold oma-ink">Royalties</h3>
+<p class="text-xs oma-muted">Net distributable earnings</p>
+</div>
+<div class="text-right">
+<div class="text-lg font-bold oma-ink font-mono-tabular">$148,920.40</div>
+<div class="text-xs font-medium text-primary">+14.2% vs prior period</div>
+</div>
+</div>
+<!-- Smooth SVG Area Chart -->
+<div class="w-full h-48">
+<svg aria-label="Royalties area chart" class="w-full h-full overflow-visible" fill="none" viewbox="0 0 520 180" xmlns="http://www.w3.org/2000/svg">
+<defs>
+<lineargradient id="omaRoyaltiesFill" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0%" stop-color="#235CFF" stop-opacity="0.22"></stop>
+<stop offset="100%" stop-color="#235CFF" stop-opacity="0.0"></stop>
+</lineargradient>
+</defs>
+<!-- Subtle horizontal gridlines -->
+<line stroke="#DFE5EF" stroke-dasharray="3 3" stroke-width="1" x1="0" x2="520" y1="30" y2="30"></line>
+<line stroke="#DFE5EF" stroke-dasharray="3 3" stroke-width="1" x1="0" x2="520" y1="75" y2="75"></line>
+<line stroke="#DFE5EF" stroke-dasharray="3 3" stroke-width="1" x1="0" x2="520" y1="120" y2="120"></line>
+<line stroke="#DFE5EF" stroke-width="1" x1="0" x2="520" y1="165" y2="165"></line>
+<!-- Area Fill -->
+<path d="M 0 140 C 65 132, 95 96, 155 104 C 215 112, 245 64, 310 72 C 375 80, 415 36, 520 24 L 520 165 L 0 165 Z" fill="url(#omaRoyaltiesFill)"></path>
+<!-- Smooth Curve -->
+<path d="M 0 140 C 65 132, 95 96, 155 104 C 215 112, 245 64, 310 72 C 375 80, 415 36, 520 24" stroke="#235CFF" stroke-linecap="round" stroke-width="2.5"></path>
+<!-- End Point -->
+<circle cx="520" cy="24" fill="#235CFF" r="4" stroke="#FFFFFF" stroke-width="2"></circle>
+</svg>
+</div>
+<div class="flex items-center justify-between text-[11px] font-mono-tabular oma-muted pt-2">
+<span>OCT</span>
+<span>NOV</span>
+<span>DEC</span>
+<span>JAN</span>
+<span>FEB</span>
+<span>MAR</span>
+</div>
+</div>
+<!-- Right Column: 'Top Catalogue' Rows -->
+<div class="lg:col-span-5 oma-kpi-card p-6">
+<div class="flex items-center justify-between mb-5">
+<h3 class="text-sm font-semibold oma-ink">Top Catalogue</h3>
+<span class="text-xs font-medium text-primary">View all</span>
+</div>
+<div class="divide-y oma-border">
+<!-- Row 1 -->
+<div class="py-3 first:pt-0 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<img class="w-10 h-10 rounded-lg object-cover border oma-border shrink-0" data-alt="Minimalist geometric album cover art featuring crisp white architectural lines and a subtle electric blue accent on an alabaster background, high-key studio lighting, modern corporate SaaS aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCSJEqqv0aEk2yTpvHOAKjhsZ19qdK_UWL3xG6jW-b7d025DDbUjq_fdSWckWRLWFFkvuFJwPX269a_JOMLkbHShI1U2MzDih94wcRNTyjCrcncylltotcfPmy3I5tTP72nyrOSMf3ag8m5hwYctbfyt7TVmipSf8IY4weI-9dTF7VyZhCWw2JHx3Tp_uZ9gg-3dvc4KHhXsCzuC5858D7Pi069M2whoJz3hjjpguoAe6dzyV4ZBndO6iNX3CbSw-A"/>
+<div class="min-w-0">
+<div class="text-sm font-semibold oma-ink truncate">Nordic Signals</div>
+<div class="text-xs font-mono-tabular oma-muted truncate">ISRC US-OM4-25-00102</div>
+</div>
+</div>
+<div class="text-right shrink-0">
+<div class="text-sm font-semibold oma-ink font-mono-tabular">$24,810</div>
+<div class="text-[11px] font-mono-tabular oma-muted">1.42M streams</div>
+</div>
+</div>
+<!-- Row 2 -->
+<div class="py-3 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<img class="w-10 h-10 rounded-lg object-cover border oma-border shrink-0" data-alt="Abstract soundwave sculpture rendered in matte white and deep cobalt blue glass, clean studio photography, soft shadows, refined minimalist aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAUxpmPQ5n2fOV08eRopfTBcupbDf43gVggI-br2ylxYxoPMDSrKEC_Gpodi1jNAa3cIxwvEw_pPZ5q4O7hrqf4kmySDLRHiOwdLlqYXjWs-ZCtxUmuJir2p7R19st3SBx1EVjrSJ9T7ep6w0-Tw7aq8Hrb2gvAIhZLUyxhNVCcxDd6SP3KFZP385H4QNiLdSlx8L6lAG5k-tg_3Oa-jIyNaXt1J3sYOokMlscskvaKskTkqfA5Qxkve0e4BS_96j4"/>
+<div class="min-w-0">
+<div class="text-sm font-semibold oma-ink truncate">Glass Meridian (LP)</div>
+<div class="text-xs font-mono-tabular oma-muted truncate">UPC 0854192004812</div>
+</div>
+</div>
+<div class="text-right shrink-0">
+<div class="text-sm font-semibold oma-ink font-mono-tabular">$19,340</div>
+<div class="text-[11px] font-mono-tabular oma-muted">984K streams</div>
+</div>
+</div>
+<!-- Row 3 -->
+<div class="py-3 last:pb-0 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<img class="w-10 h-10 rounded-lg object-cover border oma-border shrink-0" data-alt="Clean modernist vinyl sleeve design with a single vibrant yellow horizontal line crossing a pure white and slate grey grid, crisp editorial lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCemajtR5Bvdk_piYFXeB_0gn4eBHiAM-VEZ_phCvHVWYkaJHQV5N8swABTmyebbsBJNrEbNVBy1SJ55rc1xfwpzAl1BMP4dwPT-sER17VAclpo7P4_0MlzF8y-6gqhRg6V_-N3RewKeuvPWLpRP8hRsT_BdHHr2KGEzfEVdXiyV4TegazdtAIgU9RjWLLIpkk28C787aLA7rH95VKcQjzOokZo0EC8hIAojAs2Zhp41E314oA9FdOA4L__n5Z20XQ"/>
+<div class="min-w-0">
+<div class="text-sm font-semibold oma-ink truncate">Kinetix Sessions</div>
+<div class="text-xs font-mono-tabular oma-muted truncate">ISRC GB-OM4-24-08819</div>
+</div>
+</div>
+<div class="text-right shrink-0">
+<div class="text-sm font-semibold oma-ink font-mono-tabular">$15,120</div>
+<div class="text-[11px] font-mono-tabular oma-muted">762K streams</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</div>
+</main>
+<!-- Footer -->
+<footer class="w-full bg-white border-t oma-border">
+<div class="flex flex-col md:flex-row items-center justify-between w-full max-w-7xl mx-auto px-6 py-8 gap-4">
+<div class="flex items-center gap-4">
+<span class="text-xl font-extrabold tracking-tighter text-primary">oma.</span>
+<span class="text-sm oma-muted">© 2025 OMA. All rights reserved.</span>
+</div>
+<nav class="flex flex-wrap items-center justify-center gap-6">
+<a class="text-sm oma-muted hover:text-slate-900 transition-colors duration-150" href="#platform">Platform</a>
+<a class="text-sm oma-muted hover:text-slate-900 transition-colors duration-150" href="#catalogue">Catalogue</a>
+<a class="text-sm oma-muted hover:text-slate-900 transition-colors duration-150" href="#rights">Rights</a>
+<a class="text-sm oma-muted hover:text-slate-900 transition-colors duration-150" href="#analytics">Analytics</a>
+<a class="text-sm oma-muted hover:text-slate-900 transition-colors duration-150" href="#zav-decoder">ZAV Decoder</a>
+<a class="text-sm oma-muted hover:text-slate-900 transition-colors duration-150" href="#privacy">Privacy</a>
+<a class="text-sm oma-muted hover:text-slate-900 transition-colors duration-150" href="#terms">Terms</a>
+</nav>
+</div>
+</footer>
+</body></html>

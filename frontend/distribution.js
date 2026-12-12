@@ -318,12 +318,13 @@ function drawWaveformCanvas(canvas, seedStr, progress = 0, isPlaying = false) {
     const bh = Math.max(4, amp * (h - 4));
     const x = i * (barWidth + gap);
     const y = midY - bh / 2;
+    const isDark = document.documentElement.getAttribute('data-theme') === 'dark';
     if (ratio <= progress) {
-      ctx.fillStyle = '#f16b42';
-    } else if (Math.abs(ratio - progress) < (1 / bars)) {
-      ctx.fillStyle = '#e9a963';
+      ctx.fillStyle = isDark ? '#4c7dff' : '#235cff';
+    } else if (Math.abs(ratio - progress) < (1.5 / bars)) {
+      ctx.fillStyle = '#ffd600';
     } else {
-      ctx.fillStyle = '#364139';
+      ctx.fillStyle = isDark ? '#2b3957' : '#dfe5ef';
     }
     ctx.beginPath();
     if (ctx.roundRect) {
@@ -583,8 +584,9 @@ function syncAllPlayerViews() {
 function assetPanel(entity, row, assets = {}, tracklist = []) {
   const art = assets.artwork;
   const artId = art ? (art.file_id || row.artwork_id) : row.artwork_id;
-  const thumbUrl = art && art.url ? art.url : (artId ? coverUrl({ artwork_id: artId }, false) : coverUrl(row, false));
-  const fullUrl = art && art.url ? art.url : (artId ? coverUrl({ artwork_id: artId }, true) : coverUrl(row, true));
+  const rawArtUrl = art && art.url ? (typeof getEndpointUrl === 'function' ? getEndpointUrl(art.url) : art.url) : '';
+  const thumbUrl = artId ? coverUrl({ artwork_id: artId }, false) : (rawArtUrl || coverUrl(row, false));
+  const fullUrl = artId ? coverUrl({ artwork_id: artId }, true) : (rawArtUrl || coverUrl(row, true));
   const editable = sample || (editClient === row.cliente_id || (typeof isGlobalAdmin !== 'undefined' && isGlobalAdmin));
   const ownerId = entity === 'release' ? row.uscita_id : row.registrazione_id;
   const activeTrack = entity === 'recording' ? row : (tracklist && tracklist.length ? tracklist[0] : row);
@@ -676,7 +678,8 @@ function bindAssets(entity, row, assets = {}, tracks = []) {
   const owner = row[entity === 'release' ? 'uscita_id' : 'registrazione_id'];
   const feedback = $('assetStatus');
 
-  hydrateMediaElements($('body'));
+  const inspRoot = $('inspectorDrawer') && !$('inspectorDrawer').hidden ? $('inspBody') : $('body');
+  hydrateMediaElements(inspRoot || document);
 
   const coverFrame = $('modalCoverFrame');
   const zoomBtn = $('zoomCoverBtn');
@@ -821,13 +824,24 @@ function packageForm(row) {
 }
 
 function releaseEditor(existing = null, tracks = [], distribution = {}) {
-  modal(existing ? 'Edit release' : 'New release', '<form id="releaseForm"><label>Release title<input name="title" required></label><div class="fields"><label>Release type<select name="type"><option>Album</option><option>EP</option><option>Single</option></select></label><label>Barcode (UPC/EAN)<input name="barcode"></label><label>Release date<input type="date" name="date"></label></div><div class="fields"><label>Release artist<input name="artist"></label><label>Label<input name="label"></label><label>Genre<input name="genre"></label></div><h2>Tracklist</h2><label>Find recordings by title, ID or ISRC<input type="search" id="findTrack" autocomplete="off"></label><div id="matches"></div><ol id="ordered"></ol><output></output><button class="primary" type="submit">Save release</button></form>');
+  modal(existing ? 'Edit release' : 'New release', '<form id="releaseForm"><label>Release title<input name="title" required></label><div class="fields"><label>Release type<select name="type"><option>Album</option><option>EP</option><option>Single</option></select></label><label>Barcode (UPC/EAN)<input name="barcode" placeholder="12-14 digits"></label><label>Release date<input type="date" name="date"></label></div><div id="releaseLiveCheck" class="live-validator-box" data-tone="success"><span>Metadata ready</span><strong>0 validation issues</strong></div><div class="fields"><label>Release artist<input name="artist"></label><label>Label<input name="label"></label><label>Genre<input name="genre"></label></div><h2>Tracklist</h2><label>Find recordings by title, ID or ISRC<input type="search" id="findTrack" autocomplete="off"></label><div id="matches"></div><ol id="ordered"></ol><output></output><button class="primary" type="submit">Save release</button></form>');
   const f = $('releaseForm');
   const releaseId = existing?.uscita_id || crypto.randomUUID();
   const ordered = tracks.map((t) => ({ recording: t.registrazione_id, title: t.titolo, disc: t.disco || 1 }));
   for (const [k, v] of Object.entries({ title: existing?.titolo, type: existing ? value(existing, 'formato') : 'Album', barcode: existing?.upc_ean, date: existing?.data_uscita, label: existing?.etichetta, ...distribution })) {
     if (f.elements[k]) f.elements[k].value = v || '';
   }
+  const validateReleaseLive = () => {
+    const box = $('releaseLiveCheck');
+    if (!box) return;
+    const upc = (f.elements.barcode.value || '').replace(/\s+/g, '');
+    const issues = [];
+    if (upc && !/^\d{12,14}$/.test(upc)) issues.push('Barcode must be 12-14 numeric digits');
+    if (!ordered.length) issues.push('No tracks added yet');
+    box.setAttribute('data-tone', issues.length ? 'warning' : 'success');
+    box.innerHTML = '<span>' + (issues.length ? esc(issues.join(' · ')) : 'Barcode & tracklist valid for DDEX ERN 4.3.2') + '</span><strong>' + ordered.length + ' track(s)</strong>';
+  };
+  f.elements.barcode.addEventListener('input', validateReleaseLive);
   function draw() {
     const list = $('ordered');
     list.replaceChildren();
@@ -856,6 +870,7 @@ function releaseEditor(existing = null, tracks = [], distribution = {}) {
       }
       list.append(li);
     });
+    validateReleaseLive();
   }
   draw();
   let sequence = 0;

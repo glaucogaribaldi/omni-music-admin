@@ -1,0 +1,29 @@
+{
+  "designSystem": "assets/2293359466179334021",
+  "screens": [
+    {
+      "slug": "brand_landing",
+      "id": "045d9c9589e342f1a38507960766a553",
+      "title": "OMA \u2014 Official Corporate SaaS Public Entry Homepage",
+      "stitchUrl": "https://stitch.google.com/projects/14129450989082307720?node-id=045d9c9589e342f1a38507960766a553",
+      "htmlBytes": 19206,
+      "pngBytes": 606333
+    },
+    {
+      "slug": "brand_overview",
+      "id": "b1a6d9b272924928908270eca23763d1",
+      "title": "OMA Primary Workstation \u2014 Overview",
+      "stitchUrl": "https://stitch.google.com/projects/14129450989082307720?node-id=b1a6d9b272924928908270eca23763d1",
+      "htmlBytes": 23417,
+      "pngBytes": 500414
+    },
+    {
+      "slug": "brand_recordings",
+      "id": "1bb343410ff84d59adcee5d78f4bf38f",
+      "title": "Catalog \u00b7 Recordings & 3-Level Inspector \u2014 Omni Music Admin",
+      "stitchUrl": "https://stitch.google.com/projects/14129450989082307720?node-id=1bb343410ff84d59adcee5d78f4bf38f",
+      "htmlBytes": 27726,
+      "pngBytes": 451833
+    }
+  ]
+}

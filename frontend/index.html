@@ -3,15 +3,16 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>OMA · Omni Music Admin</title>
+  <title>oma. · Music catalogue management</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/svg+xml" href="assets/brand/OMA_Primary.svg">
   <script>
     (function () {
       try {
-        var saved = localStorage.getItem('oma_theme');
-        if (saved === 'dark' || saved === 'light') {
+        var saved = localStorage.getItem('oma_brand_theme');
+        if (saved === 'light' || saved === 'dark') {
           document.documentElement.setAttribute('data-theme', saved);
         } else {
           document.documentElement.setAttribute('data-theme', 'light');
@@ -35,7 +36,7 @@
     th{text-transform:uppercase}
     td{font-variant-numeric:tabular-nums}
     .pager{padding:12px 16px;font-size:13px}
-    button:disabled{opacity:.52;cursor:default}
+    button:disabled{opacity:.48;cursor:default}
     .fields{display:flex;align-items:end;gap:10px;flex-wrap:wrap}
     .fields label{flex:1;min-width:110px}
     form label{margin:8px 0}
@@ -52,100 +53,298 @@
     .title>div:last-child{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
   </style>
   <link rel="stylesheet" href="urban.css">
+  <link rel="stylesheet" href="brand.css">
 </head>
 <body>
-  <aside class="sidebar">
-    <div class="brand-lockup">
-      <div class="brand">OMA<span class="brand-dot" aria-hidden="true"></span></div>
-      <div class="brand-sub">OMNI MUSIC ADMIN</div>
-    </div>
-    <div class="nav-caption">NAVIGATION</div>
-    <nav id="nav" aria-label="Workspace"></nav>
-    <div class="sidebar-bottom">
-      <button type="button" id="sessionNavBtn" class="session-rail-btn" onclick="openLoginModal()">
-        <svg class="rail-icon-svg" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        <span>Account &amp; Session</span>
-      </button>
-      <div class="sidebar-footer" id="mode">Sign in required</div>
-    </div>
-  </aside>
+  <a class="skip-link" href="#mainContent">Skip to main content</a>
 
-  <div class="workspace">
-    <header class="topbar">
-      <div class="topbar-left">
-        <strong>Omni Music Admin</strong>
-      </div>
-      <div class="topbar-right">
-        <span id="activeTenantPill" class="tenant-pill" hidden></span>
-        <label id="subjectSelectorWrap" hidden class="acting-wrap">
-          <span>Acting as</span>
-          <select id="actingSubject" aria-label="Acting verified subject"></select>
-        </label>
-        <div class="theme-toggle" role="group" aria-label="Color theme">
-          <button type="button" id="themeLightBtn" data-theme-choice="light">Light</button>
-          <button type="button" id="themeDarkBtn" data-theme-choice="dark">Soft Dark</button>
+  <!-- ======================================================================
+       OFFICIAL BRAND LANDING VIEW (Shown when Guest / Unauthenticated on Home)
+       Faithful to OMA_Brand_Kit/06_Reference/Homepage_mockup.png + Stitch
+       ====================================================================== -->
+  <div id="omaBrandLanding" class="brand-landing" hidden>
+    <header class="landing-nav">
+      <div class="landing-nav-inner">
+        <a class="landing-logo-link" href="#top" onclick="event.preventDefault(); window.scrollTo({top:0,behavior:'smooth'});" aria-label="oma. Home">
+          <img src="assets/brand/OMA_Primary.svg" alt="oma." class="brand-logo-img" height="28">
+        </a>
+        <nav class="landing-links" aria-label="Platform sections">
+          <a href="#preview-platform" onclick="event.preventDefault(); document.getElementById('landingPreviewFrame').scrollIntoView({behavior:'smooth'});">Platform</a>
+          <a href="#catalogue" onclick="event.preventDefault(); openLoginModal();">Catalogue</a>
+          <a href="#rights" onclick="event.preventDefault(); openLoginModal();">Rights</a>
+          <a href="#analytics" onclick="event.preventDefault(); openLoginModal();">Analytics</a>
+          <a href="#decoder" onclick="event.preventDefault(); openGuestDecoderFromLanding();">ZAV Decoder</a>
+        </nav>
+        <div class="landing-nav-actions">
+          <button type="button" class="primary landing-cta-sm" onclick="openLoginModal()">
+            <span>Sign In</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+          </button>
         </div>
-        <button type="button" class="account" id="userMenu" onclick="openLoginModal()">
-          <span id="userBadgeLabel">Guest</span>
-          <span id="userRoleBadge" class="pill role-pill">Guest</span>
-        </button>
       </div>
     </header>
 
-    <main class="wrap">
-      <div class="breadcrumbs">WORKSPACE <span class="crumb-sep">/</span> <span id="crumb">OVERVIEW</span></div>
-      <div class="title">
-        <div>
-          <h1 id="heading">Overview</h1>
-          <p class="page-description" id="description">Your catalog, masters, publishing and ZAV mandates at a glance.</p>
-        </div>
-        <div id="contextActions">
-          <button id="newRelease" class="primary">+ &nbsp; New release</button>
-          <button id="newRec">New recording</button>
-          <button id="new">New work</button>
-        </div>
-      </div>
+    <section class="landing-hero">
+      <div class="landing-grid-bg" aria-hidden="true"></div>
+      <svg class="landing-thread-bg" viewBox="0 0 1440 640" preserveAspectRatio="none" aria-hidden="true">
+        <path d="M-60 610 Q 340 120 740 340 T 1500 50" fill="none" stroke="#FFD600" stroke-width="4" stroke-linecap="round"/>
+      </svg>
 
-      <section id="overview" hidden>
-        <div class="stat-grid" id="metrics"></div>
-        <div id="overviewSecondary" style="margin-bottom:28px"></div>
-        <div class="overview-heading">
-          <h2>Latest releases</h2>
-          <button id="viewCatalog">View catalog ↗</button>
+      <div class="landing-hero-inner">
+        <div class="landing-mark-wrap">
+          <img src="assets/brand/OMA_Primary.svg" alt="oma. logo" class="landing-hero-logo" id="landingStaticLogo">
+          <video id="landingMotionVideo" class="landing-hero-video" src="assets/brand/OMA_filo_giallo_720p.mp4" muted playsinline preload="metadata" hidden></video>
+          <button type="button" id="landingMotionToggle" class="landing-motion-pill" title="Play official yellow-thread brand motion">
+            <span class="yellow-thread-dot" aria-hidden="true"></span>
+            <span>Play brand motion</span>
+          </button>
         </div>
-        <div class="release-grid" id="latest"></div>
-      </section>
 
-      <div id="catalogPanel">
-        <nav id="tabs" class="tabs" aria-label="Section views"></nav>
-        <div id="contextSummary" class="context-summary" hidden></div>
-        <section class="panel" id="gridSection">
-          <div class="bar" id="filterBar">
-            <label class="wide">Search<input type="search" id="search" placeholder="Search title, ISRC, ISWC, UPC or ID"></label>
-            <label>Client<select id="client"><option value="ALL">All clients</option></select></label>
-            <label id="filterLabel">Filter<select id="filter"></select></label>
-            <label class="productFilter">Delivery<select id="delivery"><option value="">All statuses</option><option>Draft</option><option>Delivered</option></select></label>
-            <label class="productFilter">Release from<input type="date" id="from"></label>
-            <button id="colbtn" type="button">Columns</button>
-          </div>
-          <div class="grid" tabindex="0" aria-label="Results">
-            <table>
-              <thead id="head"></thead>
-              <tbody id="rows"></tbody>
-            </table>
-          </div>
-          <div class="pager">
-            <span id="status" role="status"></span>
-            <div>
-              <button id="prev" type="button">Previous</button>
-              <button id="next" type="button">Next</button>
+        <h1 class="landing-h1">Music catalogue management.</h1>
+        <p class="landing-sub">Manage your music catalogue, rights and royalties in one platform.</p>
+
+        <div class="landing-ctas">
+          <button type="button" class="primary landing-btn-lg" onclick="openLoginModal()">
+            <span>Sign In to Workspace</span>
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
+          </button>
+          <button type="button" class="landing-btn-secondary" onclick="openGuestDecoderFromLanding()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#235CFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 4 13 8-13 8Z"/></svg>
+            <span>Verify ZAV Package</span>
+          </button>
+        </div>
+
+        <!-- Elevated Interactive Platform Preview Frame (Matches Homepage_mockup.png) -->
+        <div id="landingPreviewFrame" class="landing-app-frame">
+          <aside class="lf-sidebar" aria-hidden="true">
+            <div class="lf-logo">
+              <img src="assets/brand/OMA_Primary.svg" alt="" height="22">
+            </div>
+            <div class="lf-nav">
+              <button type="button" class="lf-nav-item is-active" onclick="openLoginModal()">
+                <img src="assets/brand/icons/home.svg" alt="" width="17" height="17"><span>Dashboard</span>
+              </button>
+              <button type="button" class="lf-nav-item" onclick="openLoginModal()">
+                <img src="assets/brand/icons/catalogue.svg" alt="" width="17" height="17"><span>Catalogue</span>
+              </button>
+              <button type="button" class="lf-nav-item" onclick="openLoginModal()">
+                <img src="assets/brand/icons/rights.svg" alt="" width="17" height="17"><span>Rights</span>
+              </button>
+              <button type="button" class="lf-nav-item" onclick="openLoginModal()">
+                <img src="assets/brand/icons/royalties.svg" alt="" width="17" height="17"><span>Royalties</span>
+              </button>
+              <button type="button" class="lf-nav-item" onclick="openLoginModal()">
+                <img src="assets/brand/icons/analytics.svg" alt="" width="17" height="17"><span>Analytics</span>
+              </button>
+            </div>
+          </aside>
+
+          <div class="lf-main">
+            <div class="lf-head">
+              <h2>Dashboard</h2>
+              <button type="button" class="lf-date-pill" onclick="openLoginModal()">
+                <span>Last 12 months</span>
+                <span aria-hidden="true">⌄</span>
+              </button>
+            </div>
+
+            <div class="lf-kpis">
+              <div class="lf-kpi">
+                <div class="lf-kpi-top"><span>Tracks</span><img src="assets/brand/icons/catalogue.svg" alt="" width="18" height="18"></div>
+                <strong>1,083</strong>
+                <span class="lf-kpi-meta">ISRC master archive</span>
+              </div>
+              <div class="lf-kpi">
+                <div class="lf-kpi-top"><span>Works</span><img src="assets/brand/icons/rights.svg" alt="" width="18" height="18"></div>
+                <strong>1,059</strong>
+                <span class="lf-kpi-meta">100% CWR balanced</span>
+              </div>
+              <div class="lf-kpi">
+                <div class="lf-kpi-top"><span>Releases</span><img src="assets/brand/icons/royalties.svg" alt="" width="18" height="18"></div>
+                <strong>394</strong>
+                <span class="lf-kpi-meta">DDEX ERN 4.3.2 ready</span>
+              </div>
+              <div class="lf-kpi">
+                <div class="lf-kpi-top"><span>Streams</span><img src="assets/brand/icons/play.svg" alt="" width="18" height="18"></div>
+                <strong>1,435</strong>
+                <span class="lf-kpi-meta">Verified DSP links</span>
+              </div>
+            </div>
+
+            <div class="lf-split">
+              <div class="lf-card">
+                <div class="lf-card-head"><h3>Royalties &amp; Settlements</h3><span class="lf-mono-tag">Cent-exact ledger</span></div>
+                <svg class="lf-chart" viewBox="0 0 460 150" preserveAspectRatio="none" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="omaAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stop-color="#235CFF" stop-opacity="0.22"/>
+                      <stop offset="100%" stop-color="#235CFF" stop-opacity="0"/>
+                    </linearGradient>
+                  </defs>
+                  <path d="M0 132 C 55 128, 85 95, 130 104 C 175 112, 205 64, 260 72 C 315 80, 355 40, 405 32 L 460 18 L 460 150 L 0 150 Z" fill="url(#omaAreaGrad)"/>
+                  <path d="M0 132 C 55 128, 85 95, 130 104 C 175 112, 205 64, 260 72 C 315 80, 355 40, 405 32 L 460 18" fill="none" stroke="#235CFF" stroke-width="2.6" stroke-linecap="round"/>
+                  <circle cx="405" cy="32" r="4.5" fill="#FFD600" stroke="#235CFF" stroke-width="2"/>
+                </svg>
+              </div>
+
+              <div class="lf-card">
+                <div class="lf-card-head">
+                  <h3>Top catalogue</h3>
+                  <button type="button" class="lf-view-all" onclick="openLoginModal()">Sign in to explore →</button>
+                </div>
+                <div class="lf-top-list">
+                  <div class="lf-track-row">
+                    <span class="lf-art lf-art-1" aria-hidden="true"></span>
+                    <div class="lf-track-info"><strong>Catalogue Recordings &amp; Masters</strong><span>ISRC, WAV/FLAC, CWR &amp; playlists</span></div>
+                    <span class="lf-mono-val">1,083</span>
+                  </div>
+                  <div class="lf-track-row">
+                    <span class="lf-art lf-art-2" aria-hidden="true"></span>
+                    <div class="lf-track-info"><strong>Publishing Splits &amp; Societies</strong><span>PR/MR splits, IPI &amp; .V22 exports</span></div>
+                    <span class="lf-mono-val">5,240</span>
+                  </div>
+                  <div class="lf-track-row">
+                    <span class="lf-art lf-art-3" aria-hidden="true"></span>
+                    <div class="lf-track-info"><strong>Signed ZAV Delivery Packages</strong><span>Ed25519 verified .zav &amp; .zavlight</span></div>
+                    <span class="lf-mono-val">Active</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
-        </section>
+        </div>
       </div>
-    </main>
+    </section>
   </div>
 
+  <!-- ======================================================================
+       AUTHENTICATED PRIMARY WORKSTATION (Also serves Guest ZAV Decoder)
+       Clean White Sidebar + White Top Utility Bar + #F7F9FC Canvas
+       ====================================================================== -->
+  <div id="omaAppShell" class="app-shell">
+    <aside class="sidebar brand-sidebar" aria-label="Workspace navigation">
+      <div class="sidebar-brand">
+        <a class="sidebar-logo-link" href="#overview" onclick="event.preventDefault(); navigate('Overview', null);" aria-label="oma. Overview">
+          <img id="sidebarBrandLogo" src="assets/brand/OMA_Primary.svg" alt="oma." height="26">
+        </a>
+        <span class="sidebar-subtitle">Music catalogue management</span>
+      </div>
+
+      <nav id="nav" class="sidebar-nav" aria-label="Primary workspace navigation"></nav>
+
+      <div class="sidebar-foot">
+        <div class="sidebar-thread-bar" aria-hidden="true"></div>
+        <div class="sidebar-status-row">
+          <span class="status-dot-live" aria-hidden="true"></span>
+          <span id="mode">Sign in required</span>
+        </div>
+      </div>
+    </aside>
+
+    <div class="workspace" id="workspaceRoot">
+      <header class="topbar brand-topbar" role="banner">
+        <div class="topbar-left">
+          <button type="button" id="cmdPaletteBtn" class="cmd-trigger-btn" aria-label="Open quick command palette (Ctrl+K or Cmd+K)">
+            <img src="assets/brand/icons/search.svg" alt="" width="15" height="15" aria-hidden="true">
+            <span>Search catalog, ISRC, ISWC or jump…</span>
+            <kbd>⌘K</kbd>
+          </button>
+          <button type="button" id="backToLandingBtn" class="guest-back-btn" hidden onclick="navigate('Overview', null)">← Back to Home</button>
+        </div>
+
+        <div class="topbar-right">
+          <span id="activeTenantPill" class="tenant-pill" hidden></span>
+          <label id="subjectSelectorWrap" hidden class="acting-wrap">
+            <span>Acting as</span>
+            <select id="actingSubject" aria-label="Acting verified subject"></select>
+          </label>
+          <button type="button" id="shortcutsBtn" class="icon-chip-btn" title="Keyboard shortcuts (?)" aria-label="Keyboard shortcuts">?</button>
+          <div class="theme-toggle" role="group" aria-label="Color theme">
+            <button type="button" id="themeLightBtn" data-theme-choice="light">Light</button>
+            <button type="button" id="themeDarkBtn" data-theme-choice="dark">Dark</button>
+          </div>
+          <button type="button" class="account" id="userMenu" onclick="openLoginModal()">
+            <span class="account-dot" aria-hidden="true"></span>
+            <span id="userBadgeLabel">Guest</span>
+            <span id="userRoleBadge" class="pill role-pill">Guest</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="wrap" id="mainContent" tabindex="-1">
+        <div class="page-head">
+          <div class="page-head-left">
+            <div class="breadcrumbs">OMA WORKSPACE <span class="crumb-sep">/</span> <span id="crumb">OVERVIEW</span></div>
+            <h1 id="heading">Overview</h1>
+            <p class="page-description" id="description">Catalog, masters, publishing splits, ZAV packages and reconciliation status at a glance.</p>
+          </div>
+          <div id="contextActions" class="page-head-actions">
+            <button id="newRec" class="primary">+ New recording</button>
+            <button id="newRelease">New release</button>
+            <button id="new">New work</button>
+          </div>
+        </div>
+
+        <section id="overview" hidden>
+          <div class="stat-grid-v2" id="metrics"></div>
+          <div class="ops-strip" id="opsStrip" hidden></div>
+          <div id="overviewSecondary" style="margin-bottom:28px"></div>
+          <div class="overview-heading">
+            <h2>Latest releases</h2>
+            <button id="viewCatalog">View all releases →</button>
+          </div>
+          <div class="release-grid-compact" id="latest"></div>
+        </section>
+
+        <div id="catalogPanel">
+          <nav id="tabs" class="tabs" aria-label="Section views"></nav>
+          <div id="contextSummary" class="context-summary" hidden></div>
+          <section class="panel" id="gridSection">
+            <div class="bar" id="filterBar">
+              <label class="wide">Search<input type="search" id="search" placeholder="Search title, ISRC, ISWC, UPC…"></label>
+              <label>Client<select id="client"><option value="ALL">All clients</option></select></label>
+              <label id="filterLabel">Filter<select id="filter"></select></label>
+              <label class="productFilter">Delivery<select id="delivery"><option value="">All statuses</option><option>Draft</option><option>Delivered</option></select></label>
+              <label class="productFilter">Release from<input type="date" id="from"></label>
+              <button id="colbtn" type="button">Columns</button>
+            </div>
+            <div class="grid grid-sticky" tabindex="0" aria-label="Results">
+              <table>
+                <thead id="head"></thead>
+                <tbody id="rows"></tbody>
+              </table>
+            </div>
+            <div class="pager">
+              <span id="status" role="status"></span>
+              <div class="pager-controls">
+                <span class="kb-hint" aria-hidden="true">↑/↓ navigate · Enter inspect · Space select · ⌘K search</span>
+                <button id="prev" type="button">Previous</button>
+                <button id="next" type="button">Next</button>
+              </div>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Slide-Over Inspector Drawer (Anchored Below 64px Topbar — Zero Header Occlusion) -->
+  <aside id="inspectorDrawer" class="inspector-drawer" role="complementary" aria-label="Entity inspector" hidden>
+    <div class="inspector-head">
+      <div class="inspector-title-wrap">
+        <h2 id="inspTitle">Details</h2>
+      </div>
+      <div class="inspector-head-actions">
+        <button type="button" id="inspPrevRow" class="icon-chip-btn" title="Previous row (k / ↑)" aria-label="Previous row">↑</button>
+        <button type="button" id="inspNextRow" class="icon-chip-btn" title="Next row (j / ↓)" aria-label="Next row">↓</button>
+        <button type="button" id="inspCopyLink" title="Copy direct link">Copy link</button>
+        <button type="button" id="inspClose" aria-label="Close inspector (Esc)">Close</button>
+      </div>
+    </div>
+    <div id="inspBody" class="inspector-body"></div>
+  </aside>
+
+  <!-- Action / Form Modal -->
   <dialog id="detail">
     <div class="line">
       <h2 id="dt"></h2>
@@ -154,14 +353,16 @@
     <div id="body"></div>
   </dialog>
 
+  <!-- Account & Session Dialog -->
   <dialog id="loginDialog" class="session-portal-dialog">
     <div class="session-portal-grid">
       <div class="session-brand-col">
         <div>
-          <div class="brand" style="padding:0">OMA<span class="brand-dot" aria-hidden="true"></span></div>
-          <div class="session-brand-sub">Omni Music Admin</div>
+          <img src="assets/brand/OMA_Mono_White.svg" alt="oma." height="34" style="display:block;margin-bottom:10px">
+          <div class="session-brand-sub">Music catalogue management</div>
+          <div class="session-yellow-thread" aria-hidden="true"></div>
           <p class="session-brand-copy">
-            Music catalog, publishing splits, master media, agreements and royalty administration in one workspace.
+            Manage your music catalogue, publishing splits, master media, playlists, agreements and royalties in one workspace.
           </p>
           <ul class="session-pillars">
             <li><span class="pillar-check">✓</span><span>Verified operator &amp; rightsholder sessions</span></li>
@@ -171,8 +372,8 @@
           </ul>
         </div>
         <div class="session-brand-foot">
-          <button type="button" class="ghost-dark-btn" onclick="document.getElementById('loginDialog').close(); navigate('ZAV Packages', 'Workstation decoder');">
-            ZAV Decoder (Guest Mode) ↗
+          <button type="button" class="ghost-dark-btn" onclick="document.getElementById('loginDialog').close(); openGuestDecoderFromLanding();">
+            ZAV Decoder (Guest Mode) →
           </button>
         </div>
       </div>
@@ -215,7 +416,51 @@
     </div>
   </dialog>
 
+  <!-- Global Command Palette (Cmd/Ctrl + K) -->
+  <dialog id="cmdPalette" class="cmd-dialog" aria-label="Command palette">
+    <div class="cmd-head">
+      <img src="assets/brand/icons/search.svg" alt="" width="16" height="16" aria-hidden="true">
+      <input type="search" id="cmdInput" placeholder="Search ISRC, ISWC, UPC, work title, artist, or run a command…" autocomplete="off" aria-label="Command palette search">
+      <kbd>Esc</kbd>
+    </div>
+    <div id="cmdResults" class="cmd-results" role="listbox" aria-label="Command results"></div>
+    <div class="cmd-foot">
+      <span>↑/↓ move</span>
+      <span>Enter select</span>
+      <span>Esc close</span>
+    </div>
+  </dialog>
+
+  <!-- Keyboard Shortcuts Cheatsheet -->
+  <dialog id="shortcutsDialog" class="shortcuts-dialog" aria-label="Keyboard shortcuts">
+    <div class="line" style="margin-bottom:14px">
+      <h2 style="margin:0;font-size:18px">Keyboard Shortcuts</h2>
+      <button type="button" onclick="document.getElementById('shortcutsDialog').close()">Close</button>
+    </div>
+    <div class="shortcuts-grid">
+      <div><kbd>⌘K</kbd> / <kbd>Ctrl+K</kbd><span>Open Command Palette (search catalog or jump)</span></div>
+      <div><kbd>/</kbd><span>Focus table search bar</span></div>
+      <div><kbd>j</kbd> / <kbd>↓</kbd><span>Move focus to next row (syncs open Inspector)</span></div>
+      <div><kbd>k</kbd> / <kbd>↑</kbd><span>Move focus to previous row (syncs open Inspector)</span></div>
+      <div><kbd>Enter</kbd><span>Open Slide-Over Inspector for focused row</span></div>
+      <div><kbd>Space</kbd><span>Toggle bulk selection checkbox on focused row</span></div>
+      <div><kbd>Esc</kbd><span>Close Inspector Drawer, modal, or clear selection</span></div>
+      <div><kbd>?</kbd><span>Show / hide this shortcuts reference</span></div>
+    </div>
+  </dialog>
+
+  <!-- Floating Bottom Bulk Action Toolbar -->
+  <div id="bulkBar" class="bulk-bar" role="region" aria-label="Bulk selection actions" hidden>
+    <span class="bulk-count" id="bulkCount">0 selected</span>
+    <div class="bulk-actions" id="bulkActions"></div>
+    <button type="button" class="bulk-clear" id="bulkClear" aria-label="Clear selection">Clear</button>
+  </div>
+
+  <!-- Accessible Live Toast Stack -->
+  <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
+
   <script src="distribution.js"></script>
   <script src="app.js"></script>
+  <script src="oma2.js"></script>
 </body>
 </html>

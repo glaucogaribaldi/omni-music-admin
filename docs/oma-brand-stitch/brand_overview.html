@@ -1,0 +1,448 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>oma. — Overview | Omni Music Admin</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&amp;family=Inter:wght@400;500;600;700;800&amp;family=Public+Sans:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#235CFF",
+            "background-light": "#f5f6f8",
+            "background-dark": "#0f1423",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', 'Public Sans', sans-serif;
+      background-color: #F7F9FC;
+      color: #101828;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-tabular {
+      font-family: 'IBM Plex Mono', monospace;
+      font-variant-numeric: tabular-nums;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 300, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+    }
+    .oma-logo-outline {
+      color: transparent;
+      -webkit-text-stroke: 1.5px #235CFF;
+      letter-spacing: -0.045em;
+    }
+  </style>
+</head>
+<body class="bg-background-light text-slate-900 min-h-screen flex">
+<!-- Left Sidebar (SideNavBar) -->
+<aside class="docked fixed left-0 top-0 h-screen w-56 bg-white border-r border-slate-200 z-50 flex flex-col justify-between px-3 py-5">
+<div>
+<!-- Brand Header with Electric-Blue Outlined 'oma.' & Yellow Thread -->
+<div class="px-3 mb-7">
+<div class="relative inline-flex items-center">
+<span class="oma-logo-outline font-display text-3xl font-extrabold select-none leading-none">oma.</span>
+<span class="absolute left-0 right-0 top-1/2 -translate-y-1/2 h-[2.5px] bg-yellow-400 pointer-events-none rounded-full"></span>
+</div>
+<p class="text-[11px] font-medium text-slate-500 mt-1 tracking-tight">Omni Music Admin</p>
+</div>
+<!-- 8 Vertical Navigation Items -->
+<nav aria-label="Primary Navigation" class="space-y-1">
+<a class="flex items-center gap-3 px-3 py-2.5 text-sm font-semibold text-primary bg-primary/10 rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-primary">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-primary">library_music</span>
+<span>Catalog</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-primary">publish</span>
+<span>Publishing</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-primary">inventory_2</span>
+<span>ZAV Packages</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-primary">description</span>
+<span>Agreements</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-primary">gavel</span>
+<span>Disputes</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-primary">payments</span>
+<span>Royalties</span>
+</a>
+<a class="flex items-center gap-3 px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 rounded-lg transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-primary">settings_applications</span>
+<span>Operations</span>
+</a>
+</nav>
+</div>
+<!-- Subtle Yellow Thread Divider & Workspace Footer -->
+<div class="px-3">
+<div class="h-[2px] w-full bg-yellow-400 rounded-full mb-4 opacity-90"></div>
+<div class="flex items-center justify-between text-xs text-slate-500">
+<span class="font-medium">Rights Engine v4.2</span>
+<span class="font-mono-tabular text-[11px] text-slate-400">EU-WEST</span>
+</div>
+</div>
+</aside>
+<!-- Main Content Shell -->
+<div class="flex-1 ml-56 flex flex-col min-h-screen">
+<!-- Sticky Top Utility Bar (TopNavBar) -->
+<header class="sticky top-0 w-full h-16 z-40 bg-white border-b border-slate-200 px-6 flex items-center justify-between">
+<!-- Left: Cmd+K Search Pill -->
+<div class="flex items-center gap-4">
+<button class="flex items-center justify-between w-80 px-3.5 py-2 text-sm text-slate-500 bg-slate-50 hover:bg-slate-100 border border-slate-200 rounded-lg transition-colors duration-150" type="button">
+<span class="flex items-center gap-2.5">
+<span class="material-symbols-outlined text-slate-400">search</span>
+<span>Search ISRCs, works, releases...</span>
+</span>
+<kbd class="font-mono-tabular text-[11px] font-medium text-slate-500 bg-white border border-slate-200 px-1.5 py-0.5 rounded">Cmd+K</kbd>
+</button>
+</div>
+<!-- Right: Tenant Chip, Dark Mode Toggle, User Account Pill -->
+<div class="flex items-center gap-3">
+<div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-xs font-medium text-slate-700">
+<span class="w-2 h-2 rounded-full bg-primary"></span>
+<span class="font-mono-tabular">C-00007 · Dischi Sotterranei</span>
+</div>
+<button aria-label="Toggle dark mode" class="p-2 rounded-lg text-slate-500 hover:bg-slate-100 hover:text-slate-900 transition-colors duration-150" id="themeToggle" type="button">
+<span class="material-symbols-outlined">dark_mode</span>
+</button>
+<button class="flex items-center gap-2.5 pl-1.5 pr-3 py-1 rounded-full border border-slate-200 hover:bg-slate-50 transition-colors duration-150" type="button">
+<img class="w-7 h-7 rounded-full object-cover border border-slate-200" data-alt="Clean corporate studio headshot portrait of a music publishing executive in a crisp white shirt against a neutral alabaster background, soft natural lighting, minimalist high-key light-mode aesthetic with subtle cool slate and electric blue accents." src="https://lh3.googleusercontent.com/aida-public/AB6AXuCvtRenpd7lA4Oc3a306i1PDEnKm1oEBdxlyHHGp813q82yQJQI38Teov0d1fHw3c-IeTMVtlfnvWW1dIbqssk_JnfPKfUQ_KGA3_TvZYLj5h2wzyNSp4-Jb8qrgxz6yyW-v4k3dt_RNNR8uWWmBTMEBR31KHz1i5qJ4vHZotdNhwf3ItxqkzNPWS5CqQy4wmNNjNeGHbR1roBA71iUI1WUOS7SapOfI0z1CA6KzOOVERytvH3WrI64fufbuxO1eXg"/>
+<span class="text-xs font-semibold text-slate-800">M. Bellini</span>
+<span class="material-symbols-outlined text-slate-400" style="font-size: 16px;">expand_more</span>
+</button>
+</div>
+</header>
+<!-- Main Canvas (#F7F9FC) -->
+<main class="flex-1 px-8 py-7 max-w-[1440px] w-full mx-auto space-y-6">
+<!-- 1. Page Header -->
+<div class="flex items-center justify-between">
+<div>
+<h1 class="font-display text-2xl font-bold tracking-tight text-slate-900">Overview</h1>
+<p class="text-sm text-slate-500 mt-0.5">Real-time repertoire, rights clearance, and distribution telemetry.</p>
+</div>
+<button class="inline-flex items-center gap-2 px-4 py-2.5 bg-primary hover:bg-blue-700 text-white text-sm font-semibold rounded-lg transition-colors duration-150 shadow-sm" type="button">
+<span class="material-symbols-outlined text-white" style="font-size: 18px;">add</span>
+<span>+ New recording</span>
+</button>
+</div>
+<!-- 2. 4 Crisp White 16px-Radius KPI Cards -->
+<section aria-label="Key Performance Indicators" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+<!-- Recordings -->
+<div class="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Recordings</span>
+<div class="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center">
+<span class="material-symbols-outlined text-primary">graphic_eq</span>
+</div>
+</div>
+<div class="mt-4 flex items-baseline justify-between">
+<span class="font-mono-tabular text-3xl font-semibold text-slate-900">1,083</span>
+<span class="text-xs font-medium text-primary bg-primary/10 px-2 py-0.5 rounded-full">+4.2%</span>
+</div>
+</div>
+<!-- Releases -->
+<div class="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Releases</span>
+<div class="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center">
+<span class="material-symbols-outlined text-primary">album</span>
+</div>
+</div>
+<div class="mt-4 flex items-baseline justify-between">
+<span class="font-mono-tabular text-3xl font-semibold text-slate-900">394</span>
+<span class="text-xs font-medium text-primary bg-primary/10 px-2 py-0.5 rounded-full">+12 this mo</span>
+</div>
+</div>
+<!-- Musical Works -->
+<div class="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Musical Works</span>
+<div class="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center">
+<span class="material-symbols-outlined text-primary">music_note</span>
+</div>
+</div>
+<div class="mt-4 flex items-baseline justify-between">
+<span class="font-mono-tabular text-3xl font-semibold text-slate-900">1,059</span>
+<span class="text-xs font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">97.8% ISWC</span>
+</div>
+</div>
+<!-- Review Queue -->
+<div class="bg-white border border-slate-200 rounded-2xl p-5 flex flex-col justify-between">
+<div class="flex items-center justify-between">
+<span class="text-xs font-semibold uppercase tracking-wider text-slate-500">Review Queue</span>
+<div class="w-9 h-9 rounded-lg bg-primary/10 flex items-center justify-center">
+<span class="material-symbols-outlined text-primary">fact_check</span>
+</div>
+</div>
+<div class="mt-4 flex items-baseline justify-between">
+<span class="font-mono-tabular text-3xl font-semibold text-slate-900">494</span>
+<span class="text-xs font-medium text-slate-600 bg-slate-100 px-2 py-0.5 rounded-full">18 urgent</span>
+</div>
+</div>
+</section>
+<!-- 3. Compact Single-Row Operations Status Strip -->
+<section aria-label="Operations Status" class="bg-white border border-slate-200 rounded-xl px-5 py-3 flex flex-wrap items-center justify-between gap-4">
+<div class="flex items-center gap-6 text-xs">
+<div class="flex items-center gap-2 font-semibold text-slate-800">
+<span class="w-2 h-2 rounded-full bg-primary animate-pulse"></span>
+<span>Operations Pipeline</span>
+</div>
+<div class="h-4 w-px bg-slate-200"></div>
+<div class="flex items-center gap-2 text-slate-600">
+<span class="text-slate-400">DDEX ERN 4.3:</span>
+<span class="font-mono-tabular font-medium text-slate-900">14 batches delivered</span>
+</div>
+<div class="h-4 w-px bg-slate-200 hidden sm:block"></div>
+<div class="flex items-center gap-2 text-slate-600 hidden sm:flex">
+<span class="text-slate-400">CWR 2.1/3.0:</span>
+<span class="font-mono-tabular font-medium text-slate-900">99.1% ACK</span>
+</div>
+<div class="h-4 w-px bg-slate-200 hidden md:block"></div>
+<div class="flex items-center gap-2 text-slate-600 hidden md:flex">
+<span class="text-slate-400">Royalty Cycle:</span>
+<span class="font-mono-tabular font-medium text-slate-900">Q3 2025 Open</span>
+</div>
+</div>
+<a class="text-xs font-semibold text-primary hover:underline inline-flex items-center gap-1" href="#">
+<span>View Operations</span>
+<span class="material-symbols-outlined" style="font-size: 15px;">arrow_forward</span>
+</a>
+</section>
+<!-- 4. 2x2 Catalog Intelligence Analytics Cards -->
+<section aria-label="Catalog Intelligence" class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+<!-- Card 1: Publisher Share Distribution -->
+<div class="bg-white border border-slate-200 rounded-2xl p-6">
+<div class="flex items-center justify-between mb-5">
+<div>
+<h2 class="text-sm font-semibold text-slate-900">Publisher Share Distribution</h2>
+<p class="text-xs text-slate-500 mt-0.5">Controlled mechanical &amp; performance splits</p>
+</div>
+<span class="font-mono-tabular text-xs font-medium text-primary bg-primary/10 px-2.5 py-1 rounded-md">100.0% Allocated</span>
+</div>
+<div class="space-y-4">
+<div>
+<div class="flex justify-between text-xs mb-1.5">
+<span class="font-medium text-slate-700">Dischi Sotterranei Publishing</span>
+<span class="font-mono-tabular font-semibold text-slate-900">64.5%</span>
+</div>
+<div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 64.5%;"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between text-xs mb-1.5">
+<span class="font-medium text-slate-700">Sub-Publishers (EU / UK)</span>
+<span class="font-mono-tabular font-semibold text-slate-900">22.0%</span>
+</div>
+<div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+<div class="h-full bg-blue-700 rounded-full" style="width: 22%;"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between text-xs mb-1.5">
+<span class="font-medium text-slate-700">Uncontrolled / Co-Writer</span>
+<span class="font-mono-tabular font-semibold text-slate-900">13.5%</span>
+</div>
+<div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+<div class="h-full bg-slate-300 rounded-full" style="width: 13.5%;"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Card 2: Masters vs Works Matching -->
+<div class="bg-white border border-slate-200 rounded-2xl p-6">
+<div class="flex items-center justify-between mb-5">
+<div>
+<h2 class="text-sm font-semibold text-slate-900">Masters vs Works Matching</h2>
+<p class="text-xs text-slate-500 mt-0.5">ISRC-to-ISWC automated linkage coverage</p>
+</div>
+<span class="font-mono-tabular text-xs font-medium text-slate-700 bg-slate-100 px-2.5 py-1 rounded-md">1,059 / 1,083</span>
+</div>
+<div class="space-y-4">
+<div>
+<div class="flex justify-between text-xs mb-1.5">
+<span class="font-medium text-slate-700">Verified 1:1 ISRC–ISWC Link</span>
+<span class="font-mono-tabular font-semibold text-slate-900">89.4%</span>
+</div>
+<div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 89.4%;"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between text-xs mb-1.5">
+<span class="font-medium text-slate-700">Pending Society Confirmation</span>
+<span class="font-mono-tabular font-semibold text-slate-900">7.8%</span>
+</div>
+<div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+<div class="h-full bg-blue-700 rounded-full" style="width: 7.8%;"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between text-xs mb-1.5">
+<span class="font-medium text-slate-700">Unmatched Recordings</span>
+<span class="font-mono-tabular font-semibold text-slate-900">2.8%</span>
+</div>
+<div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+<div class="h-full bg-slate-300 rounded-full" style="width: 2.8%;"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Card 3: Top Co-Publishers -->
+<div class="bg-white border border-slate-200 rounded-2xl p-6">
+<div class="flex items-center justify-between mb-5">
+<div>
+<h2 class="text-sm font-semibold text-slate-900">Top Co-Publishers</h2>
+<p class="text-xs text-slate-500 mt-0.5">Active joint-administration repertoire</p>
+</div>
+<span class="font-mono-tabular text-xs font-medium text-slate-500">Top 3 Partners</span>
+</div>
+<div class="space-y-4">
+<div>
+<div class="flex justify-between text-xs mb-1.5">
+<span class="font-medium text-slate-700">Edizioni Musicali Milano Srl</span>
+<span class="font-mono-tabular font-semibold text-slate-900">312 works</span>
+</div>
+<div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 78%;"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between text-xs mb-1.5">
+<span class="font-medium text-slate-700">Klangwerk Berlin GmbH</span>
+<span class="font-mono-tabular font-semibold text-slate-900">184 works</span>
+</div>
+<div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+<div class="h-full bg-blue-700 rounded-full" style="width: 46%;"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between text-xs mb-1.5">
+<span class="font-medium text-slate-700">atelier sonore Paris</span>
+<span class="font-mono-tabular font-semibold text-slate-900">96 works</span>
+</div>
+<div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+<div class="h-full bg-primary/60 rounded-full" style="width: 24%;"></div>
+</div>
+</div>
+</div>
+</div>
+<!-- Card 4: Repertoire Compliance Health -->
+<div class="bg-white border border-slate-200 rounded-2xl p-6">
+<div class="flex items-center justify-between mb-5">
+<div>
+<h2 class="text-sm font-semibold text-slate-900">Repertoire Compliance Health</h2>
+<p class="text-xs text-slate-500 mt-0.5">Metadata completeness &amp; territory clearance</p>
+</div>
+<span class="font-mono-tabular text-xs font-medium text-primary bg-primary/10 px-2.5 py-1 rounded-md">96.4% Score</span>
+</div>
+<div class="space-y-4">
+<div>
+<div class="flex justify-between text-xs mb-1.5">
+<span class="font-medium text-slate-700">IPI &amp; Writer Share Validation</span>
+<span class="font-mono-tabular font-semibold text-slate-900">98.2%</span>
+</div>
+<div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+<div class="h-full bg-primary rounded-full" style="width: 98.2%;"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between text-xs mb-1.5">
+<span class="font-medium text-slate-700">DDEX Audio &amp; Cover Art Specs</span>
+<span class="font-mono-tabular font-semibold text-slate-900">95.8%</span>
+</div>
+<div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+<div class="h-full bg-blue-700 rounded-full" style="width: 95.8%;"></div>
+</div>
+</div>
+<div>
+<div class="flex justify-between text-xs mb-1.5">
+<span class="font-medium text-slate-700">Dispute-Free Territory Claims</span>
+<span class="font-mono-tabular font-semibold text-slate-900">95.1%</span>
+</div>
+<div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+<div class="h-full bg-primary/75 rounded-full" style="width: 95.1%;"></div>
+</div>
+</div>
+</div>
+</div>
+</section>
+<!-- 5. Latest Releases Horizontal Compact Cards -->
+<section aria-label="Latest Releases">
+<div class="flex items-center justify-between mb-4">
+<h2 class="text-sm font-semibold text-slate-900">Latest Releases</h2>
+<a class="text-xs font-semibold text-primary hover:underline" href="#">View all 394 releases</a>
+</div>
+<div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+<!-- Release 1 -->
+<div class="bg-white border border-slate-200 rounded-2xl p-3.5 flex items-center gap-3.5 hover:border-slate-300 transition-colors duration-150">
+<img class="w-16 h-16 rounded-xl object-cover flex-shrink-0 border border-slate-200" data-alt="Minimalist architectural album cover photography featuring brutalist concrete geometry bathed in crisp white daylight with a subtle electric blue sky reflection, clean high-contrast editorial music release aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuBch2vQnBxCrF9lzagGTjRNJaFZ6aLGg7wwD3ZK5tEw5M5C7x0KPbZEWNjqMG_JjgwpMZky7fT04hvxRrVIFYtonx-vbdE4U7U9hx8NkdZXUOUOaa635DQgIlsTU6HjdpkprCga4Q5slVsRo-8df9cRTLvrMrdK2Ue61mQWOCsoRtmaQKGv_DRwtTakAhcfSPZvJ-_KkWYQGHlLNN78ScQDrzQyif2j_5XEmhpCdE70vlKbkBRo7cM5mDNpt2OL3I0"/>
+<div class="min-w-0 flex-1">
+<p class="text-sm font-semibold text-slate-900 truncate">Notturno Industriale</p>
+<p class="text-xs text-slate-500 truncate mt-0.5">Vespera &amp; Koma</p>
+<div class="flex items-center gap-2 mt-2">
+<span class="font-mono-tabular text-[11px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded">UPC 8059123400192</span>
+</div>
+</div>
+</div>
+<!-- Release 2 -->
+<div class="bg-white border border-slate-200 rounded-2xl p-3.5 flex items-center gap-3.5 hover:border-slate-300 transition-colors duration-150">
+<img class="w-16 h-16 rounded-xl object-cover flex-shrink-0 border border-slate-200" data-alt="Abstract fine-art studio photograph of translucent glass prisms refracting cool electric blue and alabaster white light on a matte white surface, modern electronic music album artwork." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDron6B6EIAHzFX8atf5hurIPaiSgU2G57KiVQMFOx88-9TsOlF9RqitLBaJ9rnypzTcqlBzbKourI7WtaiC2Daa1Zj0TrdjZ6Bo3CmVB4yx1hk_ybHMUuaD9J7JbId6x836R4dlM3llthecFFREhahfUZ6S0EaKaYhTyCXa-0H_HsRsvxXRd1H8sHwdrj5h5ZNYjAjEV_wcZuDM_egxOfo0Hc71mKkxLmG-ktD6M9BuXTeN49ZK52clqfCD7B7RL0"/>
+<div class="min-w-0 flex-1">
+<p class="text-sm font-semibold text-slate-900 truncate">Frequenze d'Inverno</p>
+<p class="text-xs text-slate-500 truncate mt-0.5">Luca Ferraro</p>
+<div class="flex items-center gap-2 mt-2">
+<span class="font-mono-tabular text-[11px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded">UPC 8059123400208</span>
+</div>
+</div>
+</div>
+<!-- Release 3 -->
+<div class="bg-white border border-slate-200 rounded-2xl p-3.5 flex items-center gap-3.5 hover:border-slate-300 transition-colors duration-150">
+<img class="w-16 h-16 rounded-xl object-cover flex-shrink-0 border border-slate-200" data-alt="Atmospheric monochrome-and-blue coastal horizon photograph at dawn, calm silver sea meeting pale alabaster mist, minimalist ambient music release cover art." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB4KUx_n4_TDcyv8BgaV03EX5gAsGS6FxREYB7cysF3QxNuslbWA0Im4IWtTySR2WRW4fwaffoLQWG56PpIwDYeh55FcTMQAO47z1WTWLJi0CL1iFNxUiOBZS_-cPoxD_-4vqFj85i1Ec_5KJxxZrCyK4Qm40M6rKuiBYZhGtx-lpIVQQNkoM0R6woDe7OfY3TRTMLXfPviDbqZxDquU3VR5aarWaoIKYIScXjaM4layUlRt2kFsj2ulUHtlv3b69Y"/>
+<div class="min-w-0 flex-1">
+<p class="text-sm font-semibold text-slate-900 truncate">Mare Calmo (EP)</p>
+<p class="text-xs text-slate-500 truncate mt-0.5">Sorelle Conti</p>
+<div class="flex items-center gap-2 mt-2">
+<span class="font-mono-tabular text-[11px] text-slate-600 bg-slate-100 px-2 py-0.5 rounded">UPC 8059123400215</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+</main>
+</div>
+<script>
+    const themeToggle = document.getElementById('themeToggle');
+    if (themeToggle) {
+      themeToggle.addEventListener('click', () => {
+        document.documentElement.classList.toggle('dark');
+      });
+    }
+  </script>
+</body></html>
