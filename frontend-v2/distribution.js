@@ -318,12 +318,13 @@ function drawWaveformCanvas(canvas, seedStr, progress = 0, isPlaying = false) {
     const bh = Math.max(4, amp * (h - 4));
     const x = i * (barWidth + gap);
     const y = midY - bh / 2;
+    const isLight = document.documentElement.getAttribute('data-theme') === 'light';
     if (ratio <= progress) {
-      ctx.fillStyle = '#f16b42';
+      ctx.fillStyle = isLight ? '#d97706' : '#f59e0b';
     } else if (Math.abs(ratio - progress) < (1 / bars)) {
-      ctx.fillStyle = '#e9a963';
+      ctx.fillStyle = isLight ? '#0e7490' : '#22d3ee';
     } else {
-      ctx.fillStyle = '#364139';
+      ctx.fillStyle = isLight ? '#cbd5e1' : '#363d4b';
     }
     ctx.beginPath();
     if (ctx.roundRect) {

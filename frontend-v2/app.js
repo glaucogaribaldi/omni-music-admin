@@ -142,9 +142,9 @@ function updateSessionTelemetryUI() {
 }
 
 function applyTheme(theme) {
-  const mode = theme === 'dark' ? 'dark' : 'light';
+  const mode = theme === 'light' ? 'light' : 'dark';
   document.documentElement.setAttribute('data-theme', mode);
-  try { localStorage.setItem('oma_theme', mode); } catch {}
+  try { localStorage.setItem('oma2_theme', mode); } catch {}
   const bLight = $('themeLightBtn');
   const bDark = $('themeDarkBtn');
   if (bLight) bLight.classList.toggle('active', mode === 'light');
@@ -152,7 +152,7 @@ function applyTheme(theme) {
 }
 
 function initThemeSwitcher() {
-  const cur = document.documentElement.getAttribute('data-theme') || 'light';
+  const cur = document.documentElement.getAttribute('data-theme') || 'dark';
   applyTheme(cur);
   const bLight = $('themeLightBtn');
   const bDark = $('themeDarkBtn');
@@ -630,7 +630,7 @@ function renderTerritorialMapSummary(tData) {
     const disputed = Boolean(info && info.right_status === 'disputed');
     return '<div class="territory-card" data-active="' + active + '" data-disputed="' + disputed + '">' +
       '<div style="display:flex;justify-content:space-between;align-items:center">' +
-        '<strong style="font-size:16px;color:#fff">' + esc(iso) + '</strong>' +
+        '<strong style="font-size:16px;color:var(--ink)">' + esc(iso) + '</strong>' +
         '<span class="pill" data-tone="' + (info ? statusTone(info.right_status) : '') + '">' + esc(info ? info.right_status : 'Unassigned') + '</span>' +
       '</div>' +
       (info
@@ -1817,7 +1817,7 @@ function renderWorkstationDecoderPanel() {
   box.hidden = false;
   box.innerHTML =
     '<section class="panel" style="padding:22px 24px" data-testid="workstation-decoder-panel">' +
-      '<h2 style="margin:0 0 6px;font-family:\'Instrument Serif\',serif;font-size:28px;font-weight:400">ZAV Workstation Decoder &amp; Recipient Verifier</h2>' +
+      '<h2 style="margin:0 0 6px;font-family:var(--font-display);font-size:24px;font-weight:700;letter-spacing:-0.02em">ZAV Workstation Decoder &amp; Recipient Verifier</h2>' +
       '<p class="note" style="margin:0 0 16px">Inspect any local <code>.zav</code>, <code>.zavlight</code> or <code>.zavdelta</code> file (or check an issued package ID &amp; revision) against OMA live Ed25519 keys, master-base compatibility, and package/artwork revocation state.</p>' +
       '<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:18px">' +
         '<form id="decodeFileForm" class="receipt-box" style="margin:0">' +
@@ -2605,10 +2605,10 @@ async function showOverview() {
           '</div>' +
         '</div>' +
         '<div class="analytics-grid">' +
-          '<div class="analytics-card"><h3>Publisher Share Distribution (' + esc(ca.dominant_publisher) + ')</h3>' + renderBarsHtml(ca.share_distribution || [], ca.total_works) + '</div>' +
-          '<div class="analytics-card"><h3>Masters ↔ Musical Works Matching</h3>' + renderBarsHtml(ca.matching_breakdown || [], ca.total_recordings) + '</div>' +
-          '<div class="analytics-card"><h3>Top Co-Publishers in Catalog</h3>' + (ca.top_copublishers && ca.top_copublishers.length ? renderBarsHtml(ca.top_copublishers.map((c, idx) => ({ ...c, color: ['#1d5ce5', '#3b82f6', '#16a34a', '#10b981', '#d97706', '#7c3aed'][idx % 6] })), ca.total_works) : '<p class="note">No co-publishers recorded.</p>') + '</div>' +
-          '<div class="analytics-card"><h3>Repertoire &amp; CWR Compliance Health</h3>' + renderBarsHtml(ca.siae_health || [], ca.total_works) + '</div>' +
+          '<div class="analytics-card"><div class="analytics-card-head"><h3>Publisher Share Distribution (' + esc(ca.dominant_publisher) + ')</h3><span class="analytics-denom">' + esc(Number(ca.total_works || 0).toLocaleString('en-US')) + ' works</span></div>' + renderBarsHtml((ca.share_distribution || []).map((x, idx) => ({ ...x, color: ['#f59e0b', '#fbbf24', '#22d3ee', '#38bdf8', '#34d399', '#64748b'][idx % 6] })), ca.total_works) + '</div>' +
+          '<div class="analytics-card"><div class="analytics-card-head"><h3>Masters ↔ Musical Works Matching</h3><span class="analytics-denom">' + esc(Number(ca.total_recordings || 0).toLocaleString('en-US')) + ' masters</span></div>' + renderBarsHtml((ca.matching_breakdown || []).map((x, idx) => ({ ...x, color: ['#34d399', '#f59e0b', '#f87171'][idx % 3] })), ca.total_recordings) + '</div>' +
+          '<div class="analytics-card"><div class="analytics-card-head"><h3>Top Co-Publishers in Catalog</h3><span class="analytics-denom">Works count</span></div>' + (ca.top_copublishers && ca.top_copublishers.length ? renderBarsHtml(ca.top_copublishers.map((c, idx) => ({ ...c, color: ['#22d3ee', '#38bdf8', '#f59e0b', '#34d399', '#a78bfa', '#64748b'][idx % 6] })), ca.total_works) : '<p class="note">No co-publishers recorded.</p>') + '</div>' +
+          '<div class="analytics-card"><div class="analytics-card-head"><h3>Repertoire &amp; CWR Compliance Health</h3><span class="analytics-denom">' + esc(Number(ca.total_works || 0).toLocaleString('en-US')) + ' works</span></div>' + renderBarsHtml((ca.siae_health || []).map((x, idx) => ({ ...x, color: ['#34d399', '#22d3ee', '#f59e0b', '#f87171'][idx % 4] })), ca.total_works) + '</div>' +
         '</div>';
     }
     sec.innerHTML = secHtml;
@@ -2620,16 +2620,19 @@ async function showOverview() {
     for (const release of data.items) {
       const card = document.createElement('button');
       card.type = 'button';
-      card.className = 'release-card';
+      card.className = 'release-card-h';
       const url = coverUrl(release, true);
       const title = value(release, 'titolo');
       const initSrc = url ? ((url.startsWith('data:') || url.startsWith('blob:')) ? url : (typeof BLANK_ART_SVG !== 'undefined' ? BLANK_ART_SVG : '')) : '';
       card.innerHTML =
         (url
           ? '<img alt="" src="' + esc(initSrc) + '" data-art-src="' + esc(url) + '" data-art-title="' + esc(title) + '">'
-          : '<span class="release-placeholder">♫</span>') +
-        '<strong>' + esc(title) + '</strong>' +
-        '<span>' + esc(value(release, 'formato')) + ' · ' + esc(value(release, 'data_uscita')) + '</span>';
+          : '<span class="release-placeholder-sm">♫</span>') +
+        '<div class="release-card-h-meta">' +
+          '<strong>' + esc(title) + '</strong>' +
+          '<span>' + esc(value(release, 'formato')) + ' · ' + esc(value(release, 'data_uscita')) + '</span>' +
+          '<span class="rc-upc">' + esc(release.upc_ean || release.uscita_id || '—') + '</span>' +
+        '</div>';
       card.onclick = () => {
         resetModalHistory();
         navigate('Catalog', 'Products');
@@ -3164,19 +3167,20 @@ async function renderPlaylistsPanel() {
           '<input type="search" id="plTrackSearch" placeholder="Search catalog recordings by title, artist or ISRC to add…" autocomplete="off">' +
           '<div id="plTrackResults" class="pl-search-results"></div>' +
         '</div>' +
+        '<div class="pl-tracks-header" aria-hidden="true"><span>#</span><span>Track</span><span>ISRC</span><span>Duration</span><span>Preview</span><span style="text-align:right">Order</span></div>' +
         '<div class="pl-tracks-list">' +
           (trks.length
             ? trks.map((t, idx) =>
                 '<div class="pl-track-row" data-rid="' + esc(t.registrazione_id) + '">' +
-                  '<div class="track-row-left">' +
-                    '<span class="track-pos">' + String(idx + 1).padStart(2, '0') + '</span>' +
+                  '<span class="track-pos">' + String(idx + 1).padStart(2, '0') + '</span>' +
+                  '<div class="pl-track-main">' +
                     '<button type="button" class="inline-play-btn pl-play-btn" data-pl-idx="' + idx + '" title="Play audio">▶</button>' +
-                    '<div><strong>' + esc(t.titolo) + '</strong><div class="muted" style="font-size:12px">' + esc(t.artista_nome || '—') + ' · ' + esc(t.etichetta || '—') + '</div></div>' +
+                    '<div><strong>' + esc(t.titolo) + '</strong><span class="muted" style="font-size:12px">' + esc(t.artista_nome || '—') + ' · ' + esc(t.etichetta || '—') + '</span></div>' +
                   '</div>' +
-                  '<div class="track-row-right">' +
-                    (t.isrc_normalized ? '<span class="pill-code" title="Click to copy">' + esc(t.isrc_normalized) + '</span>' : '') +
-                    '<span class="deck-time">' + esc(formatDuration(t.durata_sec || 0)) + '</span>' +
-                    (t.spotify_id ? '<button type="button" data-spotify-kind="track" data-spotify-id="' + esc(t.spotify_id) + '" data-spotify-title="' + esc((t.artista_nome ? t.artista_nome + ' — ' : '') + t.titolo) + '">▶ Spotify</button>' : '') +
+                  '<div>' + (t.isrc_normalized ? '<span class="pill-code" title="Click to copy">' + esc(t.isrc_normalized) + '</span>' : '—') + '</div>' +
+                  '<span class="deck-time">' + esc(formatDuration(t.durata_sec || 0)) + '</span>' +
+                  '<div>' + (t.spotify_id ? '<button type="button" data-spotify-kind="track" data-spotify-id="' + esc(t.spotify_id) + '" data-spotify-title="' + esc((t.artista_nome ? t.artista_nome + ' — ' : '') + t.titolo) + '">▶ Spotify</button>' : '<span class="muted">—</span>') + '</div>' +
+                  '<div class="pl-track-ops">' +
                     '<button type="button" class="icon-chip-btn pl-up-btn" data-idx="' + idx + '"' + (idx === 0 ? ' disabled' : '') + ' title="Move up">↑</button>' +
                     '<button type="button" class="icon-chip-btn pl-dn-btn" data-idx="' + idx + '"' + (idx === trks.length - 1 ? ' disabled' : '') + ' title="Move down">↓</button>' +
                     '<button type="button" class="icon-chip-btn pl-rm-btn" data-rid="' + esc(t.registrazione_id) + '" title="Remove from playlist">×</button>' +
