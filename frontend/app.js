@@ -170,18 +170,15 @@ function initThemeSwitcher() {
         mVid.hidden = false;
         mVid.currentTime = 0;
         mVid.play().catch(() => {});
-        mBtn.querySelector('span:last-child').textContent = 'Show vector mark';
       } else {
         mVid.pause();
         mVid.hidden = true;
         mImg.hidden = false;
-        mBtn.querySelector('span:last-child').textContent = 'Play brand motion';
       }
     };
     mVid.onended = () => {
       mVid.hidden = true;
       mImg.hidden = false;
-      mBtn.querySelector('span:last-child').textContent = 'Play brand motion';
     };
   }
 }

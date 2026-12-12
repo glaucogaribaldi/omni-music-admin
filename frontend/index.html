@@ -66,18 +66,18 @@
     <header class="landing-nav">
       <div class="landing-nav-inner">
         <a class="landing-logo-link" href="#top" onclick="event.preventDefault(); window.scrollTo({top:0,behavior:'smooth'});" aria-label="oma. Home">
-          <img src="assets/brand/OMA_Primary.svg" alt="oma." class="brand-logo-img" height="28">
+          <img src="assets/brand/OMA_Primary.svg" alt="oma." class="brand-logo-img" height="32">
         </a>
         <nav class="landing-links" aria-label="Platform sections">
           <a href="#preview-platform" onclick="event.preventDefault(); document.getElementById('landingPreviewFrame').scrollIntoView({behavior:'smooth'});">Platform</a>
           <a href="#catalogue" onclick="event.preventDefault(); openLoginModal();">Catalogue</a>
           <a href="#rights" onclick="event.preventDefault(); openLoginModal();">Rights</a>
           <a href="#analytics" onclick="event.preventDefault(); openLoginModal();">Analytics</a>
-          <a href="#decoder" onclick="event.preventDefault(); openGuestDecoderFromLanding();">ZAV Decoder</a>
+          <a href="#decoder" onclick="event.preventDefault(); openGuestDecoderFromLanding();">About</a>
         </nav>
         <div class="landing-nav-actions">
           <button type="button" class="primary landing-cta-sm" onclick="openLoginModal()">
-            <span>Sign In</span>
+            <span>Sign in</span>
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
           </button>
         </div>
@@ -85,28 +85,28 @@
     </header>
 
     <section class="landing-hero">
-      <div class="landing-grid-bg" aria-hidden="true"></div>
-      <svg class="landing-thread-bg" viewBox="0 0 1440 640" preserveAspectRatio="none" aria-hidden="true">
+      <svg class="landing-thread-bg" viewBox="0 0 1440 680" preserveAspectRatio="none" aria-hidden="true">
         <defs>
-          <linearGradient id="heroThreadFade" x1="0" y1="0" x2="1" y2="0">
-            <stop offset="0%" stop-color="#FFD600" stop-opacity="1"/>
-            <stop offset="30%" stop-color="#FFD600" stop-opacity="0.95"/>
-            <stop offset="46%" stop-color="#FFD600" stop-opacity="0.14"/>
-            <stop offset="56%" stop-color="#FFD600" stop-opacity="0.14"/>
-            <stop offset="72%" stop-color="#FFD600" stop-opacity="0.95"/>
+          <linearGradient id="heroThreadLeft" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0%" stop-color="#FFD600" stop-opacity="0.95"/>
+            <stop offset="68%" stop-color="#FFD600" stop-opacity="0.72"/>
+            <stop offset="100%" stop-color="#FFD600" stop-opacity="0"/>
+          </linearGradient>
+          <linearGradient id="heroThreadRight" x1="0" y1="1" x2="1" y2="0">
+            <stop offset="0%" stop-color="#FFD600" stop-opacity="0"/>
+            <stop offset="32%" stop-color="#FFD600" stop-opacity="0.78"/>
             <stop offset="100%" stop-color="#FFD600" stop-opacity="1"/>
           </linearGradient>
         </defs>
-        <path d="M-60 590 Q 320 220 720 385 T 1500 75" fill="none" stroke="url(#heroThreadFade)" stroke-width="4" stroke-linecap="round"/>
+        <path d="M-40 650 Q 170 430 430 390" fill="none" stroke="url(#heroThreadLeft)" stroke-width="4" stroke-linecap="round"/>
+        <path d="M980 285 Q 1190 225 1480 120" fill="none" stroke="url(#heroThreadRight)" stroke-width="4" stroke-linecap="round"/>
       </svg>
 
       <div class="landing-hero-inner">
         <div class="landing-mark-wrap">
-          <img src="assets/brand/OMA_Primary.svg" alt="oma. logo" class="landing-hero-logo" id="landingStaticLogo">
-          <video id="landingMotionVideo" class="landing-hero-video" src="assets/brand/OMA_filo_giallo_720p.mp4" muted playsinline preload="metadata" hidden></video>
-          <button type="button" id="landingMotionToggle" class="landing-motion-pill" title="Play official yellow-thread brand motion">
-            <span class="yellow-thread-dot" aria-hidden="true"></span>
-            <span>Play brand motion</span>
+          <button type="button" id="landingMotionToggle" class="landing-logo-trigger" title="Click to play official yellow-thread brand motion" aria-label="oma. logo — click to play brand motion">
+            <img src="assets/brand/OMA_Primary.svg" alt="oma." class="landing-hero-logo" id="landingStaticLogo">
+            <video id="landingMotionVideo" class="landing-hero-video" src="assets/brand/OMA_filo_giallo_720p.mp4" muted playsinline preload="metadata" hidden></video>
           </button>
         </div>
 
@@ -115,36 +115,41 @@
 
         <div class="landing-ctas">
           <button type="button" class="primary landing-btn-lg" onclick="openLoginModal()">
-            <span>Sign In to Workspace</span>
+            <span>Sign in to workspace</span>
             <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14m-6-6 6 6-6 6"/></svg>
           </button>
           <button type="button" class="landing-btn-secondary" onclick="openGuestDecoderFromLanding()">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#235CFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 4 13 8-13 8Z"/></svg>
-            <span>Verify ZAV Package</span>
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#334155" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 4 13 8-13 8Z"/></svg>
+            <span>See the platform</span>
           </button>
         </div>
 
-        <!-- Elevated Interactive Platform Preview Frame (Matches Homepage_mockup.png) -->
+        <!-- Elevated Interactive Platform Preview Frame (Pixel-Faithful to Homepage_mockup.png) -->
         <div id="landingPreviewFrame" class="landing-app-frame">
           <aside class="lf-sidebar" aria-hidden="true">
             <div class="lf-logo">
-              <img src="assets/brand/OMA_Primary.svg" alt="" height="22">
+              <img src="assets/brand/OMA_Primary.svg" alt="" height="24">
             </div>
             <div class="lf-nav">
               <button type="button" class="lf-nav-item is-active" onclick="openLoginModal()">
-                <img src="assets/brand/icons/home.svg" alt="" width="17" height="17"><span>Dashboard</span>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3Z"/></svg>
+                <span>Dashboard</span>
               </button>
               <button type="button" class="lf-nav-item" onclick="openLoginModal()">
-                <img src="assets/brand/icons/catalogue.svg" alt="" width="17" height="17"><span>Catalogue</span>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg>
+                <span>Catalogue</span>
               </button>
               <button type="button" class="lf-nav-item" onclick="openLoginModal()">
-                <img src="assets/brand/icons/rights.svg" alt="" width="17" height="17"><span>Rights</span>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15 9a4 4 0 1 0 0 6"/></svg>
+                <span>Rights</span>
               </button>
               <button type="button" class="lf-nav-item" onclick="openLoginModal()">
-                <img src="assets/brand/icons/royalties.svg" alt="" width="17" height="17"><span>Royalties</span>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19v-6M12 19V5M19 19v-9"/></svg>
+                <span>Royalties</span>
               </button>
               <button type="button" class="lf-nav-item" onclick="openLoginModal()">
-                <img src="assets/brand/icons/analytics.svg" alt="" width="17" height="17"><span>Analytics</span>
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>
+                <span>Analytics</span>
               </button>
             </div>
           </aside>
@@ -153,6 +158,7 @@
             <div class="lf-head">
               <h2>Dashboard</h2>
               <button type="button" class="lf-date-pill" onclick="openLoginModal()">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#475467" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
                 <span>Last 12 months</span>
                 <span aria-hidden="true">⌄</span>
               </button>
@@ -160,63 +166,65 @@
 
             <div class="lf-kpis">
               <div class="lf-kpi">
-                <div class="lf-kpi-top"><span>Tracks</span><img src="assets/brand/icons/catalogue.svg" alt="" width="18" height="18"></div>
+                <div class="lf-kpi-top">
+                  <span>Tracks</span>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#235CFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg>
+                </div>
                 <strong>1,083</strong>
-                <span class="lf-kpi-meta">ISRC master archive</span>
               </div>
               <div class="lf-kpi">
-                <div class="lf-kpi-top"><span>Works</span><img src="assets/brand/icons/rights.svg" alt="" width="18" height="18"></div>
+                <div class="lf-kpi-top">
+                  <span>Assets</span>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#235CFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9a4 4 0 1 0 0 6"/></svg>
+                </div>
                 <strong>1,059</strong>
-                <span class="lf-kpi-meta">100% CWR balanced</span>
               </div>
               <div class="lf-kpi">
-                <div class="lf-kpi-top"><span>Releases</span><img src="assets/brand/icons/royalties.svg" alt="" width="18" height="18"></div>
+                <div class="lf-kpi-top">
+                  <span>Releases</span>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#235CFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19v-6M12 19V5M19 19v-9"/></svg>
+                </div>
                 <strong>394</strong>
-                <span class="lf-kpi-meta">DDEX ERN 4.3.2 ready</span>
               </div>
               <div class="lf-kpi">
-                <div class="lf-kpi-top"><span>Streams</span><img src="assets/brand/icons/play.svg" alt="" width="18" height="18"></div>
+                <div class="lf-kpi-top">
+                  <span>DSP links</span>
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#235CFF" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m8 4 13 8-13 8Z"/></svg>
+                </div>
                 <strong>1,435</strong>
-                <span class="lf-kpi-meta">Verified DSP links</span>
               </div>
             </div>
 
             <div class="lf-split">
-              <div class="lf-card">
-                <div class="lf-card-head"><h3>Royalties &amp; Settlements</h3><span class="lf-mono-tag">Cent-exact ledger</span></div>
-                <svg class="lf-chart" viewBox="0 0 460 150" preserveAspectRatio="none" aria-hidden="true">
+              <div class="lf-card lf-chart-card">
+                <div class="lf-card-head"><h3>Royalties</h3></div>
+                <svg class="lf-chart" viewBox="0 0 520 175" preserveAspectRatio="none" aria-hidden="true">
                   <defs>
                     <linearGradient id="omaAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stop-color="#235CFF" stop-opacity="0.22"/>
+                      <stop offset="0%" stop-color="#235CFF" stop-opacity="0.20"/>
                       <stop offset="100%" stop-color="#235CFF" stop-opacity="0"/>
                     </linearGradient>
                   </defs>
-                  <path d="M0 132 C 55 128, 85 95, 130 104 C 175 112, 205 64, 260 72 C 315 80, 355 40, 405 32 L 460 18 L 460 150 L 0 150 Z" fill="url(#omaAreaGrad)"/>
-                  <path d="M0 132 C 55 128, 85 95, 130 104 C 175 112, 205 64, 260 72 C 315 80, 355 40, 405 32 L 460 18" fill="none" stroke="#235CFF" stroke-width="2.6" stroke-linecap="round"/>
-                  <circle cx="405" cy="32" r="4.5" fill="#FFD600" stroke="#235CFF" stroke-width="2"/>
+                  <path d="M0 156 C 48 152, 76 118, 126 124 C 178 130, 212 72, 266 84 C 320 96, 360 44, 418 46 C 464 48, 492 22, 520 12 L 520 175 L 0 175 Z" fill="url(#omaAreaGrad)"/>
+                  <path d="M0 156 C 48 152, 76 118, 126 124 C 178 130, 212 72, 266 84 C 320 96, 360 44, 418 46 C 464 48, 492 22, 520 12" fill="none" stroke="#235CFF" stroke-width="2.6" stroke-linecap="round"/>
                 </svg>
               </div>
 
               <div class="lf-card">
                 <div class="lf-card-head">
                   <h3>Top catalogue</h3>
-                  <button type="button" class="lf-view-all" onclick="openLoginModal()">Sign in to explore →</button>
+                  <button type="button" class="lf-view-all" onclick="openLoginModal()">View all →</button>
                 </div>
                 <div class="lf-top-list">
                   <div class="lf-track-row">
                     <span class="lf-art lf-art-1" aria-hidden="true"></span>
-                    <div class="lf-track-info"><strong>Catalogue Recordings &amp; Masters</strong><span>ISRC, WAV/FLAC, CWR &amp; playlists</span></div>
-                    <span class="lf-mono-val">1,083</span>
+                    <div class="lf-track-info"><strong>La mareggiata del '66</strong><span>Non voglio che Clara · ISRC verified</span></div>
+                    <span class="lf-val">100%</span>
                   </div>
                   <div class="lf-track-row">
                     <span class="lf-art lf-art-2" aria-hidden="true"></span>
-                    <div class="lf-track-info"><strong>Publishing Splits &amp; Societies</strong><span>PR/MR splits, IPI &amp; .V22 exports</span></div>
-                    <span class="lf-mono-val">5,240</span>
-                  </div>
-                  <div class="lf-track-row">
-                    <span class="lf-art lf-art-3" aria-hidden="true"></span>
-                    <div class="lf-track-info"><strong>Signed ZAV Delivery Packages</strong><span>Ed25519 verified .zav &amp; .zavlight</span></div>
-                    <span class="lf-mono-val">Active</span>
+                    <div class="lf-track-info"><strong>Post Genre I</strong><span>Dischi Sotterranei · 394 releases</span></div>
+                    <span class="lf-val">CWR</span>
                   </div>
                 </div>
               </div>
