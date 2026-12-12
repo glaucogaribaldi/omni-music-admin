@@ -218,26 +218,66 @@ function openGuestDecoderFromLanding() {
 }
 window.openGuestDecoderFromLanding = openGuestDecoderFromLanding;
 
+let sessionExpiredPrompted = false;
+let lastKnownEmail = localStorage.getItem('oma_last_email') || localStorage.getItem('oma_user') || '';
+
+function handleSessionExpired(notice) {
+  const hadToken = Boolean(activeToken);
+  if (currentUser && currentUser !== 'Guest') {
+    lastKnownEmail = currentUser;
+    try { localStorage.setItem('oma_last_email', lastKnownEmail); } catch {}
+  }
+  activeToken = '';
+  currentUser = 'Guest';
+  isGlobalAdmin = false;
+  activeSubject = '';
+  userRepresentations = [];
+  editClient = null;
+  window.OMA_ACTIVE_TOKEN = '';
+  localStorage.removeItem('oma_token');
+  localStorage.removeItem('oma_user');
+  localStorage.removeItem('oma_is_admin');
+  localStorage.removeItem('oma_subject');
+  document.cookie = 'oma_session=; path=/; max-age=0; SameSite=Lax';
+  const subjWrap = $('subjectSelectorWrap');
+  if (subjWrap) subjWrap.hidden = true;
+  const subjSel = $('actingSubject');
+  if (subjSel) subjSel.replaceChildren();
+  const modeEl = $('mode');
+  if (modeEl) modeEl.textContent = 'Sign in required';
+  updateAuthUI();
+  if (hadToken && !sessionExpiredPrompted) {
+    sessionExpiredPrompted = true;
+    if (area && area !== 'Overview') {
+      pendingLandingTarget = { area, tab };
+    }
+    openLoginModal(notice || 'Your session expired. Please sign in again.');
+  }
+}
+
 function updateAuthUI() {
   syncSessionCookie();
+  const isSignedIn = Boolean(activeToken && currentUser !== 'Guest');
   const label = $('userBadgeLabel');
   const role = $('userRoleBadge');
+  const menuBtn = $('userMenu');
+  if (menuBtn) menuBtn.setAttribute('data-auth', isSignedIn ? 'ok' : 'guest');
   if (label && role) {
-    label.textContent = currentUser;
-    role.textContent = isGlobalAdmin ? 'Global Admin' : (currentUser === 'Guest' ? 'Guest' : 'Client Operator');
-    role.setAttribute('data-tone', isGlobalAdmin ? 'warning' : (currentUser === 'Guest' ? 'accent' : 'success'));
+    label.textContent = isSignedIn ? currentUser : 'Sign In';
+    role.textContent = isSignedIn ? (isGlobalAdmin ? 'Global Admin' : 'Client Operator') : 'Guest';
+    role.setAttribute('data-tone', isSignedIn ? (isGlobalAdmin ? 'warning' : 'success') : 'accent');
   }
   updateSessionTelemetryUI();
   syncBrandLandingVisibility();
 }
 
-function openLoginModal() {
+function openLoginModal(notice) {
   const dlg = $('loginDialog');
   if (dlg) {
     const isSignedIn = Boolean(activeToken && currentUser !== 'Guest');
-    $('loginUserId').value = isSignedIn ? currentUser : '';
+    $('loginUserId').value = isSignedIn ? currentUser : (lastKnownEmail && lastKnownEmail !== 'Guest' ? lastKnownEmail : '');
     $('loginPassword').value = '';
-    $('loginOutput').textContent = '';
+    $('loginOutput').textContent = typeof notice === 'string' ? notice : '';
     const signOutBtn = $('signOutBtn');
     if (signOutBtn) {
       signOutBtn.hidden = !isSignedIn;
@@ -248,7 +288,7 @@ function openLoginModal() {
       submitBtn.className = isSignedIn ? '' : 'primary';
     }
     updateSessionTelemetryUI();
-    dlg.showModal();
+    if (!dlg.open) dlg.showModal();
   }
 }
 
@@ -301,9 +341,12 @@ async function performLogin(userId, password) {
     activeToken = data.token;
     currentUser = data.user_id;
     isGlobalAdmin = data.is_global_admin;
+    sessionExpiredPrompted = false;
+    lastKnownEmail = currentUser;
     window.OMA_ACTIVE_TOKEN = activeToken;
     localStorage.setItem('oma_token', activeToken);
     localStorage.setItem('oma_user', currentUser);
+    localStorage.setItem('oma_last_email', currentUser);
     localStorage.setItem('oma_is_admin', String(isGlobalAdmin));
     clearSessionMedia();
     updateAuthUI();
@@ -666,7 +709,12 @@ async function api(path, params) {
   const r = await fetch(url, { headers: getAuthHeaders() });
   if (!r.ok) {
     const err = await r.json().catch(() => ({}));
-    throw Error(err.error || 'Request failed (' + r.status + ')');
+    if (r.status === 401) {
+      handleSessionExpired('Your session expired. Please sign in to load your catalog.');
+    }
+    const e = Error(err.error || 'Request failed (' + r.status + ')');
+    e.status = r.status;
+    throw e;
   }
   return r.json();
 }
@@ -680,7 +728,12 @@ async function apiPostJson(path, payload) {
   });
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {
-    throw Error(data.error || ('Operation failed (' + r.status + ')'));
+    if (r.status === 401) {
+      handleSessionExpired('Your session expired. Please sign in again.');
+    }
+    const e = Error(data.error || ('Operation failed (' + r.status + ')'));
+    e.status = r.status;
+    throw e;
   }
   return data;
 }
@@ -835,9 +888,21 @@ async function load() {
     paint();
   } catch (err) {
     if (ticket === seq) {
-      $('status').textContent = !activeToken && !sample
-        ? 'Sign in required. Click the top-right account badge to authenticate.'
+      const needsAuth = err.status === 401 || (!activeToken && !sample);
+      const msg = needsAuth
+        ? 'Your session has expired or sign-in is required to view ' + tab + '.'
         : ('Could not load ' + tab + ': ' + (err.message || 'Please try again.'));
+      $('rows').innerHTML =
+        '<tr class="table-state-row"><td colspan="' + Math.max(1, skelCols) + '">' +
+          '<div class="table-state-box">' +
+            '<strong>' + (needsAuth ? 'Sign in required' : 'Unable to load ' + esc(tab)) + '</strong>' +
+            '<p>' + esc(msg) + '</p>' +
+            (needsAuth
+              ? '<button type="button" class="primary" onclick="openLoginModal()">Sign In to Workspace →</button>'
+              : '<button type="button" class="primary" onclick="load()">Retry</button>') +
+          '</div>' +
+        '</td></tr>';
+      $('status').textContent = msg;
       $('prev').disabled = $('next').disabled = true;
     }
   }

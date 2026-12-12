@@ -852,8 +852,33 @@ html, body {
   width: 7px;
   height: 7px;
   border-radius: 50%;
-  background: var(--teal);
+  background: var(--muted);
   flex: none;
+}
+.account[data-auth="ok"] .account-dot {
+  background: var(--teal);
+}
+.table-state-row td {
+  padding: 48px 24px !important;
+  text-align: center;
+  white-space: normal !important;
+}
+.table-state-box {
+  max-width: 460px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+}
+.table-state-box strong {
+  font-size: 16px;
+  color: var(--ink);
+}
+.table-state-box p {
+  margin: 0;
+  font-size: 13.5px;
+  color: var(--muted);
 }
 
 /* ==========================================================================
