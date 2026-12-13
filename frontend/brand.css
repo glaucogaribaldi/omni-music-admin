@@ -2570,6 +2570,62 @@ body.drawer-open .bar label:not(.wide) {
 }
 .oma-waveform {
   cursor: pointer;
+  width: 100% !important;
+  min-width: 180px;
+}
+
+/* Full-width Inspector Audio Transport + Compact 88px Artwork Header (Stitch 02) */
+.inspector-body .asset-section {
+  display: grid !important;
+  grid-template-columns: 88px minmax(0, 1fr) !important;
+  gap: 14px 16px !important;
+  align-items: start !important;
+  padding: 16px !important;
+}
+.inspector-body .asset-section .cover-frame {
+  width: 88px !important;
+  height: 88px !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+}
+.inspector-body .asset-section .cover-frame .cover-zoom-hint {
+  font-size: 9.5px !important;
+  padding: 2px 5px !important;
+}
+.inspector-body .asset-section .asset-details-box {
+  display: contents !important;
+}
+.inspector-body .asset-section .asset-details-box > :first-child {
+  grid-column: 2;
+}
+.inspector-body .asset-section .asset-details-box > .asset-meta,
+.inspector-body .asset-section .asset-details-box > div:not(:first-child),
+.inspector-body .asset-section .asset-details-box > .audio-player-box,
+.inspector-body .asset-section .asset-details-box > output {
+  grid-column: 1 / -1 !important;
+}
+.inspector-body .audio-player-box {
+  width: 100% !important;
+  padding: 14px 16px !important;
+  border-radius: 12px !important;
+  background: var(--bg-elevated) !important;
+  border: 1px solid var(--line) !important;
+}
+.inspector-body .studio-deck-controls {
+  display: flex !important;
+  align-items: center !important;
+  gap: 12px !important;
+  margin-top: 10px !important;
+}
+.inspector-body .deck-wave-wrap {
+  flex: 1 !important;
+  min-width: 0 !important;
+}
+
+/* Keep Table Pagination Footer Always Visible Above Bottom of 960px Viewport */
+.grid-sticky {
+  max-height: calc(100dvh - 348px) !important;
+  padding-bottom: 12px !important;
 }
 
 @media (max-width: 1100px) {

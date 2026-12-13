@@ -564,7 +564,8 @@ function renderContextActions(a, t) {
     pill.className = 'ov-date-pill';
     pill.innerHTML =
       '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>' +
-      '<span>Last 12 months</span>';
+      '<span>Last 12 months</span>' +
+      '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
     box.append(pill);
   } else if (a === 'Catalog') {
     if (t === 'Playlists') {
@@ -2739,10 +2740,12 @@ async function showOverview() {
     if (heroSplit) {
       const royaltyTotalEur = (overview.royalty_summary || []).reduce((acc, r) => acc + Number(r.totale || 0), 0);
       const topItems = (topTracks.items || []).slice(0, 4);
+      const recCountStr = Number(overview.metrics.total_recordings || 0).toLocaleString('en-US');
+      const wrkCountStr = Number(overview.metrics.total_works || 0).toLocaleString('en-US');
       heroSplit.innerHTML =
         '<div class="ov-card ov-chart-card">' +
           '<div class="ov-card-head">' +
-            '<div><h3>Royalties &amp; Catalogue Activity</h3><p class="ov-card-sub">' + esc(royaltyTotalEur > 0 ? 'Settled ledger allocations across catalog' : 'Catalogue coverage · 1,083 masters &amp; 1,059 CWR works') + '</p></div>' +
+            '<div><h3>Royalties &amp; Catalogue Activity</h3><p class="ov-card-sub">' + esc(royaltyTotalEur > 0 ? 'Settled ledger allocations across catalog' : ('Catalogue coverage · ' + recCountStr + ' masters & ' + wrkCountStr + ' CWR works')) + '</p></div>' +
             '<div class="ov-chart-total">' + esc(royaltyTotalEur > 0 ? ('€' + royaltyTotalEur.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : (Number(overview.metrics.total_recordings || 0).toLocaleString('en-US') + ' tracks')) + '</div>' +
           '</div>' +
           '<svg class="ov-spline-svg" viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true">' +

@@ -599,7 +599,9 @@ function assetPanel(entity, row, assets = {}, tracklist = []) {
   html += '<div class="cover-frame" id="modalCoverFrame" data-full-url="' + esc(fullUrl || thumbUrl) + '" data-title="' + esc(row.titolo || ownerId) + '" title="Click to open HD Lightbox">';
   if (fullUrl || thumbUrl) {
     const targetArt = fullUrl || thumbUrl;
-    const initArt = (targetArt.startsWith('data:') || targetArt.startsWith('blob:')) ? targetArt : (artBlobCache.get(targetArt) || BLANK_ART_SVG);
+    const initArt = (targetArt.startsWith('data:') || targetArt.startsWith('blob:'))
+      ? targetArt
+      : (artBlobCache.get(targetArt) || (thumbUrl && artBlobCache.get(thumbUrl)) || BLANK_ART_SVG);
     html += '<img alt="Cover artwork" src="' + esc(initArt) + '" data-art-src="' + esc(targetArt) + '" data-art-full="' + esc(targetArt) + '" data-art-title="' + esc(row.titolo || ownerId) + '">';
   } else {
     html += '<img alt="Studio cover placeholder" src="' + esc(demoCover(row.titolo || ownerId, 1)) + '">';
