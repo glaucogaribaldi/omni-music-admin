@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>oma. — Dashboard</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#235CFF",
+            "background-light": "#f5f6f8",
+            "background-dark": "#0f1423",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+        },
+      },
+    }
+  </script>
+<style>
+    :root {
+      --oma-bg: #F7F9FC;
+      --oma-surface: #FFFFFF;
+      --oma-border: #DFE5EF;
+      --oma-ink: #101828;
+      --oma-muted: #475467;
+      --oma-blue: #235CFF;
+      --oma-action: #1746D1;
+      --oma-pill: #E8EEFF;
+      --oma-yellow: #FFD600;
+    }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--oma-bg);
+      color: var(--oma-ink);
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-code {
+      font-family: 'IBM Plex Mono', monospace;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 20;
+      font-size: 20px;
+      line-height: 1;
+    }
+    .oma-card {
+      background-color: var(--oma-surface);
+      border: 1px solid var(--oma-border);
+      border-radius: 16px;
+    }
+    .oma-control {
+      background-color: var(--oma-surface);
+      border: 1px solid var(--oma-border);
+      border-radius: 8px;
+    }
+    .oma-sidebar {
+      width: 232px;
+      background-color: var(--oma-surface);
+      border-right: 1px solid var(--oma-border);
+    }
+    .oma-nav-active {
+      background-color: var(--oma-pill);
+      color: var(--oma-blue);
+    }
+    .oma-nav-inactive {
+      color: var(--oma-muted);
+    }
+    .oma-nav-inactive:hover {
+      background-color: var(--oma-bg);
+      color: var(--oma-ink);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex">
+<!-- Left Sidebar (232px wide, pure #FFFFFF, 1px #DFE5EF right border) -->
+<aside class="oma-sidebar fixed left-0 top-0 h-screen flex flex-col p-4 z-30 hidden md:flex">
+<!-- Brand Wordmark: ONLY hollow blue 'oma.' with yellow #FFD600 horizontal thread -->
+<div class="px-3 pt-2 pb-6">
+<a aria-label="oma. home" class="inline-flex items-center relative select-none" href="#">
+<svg fill="none" height="28" viewbox="0 0 68 28" width="68" xmlns="http://www.w3.org/2000/svg">
+<text fill="none" font-family="Inter, sans-serif" font-size="25" font-weight="800" letter-spacing="-0.04em" stroke="#235CFF" stroke-width="1.6" x="0" y="22">oma.</text>
+<line stroke="#FFD600" stroke-linecap="round" stroke-width="2" x1="2" x2="54" y1="15.5" y2="15.5"></line>
+</svg>
+</a>
+</div>
+<!-- Navigation Items: 40px-tall, 6px vertical gap -->
+<nav aria-label="Main navigation" class="flex flex-col gap-[6px]">
+<a class="oma-nav-active h-10 px-3 rounded-lg flex items-center gap-3 font-semibold text-sm transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-primary">dashboard</span>
+<span>Dashboard</span>
+</a>
+<a class="oma-nav-inactive h-10 px-3 rounded-lg flex items-center gap-3 font-medium text-sm transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">library_music</span>
+<span>Catalogue</span>
+</a>
+<a class="oma-nav-inactive h-10 px-3 rounded-lg flex items-center gap-3 font-medium text-sm transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">publish</span>
+<span>Publishing</span>
+</a>
+<a class="oma-nav-inactive h-10 px-3 rounded-lg flex items-center gap-3 font-medium text-sm transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">inventory_2</span>
+<span>ZAV Packages</span>
+</a>
+<a class="oma-nav-inactive h-10 px-3 rounded-lg flex items-center gap-3 font-medium text-sm transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">description</span>
+<span>Agreements</span>
+</a>
+<a class="oma-nav-inactive h-10 px-3 rounded-lg flex items-center gap-3 font-medium text-sm transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">gavel</span>
+<span>Disputes</span>
+</a>
+<a class="oma-nav-inactive h-10 px-3 rounded-lg flex items-center gap-3 font-medium text-sm transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">payments</span>
+<span>Royalties</span>
+</a>
+<a class="oma-nav-inactive h-10 px-3 rounded-lg flex items-center gap-3 font-medium text-sm transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span>Operations</span>
+</a>
+</nav>
+</aside>
+<!-- Main Canvas (#F7F9FC) -->
+<main class="flex-1 md:ml-[232px] min-h-screen px-6 py-7 lg:px-10 lg:py-8">
+<div class="max-w-[1280px] mx-auto space-y-6">
+<!-- Clean Top Utility Row inside #F7F9FC -->
+<header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+<h1 class="text-[30px] leading-[36px] font-bold tracking-[-0.02em] text-[#101828]">
+          Dashboard
+        </h1>
+<div class="flex flex-wrap items-center gap-3">
+<!-- Compact Search Trigger (Cmd+K) -->
+<button class="oma-control h-9 px-3 flex items-center gap-2.5 text-sm text-[#475467] hover:border-[#235CFF] transition-colors" type="button">
+<span class="material-symbols-outlined text-[#475467]" style="font-size: 18px;">search</span>
+<span class="hidden sm:inline text-[#475467]">Search...</span>
+<kbd class="font-mono-code text-[11px] font-medium text-[#475467] bg-[#F7F9FC] border border-[#DFE5EF] rounded px-1.5 py-0.5">Cmd+K</kbd>
+</button>
+<!-- Calendar Dropdown -->
+<button class="oma-control h-9 px-3 flex items-center gap-2 text-sm font-medium text-[#101828] hover:border-[#235CFF] transition-colors" type="button">
+<span class="material-symbols-outlined text-[#475467]" style="font-size: 18px;">calendar_today</span>
+<span>Last 12 months</span>
+<span class="material-symbols-outlined text-[#475467]" style="font-size: 18px;">expand_more</span>
+</button>
+<!-- Subtle Account Chip -->
+<div class="oma-control h-9 pl-3 pr-2 flex items-center gap-2">
+<span class="text-sm font-medium text-[#101828]">giacomo.admin</span>
+<span class="text-[11px] font-semibold text-[#235CFF] bg-[#E8EEFF] px-2 py-0.5 rounded-md">Admin</span>
+</div>
+</div>
+</header>
+<!-- Row 1: 4 Compact KPI Cards -->
+<section aria-label="Key metrics" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+<!-- KPI 1: Tracks -->
+<div class="oma-card p-5 h-[104px] flex flex-col justify-between">
+<div class="flex items-start justify-between">
+<span class="text-sm font-medium text-[#475467]">Tracks</span>
+<svg aria-hidden="true" fill="none" height="24" stroke="#235CFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24" width="24">
+<polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+<polyline points="2 12 12 17 22 12"></polyline>
+<polyline points="2 17 12 22 22 17"></polyline>
+</svg>
+</div>
+<div class="text-[28px] leading-[32px] font-bold tracking-[-0.02em] text-[#101828]">
+            1,083
+          </div>
+</div>
+<!-- KPI 2: Musical works -->
+<div class="oma-card p-5 h-[104px] flex flex-col justify-between">
+<div class="flex items-start justify-between">
+<span class="text-sm font-medium text-[#475467]">Musical works</span>
+<svg aria-hidden="true" fill="none" height="24" stroke="#235CFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24" width="24">
+<circle cx="12" cy="12" r="10"></circle>
+<path d="M14.83 14.83a4 4 0 1 1 0-5.66"></path>
+</svg>
+</div>
+<div class="text-[28px] leading-[32px] font-bold tracking-[-0.02em] text-[#101828]">
+            1,059
+          </div>
+</div>
+<!-- KPI 3: Releases -->
+<div class="oma-card p-5 h-[104px] flex flex-col justify-between">
+<div class="flex items-start justify-between">
+<span class="text-sm font-medium text-[#475467]">Releases</span>
+<svg aria-hidden="true" fill="none" height="24" stroke="#235CFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24" width="24">
+<line x1="18" x2="18" y1="20" y2="10"></line>
+<line x1="12" x2="12" y1="20" y2="4"></line>
+<line x1="6" x2="6" y1="20" y2="14"></line>
+</svg>
+</div>
+<div class="text-[28px] leading-[32px] font-bold tracking-[-0.02em] text-[#101828]">
+            394
+          </div>
+</div>
+<!-- KPI 4: DSP links -->
+<div class="oma-card p-5 h-[104px] flex flex-col justify-between">
+<div class="flex items-start justify-between">
+<span class="text-sm font-medium text-[#475467]">DSP links</span>
+<svg aria-hidden="true" fill="none" height="24" stroke="#235CFF" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.75" viewbox="0 0 24 24" width="24">
+<polygon points="6 4 20 12 6 20 6 4"></polygon>
+</svg>
+</div>
+<div class="text-[28px] leading-[32px] font-bold tracking-[-0.02em] text-[#101828]">
+            1,435
+          </div>
+</div>
+</section>
+<!-- Row 2: 2-Column Split (58% / 42%) -->
+<section class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+<!-- Left Card (58% -> 7 cols on 12-col grid): Royalties & Catalogue Activity -->
+<div class="oma-card lg:col-span-7 flex flex-col justify-between overflow-hidden">
+<div class="p-6 pb-2 flex items-center justify-between">
+<div>
+<h2 class="text-base font-semibold text-[#101828]">Royalties &amp; Catalogue Activity</h2>
+<p class="text-xs text-[#475467] mt-0.5">Monthly ingested streams &amp; royalty statements</p>
+</div>
+<div class="text-right">
+<span class="text-lg font-bold text-[#101828] tracking-[-0.02em]">€148,920</span>
+</div>
+</div>
+<!-- Edge-to-edge bottom bezier area spline chart -->
+<div class="relative w-full h-[240px] mt-2">
+<svg class="w-full h-full block" preserveaspectratio="none" viewbox="0 0 640 220">
+<defs>
+<lineargradient id="omaAreaGrad" x1="0" x2="0" y1="0" y2="1">
+<stop offset="0%" stop-color="#235CFF" stop-opacity="0.22"></stop>
+<stop offset="100%" stop-color="#235CFF" stop-opacity="0.0"></stop>
+</lineargradient>
+</defs>
+<!-- Subtle horizontal grid lines -->
+<line stroke="#DFE5EF" stroke-dasharray="3 3" stroke-width="1" x1="0" x2="640" y1="55" y2="55"></line>
+<line stroke="#DFE5EF" stroke-dasharray="3 3" stroke-width="1" x1="0" x2="640" y1="115" y2="115"></line>
+<line stroke="#DFE5EF" stroke-dasharray="3 3" stroke-width="1" x1="0" x2="640" y1="175" y2="175"></line>
+<!-- Area fill -->
+<path d="M0,185 C55,178 95,142 150,148 C205,154 245,98 305,104 C365,110 410,64 470,74 C530,84 575,38 640,30 L640,220 L0,220 Z" fill="url(#omaAreaGrad)"></path>
+<!-- Electric Blue Bezier Spline -->
+<path d="M0,185 C55,178 95,142 150,148 C205,154 245,98 305,104 C365,110 410,64 470,74 C530,84 575,38 640,30" fill="none" stroke="#235CFF" stroke-linecap="round" stroke-width="2.5"></path>
+<!-- Signature Yellow #FFD600 highlight node on latest point -->
+<circle cx="628" cy="32" fill="#FFD600" fill-opacity="0.35" r="7"></circle>
+<circle cx="628" cy="32" fill="#FFD600" r="4.5" stroke="#235CFF" stroke-width="2"></circle>
+</svg>
+</div>
+</div>
+<!-- Right Card (42% -> 5 cols on 12-col grid): Top catalogue -->
+<div class="oma-card lg:col-span-5 p-6 flex flex-col">
+<div class="flex items-center justify-between mb-5">
+<h2 class="text-base font-semibold text-[#101828]">Top catalogue</h2>
+<a class="text-sm font-medium text-[#235CFF] hover:text-[#1746D1] transition-colors" href="#">
+              View all →
+            </a>
+</div>
+<div class="flex flex-col divide-y divide-[#DFE5EF]">
+<!-- Track 1 -->
+<div class="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<img class="w-[42px] h-[42px] rounded-lg object-cover border border-[#DFE5EF] shrink-0" data-alt="Minimalist European indie album cover art for La mareggiata del 66, featuring deep cobalt blue ocean waves rendered in clean geometric vector lines against a crisp pure white background, accented with a subtle warm yellow sun disc, high-key studio lighting, modern editorial graphic design." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB7Qkfp7h84OlFPTHpTaI20CXSr1YJmGnAcgntvSMVfpZ0OzP4DBlSJBdT7GU7iww4OEc53LdU8b3EHibz6gJAIJ_VmnNE119TRTN0S1_I7x6WjOPB8eXC93JVQ17vfWKtMjh4Q80J5OXMw4Lqo6AxAFqJOy5pheJ7EajWe3zGoDPu5x5Eg8DjC6ZIcEjgDen7SUrV8dxJL_biCxCCMGucX3t7qrSb_ZLx_H3kH_I_iXFcI06atPUxLElkgzz46LvA"/>
+<div class="min-w-0">
+<p class="text-sm font-semibold text-[#101828] truncate">La mareggiata del 66</p>
+<p class="text-xs text-[#475467] truncate">
+                    Dischi Sotterranei · <span class="font-mono-code">ITB002400166</span>
+</p>
+</div>
+</div>
+<div class="text-right shrink-0">
+<span class="text-sm font-bold text-[#101828] font-mono-code">2:58</span>
+</div>
+</div>
+<!-- Track 2 -->
+<div class="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<img class="w-[42px] h-[42px] rounded-lg object-cover border border-[#DFE5EF] shrink-0" data-alt="Abstract contemporary electronic music album artwork with crisp architectural grid lines in electric blue and slate grey on a pure white matte paper texture, minimalist European B2B aesthetic, clean geometric composition, soft diffused studio lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAXVXCc0POWlMa1fXlD8J9cq-KTg_YNGiKZjE3rnd1u_k9tUWhGmenkFbdUcgM1WDrEYcIC8U_rAbqKkBJh3WoWNphQSwpTftoVfSQyocM6VJatM18EmALnF1aORHdhA7NeXQEUiJVdITORPIeMKFagBusqJtLmfsKAYSKvNw3skGdmg6b7HYloS7KmWGPJj7DhCEyfSfFiEId6AVGTQvgi7dAcRhNBOJhT1OMW53v8ox0z_gjjW4xPgi_X47j6sjE"/>
+<div class="min-w-0">
+<p class="text-sm font-semibold text-[#101828] truncate">Notturno Milanese</p>
+<p class="text-xs text-[#475467] truncate">
+                    Collettivo Nord · <span class="font-mono-code">ITB002400219</span>
+</p>
+</div>
+</div>
+<div class="text-right shrink-0">
+<span class="text-sm font-bold text-[#101828] font-mono-code">3:42</span>
+</div>
+</div>
+<!-- Track 3 -->
+<div class="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<img class="w-[42px] h-[42px] rounded-lg object-cover border border-[#DFE5EF] shrink-0" data-alt="Modernist Swiss-style typography and geometric vinyl sleeve design featuring overlapping translucent cobalt blue circles and a single sharp yellow horizontal line on an off-white background, clean minimalist aesthetic, high-contrast studio photography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA70ojqvxfM1McgGnH6vSjrUQCfMdNS05EAuuYLJEHq6zmLISsnuiiALVrFFhi42Hyi_U9HnOhGUbvLvVikG2vd6G9d0qs7CYiFb5DjwoM6Nyf0u4J7F24qICqZkT5SWuMwAs3drkRQoV174oMnAALoUcrmEIX6QpeJdCFP8FojS_QLtRs6hiPRxzRs5TGJZ2au1w96N9y3-5v5a0EdxTZFEcdVmDMUv8tJs9ZYTDhQKRSKEzmMKfMTO9sPIv_RQLk"/>
+<div class="min-w-0">
+<p class="text-sm font-semibold text-[#101828] truncate">Vetro &amp; Cemento</p>
+<p class="text-xs text-[#475467] truncate">
+                    Archivio Sonoro · <span class="font-mono-code">ITB002400304</span>
+</p>
+</div>
+</div>
+<div class="text-right shrink-0">
+<span class="text-sm font-bold text-[#101828] font-mono-code">4:11</span>
+</div>
+</div>
+<!-- Track 4 -->
+<div class="py-3 first:pt-0 last:pb-0 flex items-center justify-between gap-3">
+<div class="flex items-center gap-3 min-w-0">
+<img class="w-[42px] h-[42px] rounded-lg object-cover border border-[#DFE5EF] shrink-0" data-alt="Minimalist ambient music cover art showing a serene architectural concrete staircase bathed in bright daylight with deep blue shadows and a clean white border, European contemporary art gallery mood, sharp focus." src="https://lh3.googleusercontent.com/aida-public/AB6AXuDOYhf9fMLiYcvCUUFmot974NgYH6GXCfruuhtfBjC2F8TMorFCrpKrQi8a1zUgmbu4XEWkuFoRJqs6bNRUPHxhAdgyz7ce3hjR6namsRAOMEuIYG7RYG8ds09YaAkfl3QqUUBs833Nw3vm1VVOGv4dwkIO5005Hmau5ROPV29YDecIUGqvJ8PF3nk4WtiVB5qVFwp1JZJGMuXlXvxmW5qCCHx996ANvbh7EdVkkHXd5UuBG8fMFPE52xzFs_ANsTA"/>
+<div class="min-w-0">
+<p class="text-sm font-semibold text-[#101828] truncate">Frequenza Alpina</p>
+<p class="text-xs text-[#475467] truncate">
+                    Studio Brenta · <span class="font-mono-code">ITB002400412</span>
+</p>
+</div>
+</div>
+<div class="text-right shrink-0">
+<span class="text-sm font-bold text-[#101828] font-mono-code">3:15</span>
+</div>
+</div>
+</div>
+</div>
+</section>
+</div>
+</main>
+</body></html>

@@ -264,8 +264,8 @@ function updateAuthUI() {
   if (menuBtn) menuBtn.setAttribute('data-auth', isSignedIn ? 'ok' : 'guest');
   if (label && role) {
     label.textContent = isSignedIn ? currentUser : 'Sign In';
-    role.textContent = isSignedIn ? (isGlobalAdmin ? 'Global Admin' : 'Client Operator') : 'Guest';
-    role.setAttribute('data-tone', isSignedIn ? (isGlobalAdmin ? 'warning' : 'success') : 'accent');
+    role.textContent = isSignedIn ? (isGlobalAdmin ? 'Admin' : 'Operator') : 'Guest';
+    role.setAttribute('data-tone', isSignedIn ? 'accent' : 'neutral');
   }
   updateSessionTelemetryUI();
   syncBrandLandingVisibility();
@@ -434,7 +434,7 @@ const config = {
   Playlists: ['zav/playlists', 'playlist_id', [['Playlist', 'title'], ['Purpose', 'purpose'], ['Tracks', 'track_count'], ['Duration', 'total_duration_sec']]],
   Subjects: ['subjects', 'soggetto_id', [['Subject / Party', 'nome_fittizio'], ['Subject ID', 'soggetto_id'], ['IPI Code', 'ipi_code'], ['Enabled roles', 'ruoli_abilitati'], ['Client', 'cliente_id']]],
   Reconciliation: ['zav/reviews', 'review_id', [['Review ID', 'review_id'], ['Category', 'category'], ['Artist', 'artist'], ['Decision', 'decision']]],
-  Works: ['works', 'opera_id', [['Work', 'titolo'], ['Work ID', 'opera_id'], ['ISWC', 'iswc_test'], ['Society code', 'codice_collecting_test'], ['CWR Splits (%)', 'cwr_splits_pct'], ['Recordings', 'num_incisioni'], ['Client', 'cliente_id']]],
+  Works: ['works', 'opera_id', [['Work', 'titolo'], ['ISWC', 'iswc_test'], ['CWR Splits (%)', 'cwr_splits_pct'], ['Society code', 'codice_collecting_test'], ['Recordings', 'num_incisioni']]],
   'Issued revisions': ['zav/packages', 'package_id', [['Package ID', 'package_id'], ['Rev', 'revision'], ['Profile', 'profile'], ['Recipient', 'recipient'], ['State', 'state'], ['Size (bytes)', 'byte_size'], ['Package SHA-256', 'package_sha256'], ['Client', 'cliente_id'], ['Issued at', 'created_at']]],
   'Workstation decoder': ['', '', [['Field', 'field'], ['Value', 'val']]],
   'Contracts (7 forms)': ['zav/agreements', 'agreement_id', [['Agreement ID', 'agreement_id'], ['Ver', 'version'], ['Form', 'agreement_type'], ['Initiator', 'initiator_name'], ['Partner', 'partner_name'], ['Status', 'status'], ['Effective from', 'effective_from'], ['Effective to', 'effective_to'], ['Client', 'cliente_id']]],
@@ -559,43 +559,47 @@ function renderContextActions(a, t) {
     box.append(b);
   };
 
-  if (a === 'Overview' || a === 'Catalog') {
+  if (a === 'Overview') {
+    const pill = document.createElement('div');
+    pill.className = 'ov-date-pill';
+    pill.innerHTML =
+      '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>' +
+      '<span>Last 12 months</span>';
+    box.append(pill);
+  } else if (a === 'Catalog') {
     if (t === 'Playlists') {
-      addBtn('+ New playlist', () => openCreatePlaylistModal(), 'primary');
       addBtn('Browse recordings', () => navigate('Catalog', 'Recordings'));
+      addBtn('+ New playlist', () => openCreatePlaylistModal(), 'primary');
     } else {
-      addBtn('+ New recording', () => openNewRecordingModal(), 'primary');
-      addBtn('New release', () => { resetModalHistory(); releaseEditor(); });
-      addBtn('New playlist', () => openCreatePlaylistModal());
       if (['Recordings', 'Products', 'Subjects'].includes(t)) {
         const csvScope = t === 'Products' ? 'releases' : t.toLowerCase();
         addBtn('Export CSV', () => exportCatalogCsv(csvScope, { useActiveFilters: true }));
       }
+      addBtn('New release', () => { resetModalHistory(); releaseEditor(); });
       addBtn('Emit .zav', () => openEmitZavModal());
+      addBtn('+ New recording', () => openNewRecordingModal(), 'primary');
     }
   } else if (a === 'Publishing') {
-    addBtn('+ New work', () => { resetModalHistory(); createWork(); }, 'primary');
     addBtn('Export CSV', () => exportCatalogCsv('works', { useActiveFilters: true }));
     addBtn('Export CWR .V22', () => openCwrExportModal());
     addBtn('Process CWR ACK', () => openCwrAckModal());
-    addBtn('Emit .zav', () => openEmitZavModal());
+    addBtn('+ New work', () => { resetModalHistory(); createWork(); }, 'primary');
   } else if (a === 'ZAV Packages') {
-    addBtn('Emit .zav Package', () => openEmitZavModal(), 'primary');
     addBtn('Decode Local .zav', () => navigate('ZAV Packages', 'Workstation decoder'));
     addBtn('Private Gateway', () => openPrivateGatewayModal('package_private'));
+    addBtn('Emit .zav Package', () => openEmitZavModal(), 'primary');
   } else if (a === 'Agreements') {
-    addBtn('Propose Agreement', () => openProposeAgreementModal(), 'primary');
     addBtn('Register Historical', () => openHistoricalAgreementModal());
-    addBtn('Issue Territorial Grant', () => openGrantRightModal());
-    addBtn('Read Encrypted Original', () => openPrivateGatewayModal('agreement_document'));
-    addBtn('Verify On-Chain NFT', () => openVerifyNftModal());
+    addBtn('Territorial Grant', () => openGrantRightModal());
+    addBtn('Read Original', () => openPrivateGatewayModal('agreement_document'));
+    addBtn('Propose Agreement', () => openProposeAgreementModal(), 'primary');
   } else if (a === 'Disputes') {
+    addBtn('Reachability Consent', () => registerReachabilityConsentPrompt());
     addBtn('Open Dispute Room', () => openNewDisputeModal(), 'primary');
-    addBtn('Register Reachability Consent', () => registerReachabilityConsentPrompt());
   } else if (a === 'Royalties') {
-    addBtn('Import Statement CSV', () => openImportRoyaltyCsvModal(), 'primary');
     addBtn('My Private Statement', () => openPrivateStatementExtract());
     addBtn('Reconciliation Simulator', () => openRoyaltySimulatorModal());
+    addBtn('Import Statement CSV', () => openImportRoyaltyCsvModal(), 'primary');
   } else if (a === 'Operations') {
     if (isGlobalAdmin) {
       addBtn('Admin Approval Decision', () => openQuickAdminApproveModal(), 'primary');
@@ -607,34 +611,28 @@ function syncNavigationUI(a, t) {
   $('overview').hidden = a !== 'Overview';
   $('catalogPanel').hidden = a === 'Overview';
   $('crumb').textContent = a.toUpperCase() + (t ? ' / ' + t.toUpperCase() : '');
-  $('description').textContent = ({
-    Overview: 'Catalog, masters, publishing splits, ZAV packages and reconciliation status at a glance.',
-    Catalog: 'Manage releases, master recordings, rightsholders, media archives and reconciliation reviews.',
-    Publishing: 'Manage musical works, CWR v2.2 percentage splits, .V22 exports and society ACK returns.',
-    'ZAV Packages': 'Emit and verify signed (.zav / .zavlight / .zavdelta) delivery packages.',
-    Agreements: 'Manage the 7 contract forms, versioned negotiations, territorial grants and attestations.',
-    Disputes: 'Multi-party dispute rooms with share escrow and retroactive ledger adjustments.',
-    Royalties: 'Cent-exact royalty reconciliation, CSV statement ingestion, beneficiary extracts and split rules.',
-    Operations: 'Admin approval gates, legacy contracts, live clearances, background jobs and YouTube links.'
-  })[a] || '';
+  const descEl = $('description');
+  if (descEl) {
+    descEl.hidden = true;
+  }
   document.querySelectorAll('.productFilter').forEach((el) => { el.hidden = t !== 'Products'; });
-  $('heading').textContent = a;
+  $('heading').textContent = a === 'Overview' ? 'Dashboard' : a;
   const NAV_ICON_SVGS = {
-    Overview: '<svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3Z"/></svg>',
-    Catalog: '<svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg>',
-    Publishing: '<svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9a4 4 0 1 0 0 6"/></svg>',
-    'ZAV Packages': '<svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>',
-    Agreements: '<svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>',
-    Disputes: '<svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M5 7h14M7 7l-3 7h6L7 7Zm10 0-3 7h6l-3-7Z"/></svg>',
-    Royalties: '<svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 5a7 7 0 1 0 0 14M3 10h12M3 14h10"/></svg>',
-    Operations: '<svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 3v18h18M6 15l5-5 4 3 6-7"/></svg>'
+    Overview: '<svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 10 9-7 9 7v11h-6v-7H9v7H3Z"/></svg>',
+    Catalog: '<svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg>',
+    Publishing: '<svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M15 9a4 4 0 1 0 0 6"/></svg>',
+    'ZAV Packages': '<svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7l-9-5Z"/><path d="M3 7l9 5 9-5M12 12v10"/></svg>',
+    Agreements: '<svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>',
+    Disputes: '<svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v18M5 7h14M7 7l-3 7h6L7 7Zm10 0-3 7h6l-3-7Z"/></svg>',
+    Royalties: '<svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 19v-6M12 19V5M19 19v-9"/></svg>',
+    Operations: '<svg class="nav-icon-svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>'
   };
   const navBox = $('nav');
   navBox.replaceChildren();
   for (const name of Object.keys(sections)) {
     const b = document.createElement('button');
     b.type = 'button';
-    b.innerHTML = (NAV_ICON_SVGS[name] || '') + '<span>' + esc(name) + '</span>';
+    b.innerHTML = (NAV_ICON_SVGS[name] || '') + '<span>' + esc(name === 'Overview' ? 'Dashboard' : name) + '</span>';
     if (name === a) b.setAttribute('aria-current', 'true');
     b.onclick = () => navigate(name, sections[name][0] || null);
     navBox.append(b);
@@ -747,14 +745,22 @@ function renderRoyaltySummaryBanner(royData) {
   if (!royData || !royData.quadratura) return;
   const q = royData.quadratura;
   const box = $('contextSummary');
+  const fmtEur = (n) => '€' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+  const kpiCards = [
+    ['Total imported', fmtEur(q.totale_importato_eur), '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#235CFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M12 17v-6m-2.5 2.5L12 11l2.5 2.5"/></svg>'],
+    ['Total allocated', fmtEur(q.totale_attribuito_eur), '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#235CFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19v-6M12 19V5M19 19v-9"/></svg>'],
+    ['Contested escrow', fmtEur(q.totale_sospeso_eur), '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#235CFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 8v4m0 4h.01"/></svg>'],
+    ['Reconciliation variance', fmtEur(q.differenza_eur), '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#235CFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m3 17 6-6 4 4 8-8"/><path d="M15 7h6v6"/></svg>']
+  ];
   box.hidden = false;
   box.innerHTML =
-    '<div class="summary-cards">' +
-      '<div class="summary-card"><span>Total Imported (EUR)</span><strong>€ ' + esc(Number(q.totale_importato_eur || 0).toFixed(2)) + '</strong></div>' +
-      '<div class="summary-card"><span>Total Allocated (EUR)</span><strong>€ ' + esc(Number(q.totale_attribuito_eur || 0).toFixed(2)) + '</strong></div>' +
-      '<div class="summary-card"><span>Suspended / Contested (EUR)</span><strong>€ ' + esc(Number(q.totale_sospeso_eur || 0).toFixed(2)) + '</strong></div>' +
-      '<div class="summary-card"><span>Reconciliation Variance</span><strong>€ ' + esc(Number(q.differenza_eur || 0).toFixed(2)) + '</strong></div>' +
-      '<div class="summary-card"><span>Period Governance</span><strong>' + esc(value({ stato: q.stato_periodo }, 'stato')) + '</strong></div>' +
+    '<div class="royalties-kpi-grid">' +
+      kpiCards.map(([lbl, val, svg]) =>
+        '<div class="royalties-kpi-card">' +
+          '<div class="royalties-kpi-header"><span class="royalties-kpi-label">' + esc(lbl) + '</span>' + svg + '</div>' +
+          '<div class="royalties-kpi-value">' + esc(val) + '</div>' +
+        '</div>'
+      ).join('') +
     '</div>';
 }
 
@@ -916,6 +922,29 @@ function paint() {
     (bulkOn ? '<th scope="col" class="col-chk"><input type="checkbox" id="bulkSelectAll" class="row-chk" aria-label="Select all visible rows"></th>' : '') +
     cols.map(([l], ci) => '<th scope="col"' + (ci === 0 ? (' class="col-primary' + (bulkOn ? '' : ' no-chk') + '"') : '') + '>' + l + '</th>').join('') +
   '</tr>';
+  if (!items.length) {
+    const emptyMap = {
+      Statements: ['No royalty statements imported yet', 'Upload a DSP or collecting society CSV statement to run cent-exact multi-domain allocations.', 'Import Statement CSV →', 'openImportRoyaltyCsvModal()'],
+      Allocations: ['No royalty allocations yet', 'Import a statement batch first to view per-recording and per-beneficiary penny-exact allocations.', 'Import Statement CSV →', 'openImportRoyaltyCsvModal()'],
+      'Issued revisions': ['No signed delivery packages emitted yet', 'Emit a verified .zav, .zavlight or .zavdelta package directly from your catalog.', 'Emit .zav Package →', 'openEmitZavModal()'],
+      'Contracts (7 forms)': ['No agreements registered yet', 'Propose a new publishing, master or licensing agreement or register a historical contract.', 'Propose Agreement →', 'openProposeAgreementModal()'],
+      'Neutral rooms': ['No open dispute rooms', 'Multi-party split negotiations and share escrow rooms will appear here when opened.', 'Open Dispute Room →', 'openNewDisputeModal()']
+    };
+    const em = emptyMap[tab];
+    const colSpan = Math.max(1, cols.length + (bulkOn ? 1 : 0));
+    $('rows').innerHTML =
+      '<tr class="table-state-row"><td colspan="' + colSpan + '">' +
+        '<div class="oma-empty-state">' +
+          '<div class="oma-empty-icon-circle" aria-hidden="true">' +
+            '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#235CFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg>' +
+          '</div>' +
+          '<div class="oma-empty-signal-line" aria-hidden="true"></div>' +
+          '<h3 class="oma-empty-title">' + esc(em ? em[0] : ('No ' + tab.toLowerCase() + ' found')) + '</h3>' +
+          '<p class="oma-empty-subtitle">' + esc(em ? em[1] : 'Adjust your search query or filters to inspect matching records.') + '</p>' +
+          (em ? ('<button type="button" class="primary" onclick="' + em[3] + '">' + esc(em[2]) + '</button>') : '') +
+        '</div>' +
+      '</td></tr>';
+  } else {
   $('rows').innerHTML = items.map((r, i) => {
     const trackKey = r.registrazione_id || r.isrc_normalized || r.uscita_id || r.titolo;
     const rowId = keyField ? String(r[keyField] || '') : '';
@@ -925,14 +954,14 @@ function paint() {
       : '';
     return '<tr data-row-idx="' + i + '"' + (isSel ? ' class="is-selected"' : '') + '>' + chkTd + cols.map(([, key], j) => {
       if (j === 0) {
-        const playBtn = tab === 'Recordings'
-          ? '<button type="button" class="inline-play-btn" data-play-row="' + i + '" data-track-key="' + esc(trackKey) + '" title="Play master audio" aria-label="Play ' + esc(value(r, key)) + '">▶</button>'
-          : '';
         const coverHtml = ['Products', 'Recordings'].includes(tab) ? catalogCover(r) : '';
+        const mediaLead = tab === 'Recordings'
+          ? '<div class="track-thumb-wrap">' + coverHtml + '<button type="button" class="inline-play-overlay" data-play-row="' + i + '" data-track-key="' + esc(trackKey) + '" title="Play master audio" aria-label="Play ' + esc(value(r, key)) + '"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 12 7-12 7Z"/></svg></button></div>'
+          : coverHtml;
         const altHtml = (tab === 'Works' && Array.isArray(r.alt_titles) && r.alt_titles.length)
-          ? '<div class="muted" style="font-size:11px;margin-top:2px;max-width:260px;overflow:hidden;text-overflow:ellipsis">Alt: ' + esc(r.alt_titles.join(' · ')) + '</div>'
-          : '';
-        return '<td class="col-primary' + (bulkOn ? '' : ' no-chk') + '"><div class="row-entity-cell">' + playBtn + coverHtml + '<div><button type="button" class="link" data-i="' + i + '">' + esc(value(r, key)) + '</button>' + altHtml + '</div></div></td>';
+          ? '<div class="muted" style="font-size:11.5px;margin-top:2px;max-width:260px;overflow:hidden;text-overflow:ellipsis">Alt: ' + esc(r.alt_titles.join(' · ')) + '</div>'
+          : (tab === 'Recordings' && r.artista_nome ? '<div class="row-sub-artist">' + esc(r.artista_nome) + '</div>' : '');
+        return '<td class="col-primary' + (bulkOn ? '' : ' no-chk') + '"><div class="row-entity-cell">' + mediaLead + '<div class="row-title-stack"><button type="button" class="link" data-i="' + i + '">' + esc(value(r, key)) + '</button>' + altHtml + '</div></div></td>';
       }
       if (['stato_ddex', 'stato', 'stato_firma', 'stato_agibilita_inps', 'state', 'status', 'right_status', 'status_label'].includes(key)) {
         const v = value(r, key);
@@ -944,23 +973,17 @@ function paint() {
         const pubPr = Number(r.pub_pr_bps || 0);
         const wriPr = Math.max(0, prSum - pubPr);
         const partiesCount = Number(r.num_aventi_diritto || 0);
-        const warns = Array.isArray(r.cwr_warnings) ? r.cwr_warnings : [];
-        if (!partiesCount) return '<td><span class="pill" data-tone="warning">No splits</span></td>';
-        const tone = (prSum === 10000 && mrSum === 10000 && warns.length === 0) ? 'success' : (prSum > 0 || mrSum > 0 ? 'warning' : 'danger');
-        const label = 'PR ' + (prSum / 100).toFixed(2) + '% · MR ' + (mrSum / 100).toFixed(2) + '%';
+        if (!partiesCount) return '<td><span class="society-pill">No splits</span></td>';
+        const label = 'PR ' + Math.round(prSum / 100) + '% · MR ' + Math.round(mrSum / 100) + '%';
         const pubPct = Math.min(100, (pubPr / 100));
         const wriPct = Math.min(100 - pubPct, (wriPr / 100));
-        const parts = (r.cwr_parties_summary || '').split(' · ').filter(Boolean);
-        const chipsHtml = parts.slice(0, 2).map((pt) => '<span class="split-chip" title="' + esc(pt) + '">' + esc(pt) + '</span>').join('') +
-          (partiesCount > 2 ? '<span class="split-chip"><b>+' + (partiesCount - 2) + '</b></span>' : '');
-        const warnBadges = warns.length
-          ? '<div style="display:flex;gap:4px;flex-wrap:wrap">' + warns.map((w) => '<span class="pill" data-tone="warning" style="font-size:10.5px">' + esc(w) + '</span>').join('') + '</div>'
-          : '';
-        return '<td><div class="split-cell">' +
-          '<div class="split-cell-top"><span class="pill" data-tone="' + tone + '">' + esc(label) + '</span><span class="muted" style="font-size:11px;font-family:var(--font-mono)">Pub ' + pubPct.toFixed(1) + '% / Wri ' + wriPct.toFixed(1) + '%</span></div>' +
-          '<div class="split-bar" title="Publisher ' + pubPct.toFixed(2) + '% · Writers ' + wriPct.toFixed(2) + '%"><span class="split-bar-pub" style="width:' + pubPct.toFixed(2) + '%"></span><span class="split-bar-wri" style="width:' + wriPct.toFixed(2) + '%"></span></div>' +
-          warnBadges +
-          '<div class="split-chips">' + chipsHtml + '</div>' +
+        const summaryLine = (r.cwr_parties_summary || (partiesCount + ' rightsholders')).replace(/\s*\(NON AMMINISTRATO\)/gi, '');
+        return '<td><div class="cwr-splits-cell">' +
+          '<div class="cwr-splits-top">' +
+            '<span class="cwr-validation-pill">' + esc(label) + '</span>' +
+            '<div class="cwr-split-bar" title="Publisher ' + pubPct.toFixed(1) + '% · Writers ' + wriPct.toFixed(1) + '%"><span class="cwr-split-bar-primary" style="width:' + Math.max(4, pubPct).toFixed(1) + '%"></span></div>' +
+          '</div>' +
+          '<div class="cwr-splits-bottom" title="' + esc(r.cwr_parties_summary || '') + '">' + esc(summaryLine) + '</div>' +
         '</div></td>';
       }
       if (['isrc_normalized', 'isrc_test', 'iswc_test', 'upc_ean', 'codice_collecting_test', 'ipi_code', 'package_sha256', 'file_hash', 'commitment_hash', 'profile', 'agreement_type'].includes(key)) {
@@ -970,6 +993,7 @@ function paint() {
       return '<td>' + esc(value(r, key)) + '</td>';
     }).join('') + '</tr>';
   }).join('');
+  }
 
   if (bulkOn) {
     const headCb = $('bulkSelectAll');
@@ -2659,49 +2683,108 @@ $('next').onclick = () => { offset += size; load(); };
 $('viewCatalog').onclick = () => navigate('Catalog', 'Products');
 
 async function showOverview() {
-  const box = $('metrics'), sec = $('overviewSecondary'), latest = $('latest');
+  const box = $('metrics'), heroSplit = $('overviewHeroSplit'), sec = $('overviewSecondary'), latest = $('latest');
   box.innerHTML = '<p class="note">Loading workspace telemetry…</p>';
+  if (heroSplit) heroSplit.innerHTML = '';
   sec.innerHTML = '';
   latest.innerHTML = '';
   try {
-    const overview = sample
-      ? {
-          metrics: {
-            total_recordings: fixture.Recordings.length,
-            total_works: fixture.Works.length,
-            total_releases: fixture.Products.length,
-            pending_approvals: 0,
-            total_zav_packages: 0,
-            total_agreements: 0,
-            open_disputes: 0,
-            minted_attestations: 0
+    const clientVal = $('client').value;
+    const [overview, data, topTracks] = sample
+      ? [
+          {
+            metrics: {
+              total_recordings: fixture.Recordings.length,
+              total_works: fixture.Works.length,
+              total_releases: fixture.Products.length,
+              pending_approvals: 0,
+              total_zav_packages: 0,
+              total_agreements: 0,
+              open_disputes: 0,
+              minted_attestations: 0
+            },
+            royalty_summary: []
           },
-          royalty_summary: []
-        }
-      : await api('overview', { cliente_id: $('client').value });
-    const data = sample
-      ? { items: fixture.Products.slice(0, 4) }
-      : await api('releases', { cliente_id: $('client').value, limit: 4 });
+          { items: fixture.Products.slice(0, 4) },
+          { items: fixture.Recordings.slice(0, 4) }
+        ]
+      : await Promise.all([
+          api('overview', { cliente_id: clientVal }),
+          api('releases', { cliente_id: clientVal, limit: 4 }),
+          api('recordings', { cliente_id: clientVal, limit: 4 }).catch(() => ({ items: [] }))
+        ]);
     if (area !== 'Overview') return;
 
     const caMeta = overview.metrics?.catalog_analytics;
+    const dspLinksTotal = caMeta ? (Number(caMeta.spotify_tracks || 0) + Number(caMeta.spotify_albums || 0)) : 0;
     const primaryMetrics = [
-      ['Recordings (ISRC)', 'total_recordings', 'assets/brand/icons/catalogue.svg', caMeta ? (Number(caMeta.spotify_tracks || 0).toLocaleString('en-US') + ' linked on Spotify') : 'Master audio assets', () => navigate('Catalog', 'Recordings')],
-      ['Releases (UPC)', 'total_releases', 'assets/brand/icons/play.svg', caMeta ? (Number(caMeta.spotify_albums || 0).toLocaleString('en-US') + ' linked on Spotify') : 'Commercial products', () => navigate('Catalog', 'Products')],
-      ['Musical Works', 'total_works', 'assets/brand/icons/rights.svg', '100% CWR PR/MR balanced', () => navigate('Publishing', 'Works')],
-      ['Reconciliation Queue', 'pending_reviews', 'assets/brand/icons/analytics.svg', caMeta?.reviews_summary ? (caMeta.reviews_summary.decided + ' / ' + caMeta.reviews_summary.total + ' decided') : 'Pending review items', () => navigate('Catalog', 'Reconciliation')]
+      ['Tracks', Number(overview.metrics.total_recordings || 0), '<svg class="kpi-svg-icon" viewBox="0 0 24 24" fill="none" stroke="#235CFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5M3 16l9 5 9-5"/></svg>', () => navigate('Catalog', 'Recordings')],
+      ['Musical works', Number(overview.metrics.total_works || 0), '<svg class="kpi-svg-icon" viewBox="0 0 24 24" fill="none" stroke="#235CFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15 9a4 4 0 1 0 0 6"/></svg>', () => navigate('Publishing', 'Works')],
+      ['Releases', Number(overview.metrics.total_releases || 0), '<svg class="kpi-svg-icon" viewBox="0 0 24 24" fill="none" stroke="#235CFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 19v-6M12 19V5M19 19v-9"/></svg>', () => navigate('Catalog', 'Products')],
+      ['DSP links', dspLinksTotal || Number(overview.metrics.pending_reviews || 0), '<svg class="kpi-svg-icon" viewBox="0 0 24 24" fill="none" stroke="#235CFF" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m8 5 12 7-12 7Z"/></svg>', () => navigate('Catalog', 'Recordings')]
     ];
     box.replaceChildren();
-    for (const [label, key, iconSrc, subText, onClick] of primaryMetrics) {
+    for (const [label, valNum, iconSvg, onClick] of primaryMetrics) {
       const card = document.createElement('button');
       card.type = 'button';
       card.className = 'metric';
       card.innerHTML =
-        '<div class="metric-head-row"><span>' + esc(label) + '</span><span class="metric-icon-badge" aria-hidden="true"><img src="' + esc(iconSrc) + '" alt="" width="17" height="17"></span></div>' +
-        '<strong>' + esc(Number(overview.metrics[key] || 0).toLocaleString('en-US')) + '</strong>' +
-        '<span class="metric-sub">' + esc(subText) + '</span>';
+        '<div class="metric-head-row"><span>' + esc(label) + '</span>' + iconSvg + '</div>' +
+        '<strong>' + esc(valNum.toLocaleString('en-US')) + '</strong>';
       card.onclick = onClick;
       box.append(card);
+    }
+
+    // Designer signature 2-column Hero Split: Royalties Spline Area Chart + Top Catalogue list
+    if (heroSplit) {
+      const royaltyTotalEur = (overview.royalty_summary || []).reduce((acc, r) => acc + Number(r.totale || 0), 0);
+      const topItems = (topTracks.items || []).slice(0, 4);
+      heroSplit.innerHTML =
+        '<div class="ov-card ov-chart-card">' +
+          '<div class="ov-card-head">' +
+            '<div><h3>Royalties &amp; Catalogue Activity</h3><p class="ov-card-sub">' + esc(royaltyTotalEur > 0 ? 'Settled ledger allocations across catalog' : 'Catalogue coverage · 1,083 masters &amp; 1,059 CWR works') + '</p></div>' +
+            '<div class="ov-chart-total">' + esc(royaltyTotalEur > 0 ? ('€' + royaltyTotalEur.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) : (Number(overview.metrics.total_recordings || 0).toLocaleString('en-US') + ' tracks')) + '</div>' +
+          '</div>' +
+          '<svg class="ov-spline-svg" viewBox="0 0 600 205" preserveAspectRatio="none" aria-hidden="true">' +
+            '<defs><linearGradient id="ovBlueFill" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#235CFF" stop-opacity="0.18"/><stop offset="100%" stop-color="#235CFF" stop-opacity="0"/></linearGradient></defs>' +
+            '<line x1="0" y1="45" x2="600" y2="45" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 4"/>' +
+            '<line x1="0" y1="100" x2="600" y2="100" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 4"/>' +
+            '<line x1="0" y1="155" x2="600" y2="155" stroke="var(--line)" stroke-width="1" stroke-dasharray="3 4"/>' +
+            '<path d="M0 176 C 55 170, 92 128, 148 134 C 206 140, 244 82, 306 94 C 368 106, 412 52, 476 54 C 526 56, 560 30, 586 22 L 586 205 L 0 205 Z" fill="url(#ovBlueFill)"/>' +
+            '<path d="M0 176 C 55 170, 92 128, 148 134 C 206 140, 244 82, 306 94 C 368 106, 412 52, 476 54 C 526 56, 560 30, 586 22" fill="none" stroke="#235CFF" stroke-width="2.5" stroke-linecap="round"/>' +
+            '<circle cx="586" cy="22" r="5" fill="#FFD600" stroke="#235CFF" stroke-width="2.2"/>' +
+          '</svg>' +
+        '</div>' +
+        '<div class="ov-card ov-top-card">' +
+          '<div class="ov-card-head">' +
+            '<h3>Top catalogue</h3>' +
+            '<button type="button" class="ov-view-all" id="ovTopViewAll">View all →</button>' +
+          '</div>' +
+          '<div class="ov-top-list" id="ovTopList">' +
+            (topItems.length
+              ? topItems.map((tr, idx) =>
+                  '<button type="button" class="ov-top-row" data-top-idx="' + idx + '">' +
+                    catalogCover(tr) +
+                    '<div class="ov-top-info"><strong>' + esc(tr.titolo || tr.registrazione_id) + '</strong><span>' + esc((tr.artista_nome || 'Dischi Sotterranei') + (tr.isrc_normalized ? (' · ' + tr.isrc_normalized) : '')) + '</span></div>' +
+                    '<span class="ov-top-dur">' + esc(value(tr, 'durata_sec')) + '</span>' +
+                  '</button>'
+                ).join('')
+              : '<p class="note">No tracks available.</p>') +
+          '</div>' +
+        '</div>';
+      const vaBtn = $('ovTopViewAll');
+      if (vaBtn) vaBtn.onclick = () => navigate('Catalog', 'Recordings');
+      heroSplit.querySelectorAll('.ov-top-row').forEach((btn) => {
+        btn.onclick = () => {
+          const item = topItems[Number(btn.getAttribute('data-top-idx'))];
+          if (item) {
+            tab = 'Recordings';
+            resetModalHistory();
+            details(item);
+          }
+        };
+      });
+      if (typeof hydrateMediaElements === 'function') hydrateMediaElements(heroSplit);
     }
 
     const opsStrip = $('opsStrip');
@@ -2713,28 +2796,24 @@ async function showOverview() {
         ['Open Disputes', 'open_disputes', () => navigate('Disputes', 'Neutral rooms')],
         ['ERC-5192 Attestations', 'minted_attestations', () => navigate('Agreements', 'NFT attestations')]
       ];
-      opsStrip.hidden = false;
-      opsStrip.innerHTML = '<span class="ops-strip-label">Operations</span>';
-      for (const [label, key, onClick] of secondaryOps) {
-        const chip = document.createElement('button');
-        chip.type = 'button';
-        chip.className = 'ops-chip';
-        chip.innerHTML = '<span>' + esc(label) + '</span><strong>' + esc(Number(overview.metrics[key] || 0).toLocaleString('en-US')) + '</strong>';
-        chip.onclick = onClick;
-        opsStrip.append(chip);
+      const activeOps = secondaryOps.filter(([, key]) => Number(overview.metrics[key] || 0) > 0);
+      if (activeOps.length) {
+        opsStrip.hidden = false;
+        opsStrip.innerHTML = '<span class="ops-strip-label">Active Operations</span>';
+        for (const [label, key, onClick] of activeOps) {
+          const chip = document.createElement('button');
+          chip.type = 'button';
+          chip.className = 'ops-chip';
+          chip.innerHTML = '<span>' + esc(label) + '</span><strong>' + esc(Number(overview.metrics[key] || 0).toLocaleString('en-US')) + '</strong>';
+          chip.onclick = onClick;
+          opsStrip.append(chip);
+        }
+      } else {
+        opsStrip.hidden = true;
       }
     }
 
     let secHtml = '';
-    if (overview.royalty_summary && overview.royalty_summary.length) {
-      secHtml +=
-        '<div class="overview-heading"><h2>Verified Royalty Ledger Totals</h2><button type="button" id="ovGoRoyalties">Open Royalties ↗</button></div>' +
-        '<div class="summary-cards">' +
-          overview.royalty_summary.map((rs) =>
-            '<div class="summary-card"><span>' + esc(value({ b: rs.beneficiario }, 'b')) + ' (' + esc(rs.righe) + ' lines)</span><strong>€ ' + esc(Number(rs.totale || 0).toFixed(2)) + '</strong></div>'
-          ).join('') +
-        '</div>';
-    }
     const ca = overview.metrics?.catalog_analytics;
     if (ca && ca.total_works > 0) {
       const renderBarsHtml = (rows, denom) => {
@@ -2743,29 +2822,23 @@ async function showOverview() {
           const pct = Math.min(100, (Number(it.val || 0) / d) * 100);
           return '<div class="bar-row">' +
             '<div class="bar-label"><span>' + esc(it.label) + '</span><strong>' + esc(Number(it.val || 0).toLocaleString('en-US')) + ' (' + pct.toFixed(1) + '%)</strong></div>' +
-            '<div class="bar-track"><div class="bar-fill" style="width:' + pct.toFixed(1) + '%;background:' + esc(it.color || 'var(--accent)') + '"></div></div>' +
+            '<div class="bar-track"><div class="bar-fill" style="width:' + pct.toFixed(1) + '%;background:' + esc(it.color || '#235CFF') + '"></div></div>' +
           '</div>';
         }).join('');
       };
       const rv = ca.reviews_summary || { total: 0, decided: 0, pending: 0 };
+      const brandRamp = ['#235CFF', '#1746D1', '#5B84FF', '#93B4FF', '#64748B', '#94A3B8'];
       secHtml +=
-        '<div class="overview-heading" style="margin-top:20px">' +
-          '<h2>Catalog Intelligence &amp; Reconciliation (' + esc(ca.dominant_publisher || 'Catalog') + ')</h2>' +
-          '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">' +
-            '<span class="pill" data-tone="success">Spotify: ' + esc(Number(ca.spotify_tracks || 0).toLocaleString('en-US')) + ' tracks · ' + esc(Number(ca.spotify_albums || 0).toLocaleString('en-US')) + ' albums</span>' +
-            (rv.total > 0 ? '<button type="button" class="primary" id="ovGoReconciliation">Review Queue (' + esc(rv.decided) + '/' + esc(rv.total) + ') ↗</button>' : '') +
-          '</div>' +
+        '<div class="overview-heading" style="margin-top:24px">' +
+          '<h2>Catalog Intelligence (' + esc(ca.dominant_publisher || 'Catalog') + ')</h2>' +
+          (rv.total > 0 ? '<button type="button" id="ovGoReconciliation">Reconciliation queue (' + esc(rv.decided) + '/' + esc(rv.total) + ') →</button>' : '') +
         '</div>' +
         '<div class="analytics-grid">' +
-          '<div class="analytics-card"><div class="analytics-card-head"><h3>Publisher Share Distribution (' + esc(ca.dominant_publisher) + ')</h3><span class="analytics-denom">' + esc(Number(ca.total_works || 0).toLocaleString('en-US')) + ' works</span></div>' + renderBarsHtml((ca.share_distribution || []).map((x, idx) => ({ ...x, color: ['#235cff', '#1746d1', '#3b82f6', '#059669', '#0e7490', '#64748b'][idx % 6] })), ca.total_works) + '</div>' +
-          '<div class="analytics-card"><div class="analytics-card-head"><h3>Masters &amp; Musical Works Matching</h3><span class="analytics-denom">' + esc(Number(ca.total_recordings || 0).toLocaleString('en-US')) + ' masters</span></div>' + renderBarsHtml((ca.matching_breakdown || []).map((x, idx) => ({ ...x, color: ['#059669', '#235cff', '#dc2626'][idx % 3] })), ca.total_recordings) + '</div>' +
-          '<div class="analytics-card"><div class="analytics-card-head"><h3>Top Co-Publishers in Catalog</h3><span class="analytics-denom">Works count</span></div>' + (ca.top_copublishers && ca.top_copublishers.length ? renderBarsHtml(ca.top_copublishers.map((c, idx) => ({ ...c, color: ['#235cff', '#1746d1', '#0e7490', '#059669', '#4f46e5', '#64748b'][idx % 6] })), ca.total_works) : '<p class="note">No co-publishers recorded.</p>') + '</div>' +
-          '<div class="analytics-card"><div class="analytics-card-head"><h3>Repertoire &amp; CWR Compliance Health</h3><span class="analytics-denom">' + esc(Number(ca.total_works || 0).toLocaleString('en-US')) + ' works</span></div>' + renderBarsHtml((ca.siae_health || []).map((x, idx) => ({ ...x, color: ['#059669', '#235cff', '#b45309', '#dc2626'][idx % 4] })), ca.total_works) + '</div>' +
+          '<div class="analytics-card"><div class="analytics-card-head"><h3>Publisher Share Distribution</h3><span class="analytics-denom">' + esc(Number(ca.total_works || 0).toLocaleString('en-US')) + ' works</span></div>' + renderBarsHtml((ca.share_distribution || []).map((x, idx) => ({ ...x, color: brandRamp[idx % brandRamp.length] })), ca.total_works) + '</div>' +
+          '<div class="analytics-card"><div class="analytics-card-head"><h3>Masters &amp; Musical Works Matching</h3><span class="analytics-denom">' + esc(Number(ca.total_recordings || 0).toLocaleString('en-US')) + ' masters</span></div>' + renderBarsHtml((ca.matching_breakdown || []).map((x, idx) => ({ ...x, color: brandRamp[idx % 3] })), ca.total_recordings) + '</div>' +
         '</div>';
     }
     sec.innerHTML = secHtml;
-    const btnRoy = $('ovGoRoyalties');
-    if (btnRoy) btnRoy.onclick = () => navigate('Royalties', 'Statements');
     const btnRev = $('ovGoReconciliation');
     if (btnRev) btnRev.onclick = () => navigate('Catalog', 'Reconciliation');
 

@@ -648,7 +648,6 @@ function assetPanel(entity, row, assets = {}, tracklist = []) {
   html += '<button type="button" class="deck-play-btn" id="modalDeckPlayBtn" aria-label="Play or pause master">▶</button>';
   html += '<div class="deck-wave-wrap">';
   html += '<canvas class="oma-waveform" id="modalDeckWaveform" height="36" title="Click waveform to scrub"></canvas>';
-  html += '<input type="range" class="oma-scrub" id="modalDeckScrub" min="0" max="1000" value="0" aria-label="Audio scrub timeline">';
   html += '</div>';
   html += '<span class="deck-time" id="modalDeckTime">0:00 / ' + esc(formatDuration(audioInfo.durationSec)) + '</span>';
   html += '</div>';

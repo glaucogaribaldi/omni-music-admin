@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>Publishing / Works — oma.</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#235CFF",
+            "background-light": "#f5f6f8",
+            "background-dark": "#0f1423",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+        },
+      },
+    }
+  </script>
+<style>
+    :root {
+      --oma-bg-page: #F7F9FC;
+      --oma-surface: #FFFFFF;
+      --oma-border: #DFE5EF;
+      --oma-ink: #101828;
+      --oma-muted: #475467;
+      --oma-primary: #235CFF;
+      --oma-action: #1746D1;
+      --oma-primary-container: #E8EEFF;
+      --oma-split-secondary: #A5BEFF;
+      --oma-yellow: #FFD600;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--oma-bg-page);
+      color: var(--oma-ink);
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .font-mono-code {
+      font-family: 'IBM Plex Mono', monospace;
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      font-size: 20px;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .oma-sidebar {
+      background-color: var(--oma-surface);
+      border-right: 1px solid var(--oma-border);
+    }
+
+    .oma-nav-active {
+      background-color: var(--oma-primary-container);
+      color: var(--oma-primary);
+    }
+
+    .oma-nav-inactive {
+      color: var(--oma-muted);
+    }
+
+    .oma-nav-inactive:hover {
+      background-color: var(--oma-bg-page);
+      color: var(--oma-ink);
+    }
+
+    .oma-card {
+      background-color: var(--oma-surface);
+      border: 1px solid var(--oma-border);
+      border-radius: 16px;
+    }
+
+    .oma-btn-primary {
+      background-color: var(--oma-action);
+      color: #FFFFFF;
+      border-radius: 8px;
+    }
+
+    .oma-btn-primary:hover {
+      background-color: var(--oma-primary);
+    }
+
+    .oma-btn-secondary {
+      background-color: var(--oma-surface);
+      border: 1px solid var(--oma-border);
+      color: var(--oma-ink);
+      border-radius: 8px;
+    }
+
+    .oma-btn-secondary:hover {
+      background-color: var(--oma-bg-page);
+    }
+
+    .oma-badge-blue {
+      background-color: var(--oma-primary-container);
+      color: var(--oma-primary);
+    }
+
+    .oma-split-track {
+      background-color: var(--oma-split-secondary);
+    }
+
+    .oma-split-fill {
+      background-color: var(--oma-primary);
+    }
+
+    .oma-table-row:hover {
+      background-color: var(--oma-bg-page);
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+<aside class="oma-sidebar fixed left-0 top-0 h-screen w-[232px] z-30">
+<div class="flex flex-col justify-between p-4 w-[232px] h-full">
+<div>
+<div class="px-3 pt-2 pb-6">
+<a aria-label="oma. home" class="inline-flex items-center gap-1.5 text-2xl font-extrabold tracking-tight text-primary" href="#">
+<span>oma.</span>
+<span class="inline-block w-3 h-[3px] rounded-full mt-2" style="background-color: #FFD600;"></span>
+</a>
+</div>
+<nav aria-label="Main navigation" class="flex flex-col gap-1">
+<a class="oma-nav-inactive flex items-center gap-3 h-10 px-3 rounded-lg text-sm font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">dashboard</span>
+<span>Overview</span>
+</a>
+<a class="oma-nav-inactive flex items-center gap-3 h-10 px-3 rounded-lg text-sm font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">library_music</span>
+<span>Catalogue</span>
+</a>
+<a aria-current="page" class="oma-nav-active flex items-center gap-3 h-10 px-3 rounded-lg text-sm font-semibold transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">description</span>
+<span>Publishing</span>
+</a>
+<a class="oma-nav-inactive flex items-center gap-3 h-10 px-3 rounded-lg text-sm font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">payments</span>
+<span>Royalties</span>
+</a>
+<a class="oma-nav-inactive flex items-center gap-3 h-10 px-3 rounded-lg text-sm font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">bar_chart</span>
+<span>Analytics</span>
+</a>
+<a class="oma-nav-inactive flex items-center gap-3 h-10 px-3 rounded-lg text-sm font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined">settings</span>
+<span>Settings</span>
+</a>
+</nav>
+</div>
+</div>
+</aside>
+<main class="ml-[232px] min-h-screen px-8 py-8 lg:px-12 lg:py-10">
+<div class="max-w-[1200px] mx-auto">
+<header class="flex flex-wrap items-center justify-between gap-4 mb-6">
+<h1 class="text-[28px] leading-tight font-bold tracking-tight" style="color: #101828;">Publishing</h1>
+<div class="flex items-center gap-3">
+<button class="oma-btn-secondary inline-flex items-center justify-center h-10 px-4 text-sm font-semibold transition-colors duration-150" type="button">
+            Export CWR v2.2
+          </button>
+<button class="oma-btn-primary inline-flex items-center justify-center h-10 px-4 text-sm font-semibold transition-colors duration-150" type="button">
+            + New work
+          </button>
+</div>
+</header>
+<div class="border-b mb-6" style="border-color: #DFE5EF;">
+<nav aria-label="Publishing sections" class="flex items-center gap-8">
+<a class="pb-3 text-sm font-semibold border-b-2 transition-colors duration-150" href="#" style="color: #235CFF; border-color: #235CFF;">
+            Works
+          </a>
+<a class="pb-3 text-sm font-medium border-b-2 border-transparent hover:opacity-80 transition-colors duration-150" href="#" style="color: #475467;">
+            CWR Shares
+          </a>
+<a class="pb-3 text-sm font-medium border-b-2 border-transparent hover:opacity-80 transition-colors duration-150" href="#" style="color: #475467;">
+            Territorial Map
+          </a>
+</nav>
+</div>
+<section class="oma-card overflow-hidden">
+<div class="w-full overflow-x-auto">
+<table class="w-full text-left border-collapse">
+<thead>
+<tr class="border-b" style="border-color: #DFE5EF;">
+<th class="py-3.5 pl-6 pr-4 text-xs font-semibold uppercase tracking-wider" scope="col" style="color: #475467; width: 24%;">
+                  Work Title
+                </th>
+<th class="py-3.5 px-4 text-xs font-semibold uppercase tracking-wider" scope="col" style="color: #475467; width: 18%;">
+                  ISWC
+                </th>
+<th class="py-3.5 px-4 text-xs font-semibold uppercase tracking-wider" scope="col" style="color: #475467; width: 34%;">
+                  CWR Splits
+                </th>
+<th class="py-3.5 px-4 text-xs font-semibold uppercase tracking-wider" scope="col" style="color: #475467; width: 11%;">
+                  Society
+                </th>
+<th class="py-3.5 pl-4 pr-6 text-xs font-semibold uppercase tracking-wider text-right" scope="col" style="color: #475467; width: 13%;">
+                  Linked Masters
+                </th>
+</tr>
+</thead>
+<tbody class="divide-y" style="border-color: #DFE5EF;">
+<tr class="oma-table-row transition-colors duration-150" style="border-color: #DFE5EF;">
+<td class="py-3 pl-6 pr-4 text-sm font-semibold whitespace-nowrap" style="color: #101828;">
+                  Notturno Urbano
+                </td>
+<td class="py-3 px-4 font-mono-code text-[13px] whitespace-nowrap" style="color: #475467;">
+                  T-304.882.194-2
+                </td>
+<td class="py-3 px-4">
+<div class="flex flex-col gap-1.5 max-w-[320px]">
+<div class="flex items-center gap-2.5">
+<span class="oma-badge-blue inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap">
+                        PR 100% · MR 100%
+                      </span>
+<div class="oma-split-track flex-1 h-1.5 rounded-full overflow-hidden">
+<div class="oma-split-fill h-full rounded-full" style="width: 50%;"></div>
+</div>
+</div>
+<p class="text-xs truncate" style="color: #475467;">
+                      M. Rossi (50%) · Edizioni Oma (50%)...
+                    </p>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border" style="background-color: #F7F9FC; border-color: #DFE5EF; color: #101828;">
+                    SIAE
+                  </span>
+</td>
+<td class="py-3 pl-4 pr-6 text-sm font-medium text-right whitespace-nowrap" style="color: #475467;">
+                  3 masters
+                </td>
+</tr>
+<tr class="oma-table-row transition-colors duration-150" style="border-color: #DFE5EF;">
+<td class="py-3 pl-6 pr-4 text-sm font-semibold whitespace-nowrap" style="color: #101828;">
+                  Vento di Marzo
+                </td>
+<td class="py-3 px-4 font-mono-code text-[13px] whitespace-nowrap" style="color: #475467;">
+                  T-304.915.602-8
+                </td>
+<td class="py-3 px-4">
+<div class="flex flex-col gap-1.5 max-w-[320px]">
+<div class="flex items-center gap-2.5">
+<span class="oma-badge-blue inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap">
+                        PR 100% · MR 100%
+                      </span>
+<div class="oma-split-track flex-1 h-1.5 rounded-full overflow-hidden">
+<div class="oma-split-fill h-full rounded-full" style="width: 60%;"></div>
+</div>
+</div>
+<p class="text-xs truncate" style="color: #475467;">
+                      L. Bianchi (60%) · Edizioni Oma (40%)...
+                    </p>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border" style="background-color: #F7F9FC; border-color: #DFE5EF; color: #101828;">
+                    SIAE
+                  </span>
+</td>
+<td class="py-3 pl-4 pr-6 text-sm font-medium text-right whitespace-nowrap" style="color: #475467;">
+                  1 master
+                </td>
+</tr>
+<tr class="oma-table-row transition-colors duration-150" style="border-color: #DFE5EF;">
+<td class="py-3 pl-6 pr-4 text-sm font-semibold whitespace-nowrap" style="color: #101828;">
+                  Sotto le Stelle
+                </td>
+<td class="py-3 px-4 font-mono-code text-[13px] whitespace-nowrap" style="color: #475467;">
+                  T-305.104.773-1
+                </td>
+<td class="py-3 px-4">
+<div class="flex flex-col gap-1.5 max-w-[320px]">
+<div class="flex items-center gap-2.5">
+<span class="oma-badge-blue inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap">
+                        PR 100% · MR 100%
+                      </span>
+<div class="oma-split-track flex-1 h-1.5 rounded-full overflow-hidden">
+<div class="oma-split-fill h-full rounded-full" style="width: 50%;"></div>
+</div>
+</div>
+<p class="text-xs truncate" style="color: #475467;">
+                      A. Conti (50%) · Edizioni Oma (50%)...
+                    </p>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border" style="background-color: #F7F9FC; border-color: #DFE5EF; color: #101828;">
+                    SIAE
+                  </span>
+</td>
+<td class="py-3 pl-4 pr-6 text-sm font-medium text-right whitespace-nowrap" style="color: #475467;">
+                  2 masters
+                </td>
+</tr>
+<tr class="oma-table-row transition-colors duration-150" style="border-color: #DFE5EF;">
+<td class="py-3 pl-6 pr-4 text-sm font-semibold whitespace-nowrap" style="color: #101828;">
+                  Marea Bassa
+                </td>
+<td class="py-3 px-4 font-mono-code text-[13px] whitespace-nowrap" style="color: #475467;">
+                  T-305.289.410-5
+                </td>
+<td class="py-3 px-4">
+<div class="flex flex-col gap-1.5 max-w-[320px]">
+<div class="flex items-center gap-2.5">
+<span class="oma-badge-blue inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap">
+                        PR 100% · MR 100%
+                      </span>
+<div class="oma-split-track flex-1 h-1.5 rounded-full overflow-hidden">
+<div class="oma-split-fill h-full rounded-full" style="width: 75%;"></div>
+</div>
+</div>
+<p class="text-xs truncate" style="color: #475467;">
+                      G. Moretti (75%) · Edizioni Oma (25%)...
+                    </p>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border" style="background-color: #F7F9FC; border-color: #DFE5EF; color: #101828;">
+                    SIAE
+                  </span>
+</td>
+<td class="py-3 pl-4 pr-6 text-sm font-medium text-right whitespace-nowrap" style="color: #475467;">
+                  4 masters
+                </td>
+</tr>
+<tr class="oma-table-row transition-colors duration-150" style="border-color: #DFE5EF;">
+<td class="py-3 pl-6 pr-4 text-sm font-semibold whitespace-nowrap" style="color: #101828;">
+                  Luce d'Inverno
+                </td>
+<td class="py-3 px-4 font-mono-code text-[13px] whitespace-nowrap" style="color: #475467;">
+                  T-305.412.089-6
+                </td>
+<td class="py-3 px-4">
+<div class="flex flex-col gap-1.5 max-w-[320px]">
+<div class="flex items-center gap-2.5">
+<span class="oma-badge-blue inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap">
+                        PR 100% · MR 100%
+                      </span>
+<div class="oma-split-track flex-1 h-1.5 rounded-full overflow-hidden">
+<div class="oma-split-fill h-full rounded-full" style="width: 50%;"></div>
+</div>
+</div>
+<p class="text-xs truncate" style="color: #475467;">
+                      F. Verdi (50%) · Edizioni Oma (50%)...
+                    </p>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border" style="background-color: #F7F9FC; border-color: #DFE5EF; color: #101828;">
+                    SIAE
+                  </span>
+</td>
+<td class="py-3 pl-4 pr-6 text-sm font-medium text-right whitespace-nowrap" style="color: #475467;">
+                  2 masters
+                </td>
+</tr>
+<tr class="oma-table-row transition-colors duration-150" style="border-color: #DFE5EF;">
+<td class="py-3 pl-6 pr-4 text-sm font-semibold whitespace-nowrap" style="color: #101828;">
+                  Passo Lento
+                </td>
+<td class="py-3 px-4 font-mono-code text-[13px] whitespace-nowrap" style="color: #475467;">
+                  T-305.677.321-9
+                </td>
+<td class="py-3 px-4">
+<div class="flex flex-col gap-1.5 max-w-[320px]">
+<div class="flex items-center gap-2.5">
+<span class="oma-badge-blue inline-flex items-center px-2 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap">
+                        PR 100% · MR 100%
+                      </span>
+<div class="oma-split-track flex-1 h-1.5 rounded-full overflow-hidden">
+<div class="oma-split-fill h-full rounded-full" style="width: 50%;"></div>
+</div>
+</div>
+<p class="text-xs truncate" style="color: #475467;">
+                      E. Romano (50%) · Edizioni Oma (50%)...
+                    </p>
+</div>
+</td>
+<td class="py-3 px-4 whitespace-nowrap">
+<span class="inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border" style="background-color: #F7F9FC; border-color: #DFE5EF; color: #101828;">
+                    SIAE
+                  </span>
+</td>
+<td class="py-3 pl-4 pr-6 text-sm font-medium text-right whitespace-nowrap" style="color: #475467;">
+                  1 master
+                </td>
+</tr>
+</tbody>
+</table>
+</div>
+</section>
+</div>
+</main>
+</body></html>

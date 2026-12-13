@@ -52,8 +52,8 @@
     #ordered button,#matches button{margin:3px;font-size:12px}
     .title>div:last-child{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
   </style>
-  <link rel="stylesheet" href="urban.css?v=20261213-auth1">
-  <link rel="stylesheet" href="brand.css?v=20261213-auth1">
+  <link rel="stylesheet" href="urban.css?v=20261213-stitch2">
+  <link rel="stylesheet" href="brand.css?v=20261213-stitch2">
 </head>
 <body>
   <a class="skip-link" href="#mainContent">Skip to main content</a>
@@ -243,15 +243,13 @@
     <aside class="sidebar brand-sidebar" aria-label="Workspace navigation">
       <div class="sidebar-brand">
         <a class="sidebar-logo-link" href="#overview" onclick="event.preventDefault(); navigate('Overview', null);" aria-label="oma. Overview">
-          <img id="sidebarBrandLogo" src="assets/brand/OMA_Primary.svg" alt="oma." height="26">
+          <img id="sidebarBrandLogo" src="assets/brand/OMA_Primary.svg" alt="oma." height="28">
         </a>
-        <span class="sidebar-subtitle">Music catalogue management</span>
       </div>
 
       <nav id="nav" class="sidebar-nav" aria-label="Primary workspace navigation"></nav>
 
       <div class="sidebar-foot">
-        <div class="sidebar-thread-bar" aria-hidden="true"></div>
         <div class="sidebar-status-row">
           <span class="status-dot-live" aria-hidden="true"></span>
           <span id="mode">Sign in required</span>
@@ -264,14 +262,14 @@
         <div class="topbar-left">
           <button type="button" id="cmdPaletteBtn" class="cmd-trigger-btn" aria-label="Open quick command palette (Ctrl+K or Cmd+K)">
             <img src="assets/brand/icons/search.svg" alt="" width="15" height="15" aria-hidden="true">
-            <span>Search catalog, ISRC, ISWC or jump…</span>
+            <span>Search catalog, ISRC, ISWC…</span>
             <kbd>⌘K</kbd>
           </button>
           <button type="button" id="backToLandingBtn" class="guest-back-btn" hidden onclick="navigate('Overview', null)">← Back to Home</button>
         </div>
 
         <div class="topbar-right">
-          <span id="activeTenantPill" class="tenant-pill" hidden></span>
+          <span id="activeTenantPill" class="tenant-pill" hidden aria-hidden="true" style="display:none!important"></span>
           <label id="subjectSelectorWrap" hidden class="acting-wrap">
             <span>Acting as</span>
             <select id="actingSubject" aria-label="Acting verified subject"></select>
@@ -283,7 +281,7 @@
           </div>
           <button type="button" class="account" id="userMenu" onclick="openLoginModal()">
             <span class="account-dot" aria-hidden="true"></span>
-            <span id="userBadgeLabel">Guest</span>
+            <span id="userBadgeLabel">Sign In</span>
             <span id="userRoleBadge" class="pill role-pill">Guest</span>
           </button>
         </div>
@@ -292,9 +290,9 @@
       <main class="wrap" id="mainContent" tabindex="-1">
         <div class="page-head">
           <div class="page-head-left">
-            <div class="breadcrumbs">OMA WORKSPACE <span class="crumb-sep">/</span> <span id="crumb">OVERVIEW</span></div>
-            <h1 id="heading">Overview</h1>
-            <p class="page-description" id="description">Catalog, masters, publishing splits, ZAV packages and reconciliation status at a glance.</p>
+            <div class="breadcrumbs" hidden>OMA WORKSPACE <span class="crumb-sep">/</span> <span id="crumb">OVERVIEW</span></div>
+            <h1 id="heading">Dashboard</h1>
+            <p class="page-description" id="description" hidden>Catalog, masters, publishing splits and royalties at a glance.</p>
           </div>
           <div id="contextActions" class="page-head-actions">
             <button id="newRec" class="primary">+ New recording</button>
@@ -305,6 +303,7 @@
 
         <section id="overview" hidden>
           <div class="stat-grid-v2" id="metrics"></div>
+          <div class="ov-hero-split" id="overviewHeroSplit"></div>
           <div class="ops-strip" id="opsStrip" hidden></div>
           <div id="overviewSecondary" style="margin-bottom:28px"></div>
           <div class="overview-heading">
@@ -477,8 +476,8 @@
   <!-- Accessible Live Toast Stack -->
   <div id="toastStack" class="toast-stack" aria-live="polite" aria-atomic="false"></div>
 
-  <script src="distribution.js?v=20261213-auth1"></script>
-  <script src="app.js?v=20261213-auth1"></script>
-  <script src="oma2.js?v=20261213-auth1"></script>
+  <script src="distribution.js?v=20261213-stitch2"></script>
+  <script src="app.js?v=20261213-stitch2"></script>
+  <script src="oma2.js?v=20261213-stitch2"></script>
 </body>
 </html>

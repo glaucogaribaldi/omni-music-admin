@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>oma. — Catalogue / Recordings</title>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#235CFF",
+            "background-light": "#f5f6f8",
+            "background-dark": "#0f1423",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+        },
+      },
+    }
+  </script>
+<style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: #F7F9FC;
+      color: #101828;
+      -webkit-font-smoothing: antialiased;
+    }
+    .font-mono-code {
+      font-family: 'IBM Plex Mono', monospace;
+    }
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      user-select: none;
+    }
+    .oma-scrollbar::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .oma-scrollbar::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .oma-scrollbar::-webkit-scrollbar-thumb {
+      background: #DFE5EF;
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-[#F7F9FC] text-[#101828] min-h-screen flex overflow-hidden">
+<!-- Left Sidebar (232px wide, pure #FFFFFF, 1px #DFE5EF right border) -->
+<aside class="fixed left-0 top-0 h-screen w-[232px] bg-[#FFFFFF] border-r border-[#DFE5EF] z-30 flex flex-col justify-between px-4 py-6">
+<div class="flex flex-col gap-7">
+<!-- oma. wordmark with yellow signature thread -->
+<div class="px-3 flex items-center">
+<a class="inline-flex items-baseline gap-0.5 select-none group" href="#">
+<span class="text-[26px] font-extrabold tracking-tight text-primary leading-none">oma</span>
+<span class="w-1.5 h-1.5 rounded-full bg-[#FFD600] inline-block mb-0.5"></span>
+</a>
+</div>
+<!-- Primary Navigation -->
+<nav aria-label="Main Navigation" class="flex flex-col gap-1">
+<a class="flex items-center gap-3 h-10 px-3 rounded-lg text-[#475467] font-medium text-sm hover:bg-[#F7F9FC] hover:text-[#101828] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">dashboard</span>
+<span>Dashboard</span>
+</a>
+<a class="flex items-center gap-3 h-10 px-3 rounded-lg bg-[#E8EEFF] text-primary font-semibold text-sm transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">library_music</span>
+<span>Catalogue</span>
+</a>
+<a class="flex items-center gap-3 h-10 px-3 rounded-lg text-[#475467] font-medium text-sm hover:bg-[#F7F9FC] hover:text-[#101828] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">payments</span>
+<span>Royalties</span>
+</a>
+<a class="flex items-center gap-3 h-10 px-3 rounded-lg text-[#475467] font-medium text-sm hover:bg-[#F7F9FC] hover:text-[#101828] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">public</span>
+<span>Distribution</span>
+</a>
+<a class="flex items-center gap-3 h-10 px-3 rounded-lg text-[#475467] font-medium text-sm hover:bg-[#F7F9FC] hover:text-[#101828] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">settings</span>
+<span>Settings</span>
+</a>
+</nav>
+</div>
+<!-- Footer Navigation -->
+<div class="flex flex-col gap-1">
+<a class="flex items-center gap-3 h-10 px-3 rounded-lg text-[#475467] font-medium text-sm hover:bg-[#F7F9FC] hover:text-[#101828] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">help</span>
+<span>Help</span>
+</a>
+<a class="flex items-center gap-3 h-10 px-3 rounded-lg text-[#475467] font-medium text-sm hover:bg-[#F7F9FC] hover:text-[#101828] transition-colors duration-150" href="#">
+<span class="material-symbols-outlined text-[20px]">account_circle</span>
+<span>Account</span>
+</a>
+</div>
+</aside>
+<!-- Main Content + Slide-Over Inspector Wrapper -->
+<div class="flex-1 ml-[232px] flex h-screen overflow-hidden">
+<!-- Main Content Area (#F7F9FC) -->
+<main class="flex-1 h-full overflow-y-auto oma-scrollbar px-8 py-7 min-w-0">
+<!-- Header Row -->
+<div class="flex items-center justify-between gap-4 mb-5">
+<h1 class="text-[28px] font-bold tracking-tight text-[#101828] leading-tight">Catalogue</h1>
+<div class="flex items-center gap-3">
+<button class="h-10 px-4 rounded-lg bg-[#FFFFFF] border border-[#DFE5EF] text-sm font-medium text-[#101828] hover:bg-[#F7F9FC] transition-colors duration-150 inline-flex items-center gap-2" type="button">
+<span class="material-symbols-outlined text-[18px] text-[#475467]">download</span>
+<span>Export CSV</span>
+</button>
+<button class="h-10 px-4 rounded-lg bg-[#1746D1] hover:bg-[#133BB3] text-sm font-medium text-[#FFFFFF] transition-colors duration-150 inline-flex items-center gap-1.5" type="button">
+<span class="material-symbols-outlined text-[18px]">add</span>
+<span>New recording</span>
+</button>
+</div>
+</div>
+<!-- Clean Underline Sub-tabs -->
+<div class="border-b border-[#DFE5EF] mb-6">
+<nav aria-label="Catalogue sections" class="flex items-center gap-7 -mb-px">
+<a class="py-3 text-sm font-semibold text-primary border-b-2 border-primary whitespace-nowrap" href="#">Recordings</a>
+<a class="py-3 text-sm font-medium text-[#475467] hover:text-[#101828] border-b-2 border-transparent whitespace-nowrap transition-colors" href="#">Products</a>
+<a class="py-3 text-sm font-medium text-[#475467] hover:text-[#101828] border-b-2 border-transparent whitespace-nowrap transition-colors" href="#">Playlists</a>
+<a class="py-3 text-sm font-medium text-[#475467] hover:text-[#101828] border-b-2 border-transparent whitespace-nowrap transition-colors" href="#">Subjects</a>
+<a class="py-3 text-sm font-medium text-[#475467] hover:text-[#101828] border-b-2 border-transparent whitespace-nowrap transition-colors" href="#">Reconciliation</a>
+</nav>
+</div>
+<!-- 16px-radius White Table Card -->
+<div class="bg-[#FFFFFF] border border-[#DFE5EF] rounded-[16px] overflow-hidden">
+<!-- Single Deduplicated Filter Bar -->
+<div class="p-4 border-b border-[#DFE5EF] flex flex-wrap items-center justify-between gap-3">
+<div class="relative flex-1 min-w-[220px] max-w-md">
+<span class="material-symbols-outlined text-[18px] text-[#475467] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none">search</span>
+<input class="w-full h-9 pl-9 pr-3 rounded-lg border border-[#DFE5EF] bg-[#FFFFFF] text-sm text-[#101828] placeholder-[#475467] focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary transition-colors" placeholder="Search recordings, artists, or ISRC..." type="text"/>
+</div>
+<div class="flex items-center gap-2.5">
+<button class="h-9 px-3 rounded-lg border border-[#DFE5EF] bg-[#FFFFFF] text-sm font-medium text-[#101828] hover:bg-[#F7F9FC] inline-flex items-center gap-2 transition-colors" type="button">
+<span class="material-symbols-outlined text-[17px] text-[#475467]">filter_list</span>
+<span>All recordings</span>
+<span class="material-symbols-outlined text-[17px] text-[#475467]">expand_more</span>
+</button>
+<button class="h-9 px-3 rounded-lg border border-[#DFE5EF] bg-[#FFFFFF] text-sm font-medium text-[#101828] hover:bg-[#F7F9FC] inline-flex items-center gap-2 transition-colors" type="button">
+<span class="material-symbols-outlined text-[17px] text-[#475467]">view_column</span>
+<span>Columns</span>
+</button>
+</div>
+</div>
+<!-- Adaptive Recordings Table (Zero clipped text or horizontal scrollbars) -->
+<table class="w-full table-fixed border-collapse text-left">
+<thead>
+<tr class="border-b border-[#DFE5EF] bg-[#F7F9FC]/60">
+<th class="w-11 py-3 pl-4 pr-2">
+<input aria-label="Select all recordings" class="w-4 h-4 rounded border-[#DFE5EF] text-primary focus:ring-primary" type="checkbox"/>
+</th>
+<th class="py-3 px-3 text-[12px] font-semibold uppercase tracking-wider text-[#475467]">Recording</th>
+<th class="w-[152px] py-3 px-3 text-[12px] font-semibold uppercase tracking-wider text-[#475467]">ISRC</th>
+<th class="w-[92px] py-3 pl-3 pr-5 text-right text-[12px] font-semibold uppercase tracking-wider text-[#475467]">Duration</th>
+</tr>
+</thead>
+<tbody class="divide-y divide-[#DFE5EF]" id="recordings-tbody">
+<!-- Row 1 -->
+<tr class="recording-row group hover:bg-[#F7F9FC] transition-colors cursor-pointer" data-track="1">
+<td class="py-3 pl-4 pr-2" onclick="event.stopPropagation()">
+<input aria-label="Select Il cielo di Berlino" class="w-4 h-4 rounded border-[#DFE5EF] text-primary focus:ring-primary" type="checkbox"/>
+</td>
+<td class="py-3 px-3 min-w-0">
+<div class="flex items-center gap-3 min-w-0">
+<div class="relative w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-[#DFE5EF] bg-[#F7F9FC]">
+<img class="w-full h-full object-cover" data-alt="Minimalist European indie album cover featuring a misty twilight view of Berlin rooftops in muted slate blue and crisp white tones, clean geometric framing, soft diffused northern light, matching a refined modern light-mode B2B music catalogue aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA8pQkJ8AHNyXJOimqHtVJZNm7bCo1zyTBYMCVbKNqKOE7Od1Nzm8KpCy3WEl9r-KysWWT7D14qeaOgdSccaalwfsYXDPbdyrjhm1jek-R70PF2mSlzPpR2BjyyotqbiYutBb-Hfc017Q-WagsRrETVnZdl1faNZV4zf7ju_HGvFM47aYOARM1sRy1RQv2vCTyKy-JSGXe2j2r2FCrIQiF6LkLN0yU3FWi1XD2M-c4qQ_r0bgYwCQnIuUPZ35SclFA"/>
+<div class="absolute inset-0 bg-[#101828]/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+<span class="material-symbols-outlined text-[#FFFFFF] text-[20px]">play_arrow</span>
+</div>
+</div>
+<div class="min-w-0">
+<div class="text-sm font-semibold text-[#101828] truncate">Il cielo di Berlino</div>
+<div class="text-xs text-[#475467] truncate">Marta sui Tubi</div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F7F9FC] border border-[#DFE5EF] font-mono-code text-xs text-[#101828]">ITB140800219</span>
+</td>
+<td class="py-3 pl-3 pr-5 text-right font-mono-code text-xs text-[#475467]">03:41</td>
+</tr>
+<!-- Row 2: ACTIVE ROW -->
+<tr class="recording-row group bg-[#F3F6FF] transition-colors cursor-pointer" data-track="2">
+<td class="py-3 pl-4 pr-2" onclick="event.stopPropagation()">
+<input aria-label="Select La mareggiata del 66" checked="" class="w-4 h-4 rounded border-[#DFE5EF] text-primary focus:ring-primary" type="checkbox"/>
+</td>
+<td class="py-3 px-3 min-w-0">
+<div class="flex items-center gap-3 min-w-0">
+<div class="relative w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-[#DFE5EF] bg-[#FFFFFF]">
+<img class="w-full h-full object-cover" data-alt="Atmospheric Italian indie album cover depicting calm Adriatic sea waves at dusk with deep electric blue water, clean horizon line, and subtle film grain, minimalist European editorial photography in crisp light-mode tones." src="https://lh3.googleusercontent.com/aida-public/AB6AXuD_C-xGWisZzWX_wQyB-a8vkgp3KL9TgAt8wysCFoBAHdSleixKnmvZtWgElwjLcv1vgdhLOw0bjgtWcm-ms6DD4J7L5zNwdL_BzgQiavhs8YnrUVJaJ3txTz1-z2mrjT8U-qBTK8cRIqDjWrOnlSDt6-l_14qyDaMxAkOlHBPRr2JAx_h1SPb5nFC0cRzobhR3w9fUrRCGoWR88P-3hg3VI3gcm09m7cXzQmv6W5_EWRNUFN76UZOdKOSILAKR7ow"/>
+<div class="absolute inset-0 bg-[#101828]/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+<span class="material-symbols-outlined text-[#FFFFFF] text-[20px]">play_arrow</span>
+</div>
+</div>
+<div class="min-w-0">
+<div class="text-sm font-semibold text-[#101828] truncate">La mareggiata del 66</div>
+<div class="text-xs text-[#475467] truncate">Non voglio che Clara</div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#FFFFFF] border border-[#DFE5EF] font-mono-code text-xs text-[#101828]">DEBL60986814</span>
+</td>
+<td class="py-3 pl-3 pr-5 text-right font-mono-code text-xs text-[#101828] font-medium">02:58</td>
+</tr>
+<!-- Row 3 -->
+<tr class="recording-row group hover:bg-[#F7F9FC] transition-colors cursor-pointer" data-track="3">
+<td class="py-3 pl-4 pr-2" onclick="event.stopPropagation()">
+<input aria-label="Select Les Nuits d'Hiver" class="w-4 h-4 rounded border-[#DFE5EF] text-primary focus:ring-primary" type="checkbox"/>
+</td>
+<td class="py-3 px-3 min-w-0">
+<div class="flex items-center gap-3 min-w-0">
+<div class="relative w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-[#DFE5EF] bg-[#F7F9FC]">
+<img class="w-full h-full object-cover" data-alt="French minimalist indie record sleeve showing a quiet Parisian courtyard in winter morning light, pale concrete and soft cobalt shadows, architectural symmetry, clean European design aesthetic." src="https://lh3.googleusercontent.com/aida-public/AB6AXuC3oEJlzuFRD6muPqssP_SQUDU7MwAkXIHEOKHP9mIVsw0DHjYW-tO79XodKt5z2_-J_uI0Y8jpB5LMMlw-CudtIRIMoXvmghBz6oP9jXtwO_gpzgzlGkQvBCmebkNO2rjwvqZ92LlP91y8PKqrpqpxnOpMsROPhSvfg6L_CjQNPd_OwxQ5PDi1mUVznR4t6UZidEk-bf1v0Zlc34ie_BZteUdDlmPgDEsoXiQ1WYn58p6_61Zl7wwSgk8IZX9oK2U"/>
+<div class="absolute inset-0 bg-[#101828]/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+<span class="material-symbols-outlined text-[#FFFFFF] text-[20px]">play_arrow</span>
+</div>
+</div>
+<div class="min-w-0">
+<div class="text-sm font-semibold text-[#101828] truncate">Les Nuits d'Hiver</div>
+<div class="text-xs text-[#475467] truncate">Claire Laffut</div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F7F9FC] border border-[#DFE5EF] font-mono-code text-xs text-[#101828]">FR9W12104832</span>
+</td>
+<td class="py-3 pl-3 pr-5 text-right font-mono-code text-xs text-[#475467]">03:14</td>
+</tr>
+<!-- Row 4 -->
+<tr class="recording-row group hover:bg-[#F7F9FC] transition-colors cursor-pointer" data-track="4">
+<td class="py-3 pl-4 pr-2" onclick="event.stopPropagation()">
+<input aria-label="Select Morgenlicht" class="w-4 h-4 rounded border-[#DFE5EF] text-primary focus:ring-primary" type="checkbox"/>
+</td>
+<td class="py-3 px-3 min-w-0">
+<div class="flex items-center gap-3 min-w-0">
+<div class="relative w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-[#DFE5EF] bg-[#F7F9FC]">
+<img class="w-full h-full object-cover" data-alt="German electronic ambient album artwork featuring clean Bauhaus-inspired geometric lines in electric blue and pure white on a smooth matte paper texture, crisp studio lighting." src="https://lh3.googleusercontent.com/aida-public/AB6AXuB0KUmQIdQlojpeYR_okyZe00RS31neQQgIMQC6RbiIzsxpDQXbqWbzddNGkL6jJuZkRBMpIOfDcXxEAobTXRGMlUwgkogQSU0pAFhDs7XyJ1HWG1WSRscFim0CBvZXmvOgmANPRKTRRx54I43fFjhQKRfAAPIpnLSNSQr9_H5-GUfEKESB8OxBoVcZrJHeleHisN335-2YiwAKWhx6c0hsKo_QbRMFz_3sw8qBLR1kxjDVri2vWAQBbHozRx2vt3Q"/>
+<div class="absolute inset-0 bg-[#101828]/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+<span class="material-symbols-outlined text-[#FFFFFF] text-[20px]">play_arrow</span>
+</div>
+</div>
+<div class="min-w-0">
+<div class="text-sm font-semibold text-[#101828] truncate">Morgenlicht</div>
+<div class="text-xs text-[#475467] truncate">Nils Frahm &amp; F.S. Blumm</div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F7F9FC] border border-[#DFE5EF] font-mono-code text-xs text-[#101828]">DEN061900412</span>
+</td>
+<td class="py-3 pl-3 pr-5 text-right font-mono-code text-xs text-[#475467]">04:22</td>
+</tr>
+<!-- Row 5 -->
+<tr class="recording-row group hover:bg-[#F7F9FC] transition-colors cursor-pointer" data-track="5">
+<td class="py-3 pl-4 pr-2" onclick="event.stopPropagation()">
+<input aria-label="Select Sotto la pioggia" class="w-4 h-4 rounded border-[#DFE5EF] text-primary focus:ring-primary" type="checkbox"/>
+</td>
+<td class="py-3 px-3 min-w-0">
+<div class="flex items-center gap-3 min-w-0">
+<div class="relative w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-[#DFE5EF] bg-[#F7F9FC]">
+<img class="w-full h-full object-cover" data-alt="Minimalist Italian indie single cover showing raindrops on a clear glass window overlooking blurred city lights in cool blue and slate grey tones, serene contemporary European photography." src="https://lh3.googleusercontent.com/aida-public/AB6AXuA7P8FvIG8O_bRJQw-0KPDanSmI35KlExk3U4TC1S8F8lbAra9qZYd3FTMQIoGdCiTv21lGacvdAJ93xTYv3Gg6WITJWWidQddrgu_lq5iC1WDalIKwUhFRuHncXoW3xndeov2n_OIp_vDU4dh0BDn8hjRAAaaNZoSy-qSwbIdmLkx1_Si0O6v9xZ7crU5o9BJsTfJ3Sm5Tg3LXg2fPIUkvec-AAqStjnchzMfUShMvLLJtBabOK6fqWsk7TmFKFF8"/>
+<div class="absolute inset-0 bg-[#101828]/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+<span class="material-symbols-outlined text-[#FFFFFF] text-[20px]">play_arrow</span>
+</div>
+</div>
+<div class="min-w-0">
+<div class="text-sm font-semibold text-[#101828] truncate">Sotto la pioggia</div>
+<div class="text-xs text-[#475467] truncate">Colapesce</div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F7F9FC] border border-[#DFE5EF] font-mono-code text-xs text-[#101828]">ITB001800945</span>
+</td>
+<td class="py-3 pl-3 pr-5 text-right font-mono-code text-xs text-[#475467]">03:09</td>
+</tr>
+<!-- Row 6 -->
+<tr class="recording-row group hover:bg-[#F7F9FC] transition-colors cursor-pointer" data-track="6">
+<td class="py-3 pl-4 pr-2" onclick="event.stopPropagation()">
+<input aria-label="Select Nordkapp" class="w-4 h-4 rounded border-[#DFE5EF] text-primary focus:ring-primary" type="checkbox"/>
+</td>
+<td class="py-3 px-3 min-w-0">
+<div class="flex items-center gap-3 min-w-0">
+<div class="relative w-10 h-10 rounded-lg overflow-hidden shrink-0 border border-[#DFE5EF] bg-[#F7F9FC]">
+<img class="w-full h-full object-cover" data-alt="Nordic indie-electronic album cover depicting stark snow-covered coastal cliffs meeting a deep royal blue Arctic ocean under bright overcast sky, crisp minimalist composition." src="https://lh3.googleusercontent.com/aida-public/AB6AXuAs55uCOjZLANN_3LgyynpcgK0D3c7RQCntoJy7n-STbogjm_eM9OMFWAxI4kMfVLcMhj_9-XSrUUvv8tD8VSlgAXFUpawEDsUiltWAl9z0jTQrM31-WkuB8yHqu2N4lPcmPwrFBs0Ov-oQSwzVJ28Crn0aXI5LRU3xWoh1ihUD3hs79WbCKf66xhqCLGxflWXwNImk75Qj75LKfmLC2ZojLuMkRyveXUoY1kayucyK4uvG211RoUsBSV7JamBi_ww"/>
+<div class="absolute inset-0 bg-[#101828]/35 opacity-0 group-hover:opacity-100 transition-opacity flex items-center justify-center">
+<span class="material-symbols-outlined text-[#FFFFFF] text-[20px]">play_arrow</span>
+</div>
+</div>
+<div class="min-w-0">
+<div class="text-sm font-semibold text-[#101828] truncate">Nordkapp</div>
+<div class="text-xs text-[#475467] truncate">Kiasmos</div>
+</div>
+</div>
+</td>
+<td class="py-3 px-3">
+<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#F7F9FC] border border-[#DFE5EF] font-mono-code text-xs text-[#101828]">IS0121700381</span>
+</td>
+<td class="py-3 pl-3 pr-5 text-right font-mono-code text-xs text-[#475467]">05:12</td>
+</tr>
+</tbody>
+</table>
+<!-- Subtle Table Footer -->
+<div class="px-4 py-3 border-t border-[#DFE5EF] bg-[#FFFFFF] flex items-center justify-between text-xs text-[#475467]">
+<span>Showing <span class="font-medium text-[#101828]">1–6</span> of <span class="font-medium text-[#101828]">1,428</span> recordings</span>
+<div class="flex items-center gap-1.5">
+<button class="h-8 px-2.5 rounded-lg border border-[#DFE5EF] bg-[#FFFFFF] text-[#475467] hover:bg-[#F7F9FC] transition-colors" type="button">Previous</button>
+<button class="h-8 px-2.5 rounded-lg border border-[#DFE5EF] bg-[#FFFFFF] text-[#101828] font-medium hover:bg-[#F7F9FC] transition-colors" type="button">Next</button>
+</div>
+</div>
+</div>
+</main>
+<!-- Right-Hand Slide-Over Track Inspector (480px wide, pure #FFFFFF, 1px #DFE5EF left border, full height) -->
+<aside class="w-[480px] shrink-0 h-screen bg-[#FFFFFF] border-l border-[#DFE5EF] flex flex-col justify-between" id="track-inspector">
+<!-- Inspector Header -->
+<div class="p-6 border-b border-[#DFE5EF] flex items-start justify-between gap-4">
+<div class="flex items-center gap-4 min-w-0">
+<img class="w-14 h-14 rounded-lg object-cover border border-[#DFE5EF] shrink-0" data-alt="Atmospheric Italian indie album cover depicting calm Adriatic sea waves at dusk with deep electric blue water, clean horizon line, and subtle film grain, minimalist European editorial photography in crisp light-mode tones." id="inspector-cover" src="https://lh3.googleusercontent.com/aida-public/AB6AXuAkOBhmXUztvjmqjY8-tzdA20iL9gBuuKCvLDWxs7OF23ESAoLRbOPHPQsreFGNaEpr2eInTTyTD9mSgFHuZrml9sKwEM8ug7Z5DUNhk4mhGQ_h9u1lgctXl-OT8tXGpjTw2H4WGAnvgd8iseaWnHmm76718ZPZNu4Pb3vNbEUVaP7z1z69o2gLXLRdMW73-5Gi1OtuJWllXWxqpHc3ALxe8Vk58of1uNtoxUhnBDhsGjoCZuM09bGoCUiebXxkHgo"/>
+<div class="min-w-0">
+<h2 class="text-lg font-bold text-[#101828] truncate leading-snug" id="inspector-title">La mareggiata del 66</h2>
+<p class="text-sm text-[#475467] truncate" id="inspector-artist">Non voglio che Clara</p>
+<span class="mt-1.5 inline-flex items-center px-2 py-0.5 rounded-md bg-[#F7F9FC] border border-[#DFE5EF] font-mono-code text-xs text-[#101828]" id="inspector-isrc">DEBL60986814</span>
+</div>
+</div>
+<button aria-label="Close track inspector" class="w-8 h-8 rounded-lg text-[#475467] hover:bg-[#F7F9FC] hover:text-[#101828] flex items-center justify-center transition-colors shrink-0" id="close-inspector-btn" type="button">
+<span class="material-symbols-outlined text-[20px]">close</span>
+</button>
+</div>
+<!-- Scrollable Inspector Body -->
+<div class="flex-1 overflow-y-auto oma-scrollbar p-6 space-y-6">
+<!-- Custom OMA Brand Audio Player Card (#F7F9FC, 12px radius) -->
+<div class="bg-[#F7F9FC] border border-[#DFE5EF] rounded-[12px] p-4">
+<div class="flex items-center gap-3.5">
+<!-- Crisp outline #235CFF play button -->
+<button aria-label="Play or pause preview" class="w-10 h-10 rounded-full border-[1.5px] border-primary text-primary bg-[#FFFFFF] hover:bg-[#E8EEFF] flex items-center justify-center shrink-0 transition-colors" id="oma-play-btn" type="button">
+<span class="material-symbols-outlined text-[20px]" id="oma-play-icon">play_arrow</span>
+</button>
+<!-- Vertical rounded-bar #235CFF waveform visualization with vivid #FFD600 yellow vertical playhead cursor -->
+<div aria-label="Audio waveform" class="relative flex-1 h-10 flex items-center justify-between gap-[3px] cursor-pointer select-none" id="waveform-container">
+<!-- Playhead Cursor (#FFD600) -->
+<div class="absolute top-0 bottom-0 w-[2px] bg-[#FFD600] z-10 pointer-events-none" id="waveform-playhead" style="left: 23.6%;"></div>
+<!-- Waveform Bars (rendered via JS for crispness) -->
+</div>
+</div>
+<div class="mt-2.5 flex items-center justify-between">
+<span class="text-[11px] font-medium text-[#475467]">Master WAV · 44.1 kHz / 24-bit</span>
+<span class="font-mono-code text-xs text-[#101828]" id="oma-timecode">00:42 / 02:58</span>
+</div>
+</div>
+<!-- Level 1 · Core Metadata -->
+<section class="space-y-3">
+<h3 class="text-xs font-semibold uppercase tracking-wider text-[#475467]">Level 1 · Core Metadata</h3>
+<div class="rounded-[12px] border border-[#DFE5EF] divide-y divide-[#DFE5EF] bg-[#FFFFFF]">
+<div class="px-4 py-2.5 flex items-center justify-between gap-4">
+<span class="text-xs text-[#475467]">Recording Title</span>
+<span class="text-xs font-medium text-[#101828] text-right">La mareggiata del 66</span>
+</div>
+<div class="px-4 py-2.5 flex items-center justify-between gap-4">
+<span class="text-xs text-[#475467]">Main Artist</span>
+<span class="text-xs font-medium text-[#101828] text-right">Non voglio che Clara</span>
+</div>
+<div class="px-4 py-2.5 flex items-center justify-between gap-4">
+<span class="text-xs text-[#475467]">ISRC</span>
+<span class="font-mono-code text-xs text-[#101828]">DEBL60986814</span>
+</div>
+<div class="px-4 py-2.5 flex items-center justify-between gap-4">
+<span class="text-xs text-[#475467]">Duration</span>
+<span class="font-mono-code text-xs text-[#101828]">02:58</span>
+</div>
+<div class="px-4 py-2.5 flex items-center justify-between gap-4">
+<span class="text-xs text-[#475467]">P-Line</span>
+<span class="text-xs font-medium text-[#101828] text-right">2024 Picicca Dischi Srl</span>
+</div>
+</div>
+</section>
+<!-- Level 2 · Linked Works & CWR -->
+<section class="space-y-3">
+<h3 class="text-xs font-semibold uppercase tracking-wider text-[#475467]">Level 2 · Linked Works &amp; CWR</h3>
+<div class="rounded-[12px] border border-[#DFE5EF] divide-y divide-[#DFE5EF] bg-[#FFFFFF]">
+<div class="px-4 py-2.5 flex items-center justify-between gap-4">
+<span class="text-xs text-[#475467]">Work ID</span>
+<span class="font-mono-code text-xs text-[#101828]">OMA-WRK-004819</span>
+</div>
+<div class="px-4 py-2.5 flex items-center justify-between gap-4">
+<span class="text-xs text-[#475467]">ISWC</span>
+<span class="font-mono-code text-xs text-[#101828]">T-312.849.201-4</span>
+</div>
+<div class="px-4 py-2.5 flex items-center justify-between gap-4">
+<span class="text-xs text-[#475467]">CWR Registration</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E8EEFF] text-primary text-xs font-medium">ACK · SIAE</span>
+</div>
+<div class="px-4 py-2.5 flex items-center justify-between gap-4">
+<span class="text-xs text-[#475467]">Publisher Share</span>
+<span class="font-mono-code text-xs text-[#101828]">50.00%</span>
+</div>
+</div>
+</section>
+<!-- Level 3 · DSP & Delivery -->
+<section class="space-y-3">
+<h3 class="text-xs font-semibold uppercase tracking-wider text-[#475467]">Level 3 · DSP &amp; Delivery</h3>
+<div class="rounded-[12px] border border-[#DFE5EF] divide-y divide-[#DFE5EF] bg-[#FFFFFF]">
+<div class="px-4 py-2.5 flex items-center justify-between gap-4">
+<span class="text-xs text-[#475467]">Primary UPC</span>
+<span class="font-mono-code text-xs text-[#101828]">8054129840127</span>
+</div>
+<div class="px-4 py-2.5 flex items-center justify-between gap-4">
+<span class="text-xs text-[#475467]">DDEX ERN 4.3</span>
+<span class="inline-flex items-center px-2 py-0.5 rounded-md bg-[#E8EEFF] text-primary text-xs font-medium">Delivered</span>
+</div>
+<div class="px-4 py-2.5 flex items-center justify-between gap-4">
+<span class="text-xs text-[#475467]">SHA-256 Checksum</span>
+<span class="font-mono-code text-xs text-[#475467]">9f84c2...e10a</span>
+</div>
+</div>
+</section>
+</div>
+<!-- Spacious Sticky Bottom Bar -->
+<div class="p-5 border-t border-[#DFE5EF] bg-[#FFFFFF] flex items-center justify-between gap-2.5">
+<div class="flex items-center gap-2.5">
+<button class="h-10 px-3.5 rounded-lg border border-[#DFE5EF] bg-[#FFFFFF] text-sm font-medium text-[#101828] hover:bg-[#F7F9FC] transition-colors whitespace-nowrap" type="button">Add to playlist</button>
+<button class="h-10 px-3.5 rounded-lg border border-[#DFE5EF] bg-[#FFFFFF] text-sm font-medium text-[#101828] hover:bg-[#F7F9FC] transition-colors whitespace-nowrap" type="button">Export CSV</button>
+</div>
+<button class="h-10 px-4 rounded-lg bg-[#1746D1] hover:bg-[#133BB3] text-sm font-medium text-[#FFFFFF] transition-colors whitespace-nowrap" type="button">Emit .zav</button>
+</div>
+</aside>
+</div>
+<script>
+    (function () {
+      const waveformContainer = document.getElementById('waveform-container');
+      const playhead = document.getElementById('waveform-playhead');
+      const playBtn = document.getElementById('oma-play-btn');
+      const playIcon = document.getElementById('oma-play-icon');
+      const timecodeEl = document.getElementById('oma-timecode');
+      const inspector = document.getElementById('track-inspector');
+      const closeBtn = document.getElementById('close-inspector-btn');
+
+      // Generate vertical rounded-bar #235CFF waveform visualization
+      const heights = [
+        28, 42, 65, 50, 82, 92, 60, 44, 74, 88, 54, 38, 70, 95, 78, 52,
+        64, 84, 46, 32, 68, 90, 72, 48, 58, 80, 42, 30, 62, 76, 54, 36,
+        66, 86, 58, 40, 50, 70, 44, 28
+      ];
+
+      const totalBars = heights.length;
+      let progress = 0.236; // 00:42 / 02:58
+      let isPlaying = false;
+      let timer = null;
+      const totalSeconds = 178; // 02:58
+
+      function renderBars() {
+        const existingBars = waveformContainer.querySelectorAll('.wf-bar');
+        existingBars.forEach(b => b.remove());
+
+        heights.forEach((h, idx) => {
+          const bar = document.createElement('div');
+          const ratio = idx / totalBars;
+          const isPlayed = ratio <= progress;
+          bar.className = 'wf-bar w-[3px] rounded-full transition-colors duration-150 ' + (isPlayed ? 'bg-primary' : 'bg-primary/25');
+          bar.style.height = h + '%';
+          waveformContainer.appendChild(bar);
+        });
+      }
+
+      function formatTime(sec) {
+        const m = Math.floor(sec / 60).toString().padStart(2, '0');
+        const s = Math.floor(sec % 60).toString().padStart(2, '0');
+        return m + ':' + s;
+      }
+
+      function updatePlayerUI() {
+        playhead.style.left = (progress * 100) + '%';
+        const currentSec = Math.round(progress * totalSeconds);
+        timecodeEl.textContent = formatTime(currentSec) + ' / 02:58';
+        renderBars();
+      }
+
+      renderBars();
+
+      playBtn.addEventListener('click', () => {
+        isPlaying = !isPlaying;
+        playIcon.textContent = isPlaying ? 'pause' : 'play_arrow';
+        if (isPlaying) {
+          timer = setInterval(() => {
+            progress += 0.0056;
+            if (progress >= 1) {
+              progress = 0;
+              isPlaying = false;
+              playIcon.textContent = 'play_arrow';
+              clearInterval(timer);
+            }
+            updatePlayerUI();
+          }, 1000);
+        } else {
+          clearInterval(timer);
+        }
+      });
+
+      waveformContainer.addEventListener('click', (e) => {
+        const rect = waveformContainer.getBoundingClientRect();
+        progress = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+        updatePlayerUI();
+      });
+
+      // Row selection & Inspector toggle
+      const rows = document.querySelectorAll('.recording-row');
+      rows.forEach((row) => {
+        row.addEventListener('click', () => {
+          rows.forEach(r => {
+            r.classList.remove('bg-[#F3F6FF]');
+            r.classList.add('hover:bg-[#F7F9FC]');
+          });
+          row.classList.add('bg-[#F3F6FF]');
+          row.classList.remove('hover:bg-[#F7F9FC]');
+          inspector.classList.remove('hidden');
+
+          const title = row.querySelector('.text-sm.font-semibold')?.textContent || '';
+          const artist = row.querySelector('.text-xs.text-\\[\\#475467\\]')?.textContent || '';
+          const isrc = row.querySelector('.font-mono-code')?.textContent || '';
+
+          document.getElementById('inspector-title').textContent = title;
+          document.getElementById('inspector-artist').textContent = artist;
+          document.getElementById('inspector-isrc').textContent = isrc;
+        });
+      });
+
+      closeBtn.addEventListener('click', () => {
+        inspector.classList.add('hidden');
+      });
+    })();
+  </script>
+</body></html>

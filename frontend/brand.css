@@ -1975,3 +1975,603 @@ body.drawer-open .toast-stack { right: auto; left: 248px; }
     transition-duration: 0.01ms !important;
   }
 }
+
+/* ==========================================================================
+   BRAND KIT v2 DEFINITIVE SYSTEM (Defeats urban.css leaks · 100% Stitch v2)
+   Strict palette: #FFFFFF, #F7F9FC, #235CFF, #1746D1, #FFD600, #101828, #475467, #DFE5EF
+   ========================================================================== */
+
+/* 1. Pure Sidebar: clean oma. logo + sleek 40px pills, zero left stripe, zero ::before */
+aside.brand-sidebar {
+  width: 224px;
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--sidebar-border);
+}
+aside.brand-sidebar .sidebar-brand {
+  padding: 24px 20px 18px;
+  border-bottom: none;
+}
+aside.brand-sidebar nav#nav.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 4px 12px 16px;
+  flex: 1;
+}
+aside.brand-sidebar nav#nav.sidebar-nav button {
+  display: flex !important;
+  align-items: center !important;
+  gap: 11px !important;
+  width: 100% !important;
+  height: 40px !important;
+  min-height: 40px !important;
+  padding: 0 12px !important;
+  margin: 0 !important;
+  border: none !important;
+  border-left: none !important;
+  border-radius: 8px !important;
+  background: transparent !important;
+  color: var(--ink-secondary) !important;
+  font-family: var(--font-sans) !important;
+  font-size: 14px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
+  text-align: left !important;
+}
+aside.brand-sidebar nav#nav.sidebar-nav button::before {
+  content: none !important;
+  display: none !important;
+}
+aside.brand-sidebar nav#nav.sidebar-nav button:hover {
+  background: var(--sidebar-hover) !important;
+  color: var(--ink) !important;
+}
+aside.brand-sidebar nav#nav.sidebar-nav button[aria-current="true"] {
+  background: var(--sidebar-active) !important;
+  color: var(--blue) !important;
+  font-weight: 600 !important;
+  border: none !important;
+  border-left: none !important;
+  box-shadow: none !important;
+}
+aside.brand-sidebar nav#nav.sidebar-nav button .nav-icon-svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--muted);
+}
+aside.brand-sidebar nav#nav.sidebar-nav button[aria-current="true"] .nav-icon-svg {
+  color: var(--blue);
+}
+aside.brand-sidebar .sidebar-foot {
+  padding: 14px 18px 18px;
+  border-top: 1px solid var(--sidebar-border);
+}
+.workspace {
+  margin-left: 224px;
+}
+
+/* 2. Strict Brand-Kit Pills (zero off-brand orange/mint clutter) */
+.pill[data-tone="accent"],
+.pill[data-tone="success"],
+.pill[data-tone="warning"] {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent-border);
+  color: var(--accent-ink);
+  border-radius: 6px;
+  font-family: var(--font-sans);
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+}
+.pill[data-tone="neutral"] {
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  color: var(--muted);
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 8px;
+}
+.pill[data-tone="warning"] {
+  background: var(--bg-elevated);
+  border-color: var(--line-strong);
+  color: var(--ink-secondary);
+}
+.role-pill {
+  border-radius: 6px !important;
+  padding: 2px 7px !important;
+}
+.account[data-auth="ok"] .account-dot,
+.status-dot-live {
+  background: var(--blue);
+}
+
+/* 3. Clean Page Header & Underline Sub-Tabs */
+.page-head {
+  align-items: center;
+  margin-bottom: 20px;
+}
+.page-head h1 {
+  font-family: var(--font-sans);
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+}
+.ov-date-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--bg-surface);
+  color: var(--ink-secondary);
+  font-size: 13px;
+  font-weight: 500;
+}
+.ov-date-pill svg { color: var(--muted); }
+
+.tabs {
+  gap: 22px;
+  padding: 0;
+  margin-bottom: 18px;
+  border-bottom: 1px solid var(--line);
+}
+.tabs button {
+  padding: 8px 2px 11px;
+  border-radius: 0;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: transparent;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 500;
+  margin-bottom: -1px;
+}
+.tabs button:hover {
+  background: transparent;
+  color: var(--ink);
+}
+.tabs button[aria-current="true"] {
+  background: transparent;
+  border-color: transparent;
+  border-bottom: 2px solid var(--blue);
+  color: var(--blue);
+  font-weight: 600;
+}
+
+/* 4. Executive 4-KPI Row (Designer Homepage_mockup.png + Stitch 01_dashboard) */
+.stat-grid-v2 {
+  gap: 18px;
+  margin-bottom: 20px;
+}
+.stat-grid-v2 .metric {
+  border-radius: 16px;
+  padding: 18px 20px 20px;
+  min-height: 108px;
+  justify-content: space-between;
+  gap: 14px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
+}
+.stat-grid-v2 .metric .metric-head-row {
+  align-items: flex-start;
+}
+.stat-grid-v2 .metric .metric-head-row span {
+  font-family: var(--font-sans);
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--muted);
+  text-transform: none;
+  letter-spacing: 0;
+}
+.kpi-svg-icon {
+  width: 22px;
+  height: 22px;
+  flex: none;
+  color: var(--blue);
+}
+.stat-grid-v2 .metric strong {
+  font-family: var(--font-sans);
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* 5. Signature 2-Column Hero Split: Royalties Spline Chart + Top Catalogue */
+.ov-hero-split {
+  display: grid;
+  grid-template-columns: 1.42fr 1fr;
+  gap: 20px;
+  margin-bottom: 24px;
+}
+.ov-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 22px 24px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+.ov-chart-card {
+  padding-bottom: 0;
+}
+.ov-card-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+.ov-card-head h3 {
+  margin: 0;
+  font-family: var(--font-sans);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.015em;
+}
+.ov-card-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ov-chart-total {
+  font-family: var(--font-sans);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.ov-spline-svg {
+  width: calc(100% + 48px);
+  margin-left: -24px;
+  height: 195px;
+  display: block;
+  margin-top: auto;
+}
+.ov-view-all {
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--blue);
+  white-space: nowrap;
+}
+.ov-view-all:hover {
+  background: transparent;
+  text-decoration: underline;
+}
+.ov-top-list {
+  display: flex;
+  flex-direction: column;
+}
+.ov-top-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 6px;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  transition: background 0.14s ease;
+}
+.ov-top-row:first-child { border-top: none; padding-top: 4px; }
+.ov-top-row:hover { background: var(--bg-elevated); }
+.ov-top-row img.catalog-cover,
+.ov-top-row .catalog-cover-placeholder {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  flex: none;
+}
+.ov-top-info {
+  min-width: 0;
+  flex: 1;
+}
+.ov-top-info strong {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ov-top-info span {
+  display: block;
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ov-top-dur {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink);
+  flex: none;
+}
+
+/* 6. Clean Table Typography (Inter SemiBold headers, IBM Plex Mono ONLY for codes/durations) */
+.bar {
+  background: var(--bg-surface);
+  padding: 14px 18px;
+  gap: 12px;
+}
+.bar label {
+  font-family: var(--font-sans) !important;
+  font-size: 12px !important;
+  font-weight: 600 !important;
+  text-transform: none !important;
+  letter-spacing: 0 !important;
+  color: var(--muted) !important;
+}
+.grid-sticky thead th {
+  font-family: var(--font-sans) !important;
+  font-size: 11.5px !important;
+  font-weight: 600 !important;
+  letter-spacing: 0.05em !important;
+  text-transform: uppercase !important;
+  color: var(--muted) !important;
+  background: var(--bg-elevated) !important;
+  padding: 11px 16px !important;
+}
+tbody td {
+  padding: 12px 16px !important;
+  border-bottom: 1px solid var(--line);
+}
+tbody tr.is-inspected td,
+tbody tr.is-kb-focus td {
+  box-shadow: none !important;
+}
+tbody tr.is-inspected td {
+  background: var(--accent-soft) !important;
+}
+
+/* Unified Cover Thumbnail + Hover Outline Play Overlay (No double icon clutter!) */
+.track-thumb-wrap {
+  position: relative;
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  flex: none;
+  overflow: hidden;
+}
+.track-thumb-wrap img.catalog-cover,
+.track-thumb-wrap .catalog-cover-placeholder {
+  width: 40px;
+  height: 40px;
+  border-radius: 8px;
+  display: block;
+}
+.inline-play-overlay {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: 8px;
+  background: rgba(16, 24, 40, 0.42);
+  color: #ffffff;
+  opacity: 0;
+  padding: 0;
+  transition: opacity 0.14s ease, background 0.14s ease;
+}
+.track-thumb-wrap:hover .inline-play-overlay,
+tr:hover .inline-play-overlay,
+.inline-play-overlay:focus-visible {
+  opacity: 1;
+}
+.inline-play-overlay:hover {
+  background: rgba(35, 92, 255, 0.85);
+}
+.row-title-stack {
+  min-width: 0;
+}
+.row-sub-artist {
+  font-size: 12px;
+  color: var(--muted);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 240px;
+}
+
+/* 7. Compact 2-Line CWR Splits Cell (Stitch 03_publishing_works) */
+.cwr-splits-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 240px;
+  max-width: 310px;
+}
+.cwr-splits-top {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.cwr-validation-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-family: var(--font-sans);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.cwr-split-bar {
+  flex: 1;
+  height: 6px;
+  min-width: 96px;
+  max-width: 130px;
+  background: #a8c1ff;
+  border-radius: 999px;
+  overflow: hidden;
+  display: flex;
+}
+.cwr-split-bar-primary {
+  height: 100%;
+  background: #235cff;
+  border-radius: 999px 0 0 999px;
+}
+.cwr-splits-bottom {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  line-height: 1.3;
+}
+.society-pill {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 10px;
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-secondary);
+  background: var(--bg-elevated);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+/* 8. Royalties 4-KPI Grid & Editorial Empty State (Stitch 04_royalties_empty_and_kpis) */
+.royalties-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  margin-bottom: 20px;
+}
+.royalties-kpi-card {
+  background: var(--bg-surface);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  min-height: 108px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.03);
+}
+.royalties-kpi-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+.royalties-kpi-label {
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--muted);
+}
+.royalties-kpi-value {
+  font-family: var(--font-sans);
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+  margin-top: 12px;
+}
+.oma-empty-state {
+  max-width: 440px;
+  margin: 0 auto;
+  padding: 36px 16px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+.oma-empty-icon-circle {
+  width: 52px;
+  height: 52px;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  display: grid;
+  place-items: center;
+  margin-bottom: 14px;
+}
+.oma-empty-signal-line {
+  width: 32px;
+  height: 3px;
+  border-radius: 999px;
+  background: #ffd600;
+  margin-bottom: 16px;
+}
+.oma-empty-title {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--ink);
+}
+.oma-empty-subtitle {
+  margin: 0 0 20px;
+  font-size: 13.5px;
+  color: var(--muted);
+  line-height: 1.55;
+}
+
+/* 9. Zero Crushing When Inspector Opens + Crisp Brand Audio Deck (Stitch 02) */
+.inspector-drawer {
+  width: min(490px, 38vw);
+}
+body.drawer-open .wrap {
+  padding-right: calc(min(490px, 38vw) + 24px);
+}
+body.drawer-open .grid-sticky thead th:nth-child(n+5),
+body.drawer-open .grid-sticky tbody td:nth-child(n+5) {
+  display: none;
+}
+body.drawer-open .bar label:not(.wide) {
+  min-width: 110px;
+}
+.inspector-body {
+  padding-bottom: 24px;
+}
+.inspector-footer-actions {
+  position: sticky;
+  bottom: 0;
+  background: var(--bg-surface);
+  border-top: 1px solid var(--line);
+  padding: 14px 4px 18px;
+  margin-top: 16px;
+  z-index: 5;
+}
+.deck-play-btn {
+  width: 38px !important;
+  height: 38px !important;
+  border-radius: 50% !important;
+  border: 1.8px solid var(--blue) !important;
+  background: var(--bg-surface) !important;
+  color: var(--blue) !important;
+  display: inline-grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+}
+.deck-play-btn:hover {
+  background: var(--blue) !important;
+  color: #ffffff !important;
+}
+.oma-waveform {
+  cursor: pointer;
+}
+
+@media (max-width: 1100px) {
+  .ov-hero-split, .royalties-kpi-grid { grid-template-columns: 1fr; }
+}

@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+
+<html class="light" lang="en"><head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1.0" name="viewport"/>
+<title>oma. — Royalties / Statements</title>
+<script src="https://cdn.tailwindcss.com?plugins=forms,container-queries"></script>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&amp;family=Inter:wght@400;500;600;700;800&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<link href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&amp;display=swap" rel="stylesheet"/>
+<script id="tailwind-config">
+    tailwind.config = {
+      darkMode: "class",
+      theme: {
+        extend: {
+          colors: {
+            "primary": "#235CFF",
+            "background-light": "#f5f6f8",
+            "background-dark": "#0f1423",
+          },
+          fontFamily: {
+            "display": ["Public Sans"]
+          },
+          borderRadius: {"DEFAULT": "0.25rem", "lg": "0.5rem", "xl": "0.75rem", "full": "9999px"},
+        },
+      },
+    }
+  </script>
+<style>
+    :root {
+      --oma-brand-blue: #235CFF;
+      --oma-action-blue: #1746D1;
+      --oma-action-blue-hover: #1239B0;
+      --oma-yellow: #FFD600;
+      --oma-ink: #101828;
+      --oma-muted: #475467;
+      --oma-page-bg: #F7F9FC;
+      --oma-surface: #FFFFFF;
+      --oma-border: #DFE5EF;
+      --oma-active-pill: #E8EEFF;
+      --oma-hover-surface: #F2F5FA;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--oma-page-bg);
+      color: var(--oma-ink);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+
+    .font-mono-code {
+      font-family: 'IBM Plex Mono', monospace;
+    }
+
+    .oma-sidebar {
+      width: 232px;
+      background-color: var(--oma-surface);
+      border-right: 1px solid var(--oma-border);
+    }
+
+    .oma-main-canvas {
+      background-color: var(--oma-page-bg);
+    }
+
+    @media (min-width: 768px) {
+      .oma-main-canvas {
+        margin-left: 232px;
+      }
+    }
+
+    .oma-nav-active {
+      background-color: var(--oma-active-pill);
+      color: var(--oma-brand-blue);
+      border-radius: 8px;
+      height: 40px;
+    }
+
+    .oma-nav-inactive {
+      color: var(--oma-muted);
+      border-radius: 8px;
+      height: 40px;
+    }
+
+    .oma-nav-inactive:hover {
+      background-color: var(--oma-hover-surface);
+      color: var(--oma-ink);
+    }
+
+    .oma-card {
+      background-color: var(--oma-surface);
+      border: 1px solid var(--oma-border);
+      border-radius: 16px;
+    }
+
+    .oma-btn-primary {
+      background-color: var(--oma-action-blue);
+      color: #FFFFFF;
+      border-radius: 8px;
+      transition: background-color 150ms ease;
+    }
+
+    .oma-btn-primary:hover {
+      background-color: var(--oma-action-blue-hover);
+    }
+
+    .oma-btn-secondary {
+      background-color: var(--oma-surface);
+      color: var(--oma-ink);
+      border: 1px solid var(--oma-border);
+      border-radius: 8px;
+      transition: background-color 150ms ease, border-color 150ms ease;
+    }
+
+    .oma-btn-secondary:hover {
+      background-color: var(--oma-hover-surface);
+    }
+
+    .oma-subtab-active {
+      color: var(--oma-brand-blue);
+      border-bottom: 2px solid var(--oma-brand-blue);
+    }
+
+    .oma-subtab-inactive {
+      color: var(--oma-muted);
+      border-bottom: 2px solid transparent;
+    }
+
+    .oma-subtab-inactive:hover {
+      color: var(--oma-ink);
+    }
+
+    .oma-empty-circle {
+      width: 56px;
+      height: 56px;
+      background-color: var(--oma-active-pill);
+      border-radius: 9999px;
+    }
+
+    .oma-yellow-signal {
+      width: 40px;
+      height: 3px;
+      background-color: var(--oma-yellow);
+      border-radius: 9999px;
+    }
+
+    .material-symbols-outlined {
+      font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24;
+      font-size: 20px;
+      line-height: 1;
+    }
+
+    .material-symbols-24 {
+      font-size: 24px;
+      width: 24px;
+      height: 24px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body class="min-h-screen">
+<!-- Left Sidebar (Permanent, 232px) -->
+<aside class="oma-sidebar fixed left-0 top-0 h-screen hidden md:flex flex-col justify-between p-4 z-40">
+<div class="flex flex-col gap-6">
+<!-- Brand Logo -->
+<div class="px-3 pt-2 pb-1">
+<a class="inline-flex items-baseline gap-0.5 text-2xl font-extrabold tracking-tight text-primary select-none" href="#">
+<span>oma</span><span class="inline-block w-1.5 h-1.5 rounded-full ml-0.5" style="background-color: var(--oma-yellow);"></span>
+</a>
+</div>
+<!-- Navigation Items -->
+<nav aria-label="Main Navigation" class="flex flex-col gap-1">
+<a class="oma-nav-inactive px-3 flex items-center gap-3 text-sm font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="library_music">library_music</span>
+<span>Catalogue</span>
+</a>
+<a class="oma-nav-inactive px-3 flex items-center gap-3 text-sm font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="music_note">music_note</span>
+<span>Works</span>
+</a>
+<a class="oma-nav-inactive px-3 flex items-center gap-3 text-sm font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="album">album</span>
+<span>Recordings</span>
+</a>
+<a aria-current="page" class="oma-nav-active px-3 flex items-center gap-3 text-sm font-semibold transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="bar_chart">bar_chart</span>
+<span>Royalties</span>
+</a>
+<a class="oma-nav-inactive px-3 flex items-center gap-3 text-sm font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="group">group</span>
+<span>Clients</span>
+</a>
+<a class="oma-nav-inactive px-3 flex items-center gap-3 text-sm font-medium transition-colors duration-150" href="#">
+<span class="material-symbols-outlined" data-icon="settings">settings</span>
+<span>Settings</span>
+</a>
+</nav>
+</div>
+</aside>
+<!-- Mobile Top Header -->
+<header class="md:hidden flex items-center justify-between px-4 py-3 bg-white border-b" style="border-color: var(--oma-border);">
+<a class="inline-flex items-baseline gap-0.5 text-2xl font-extrabold tracking-tight text-primary" href="#">
+<span>oma</span><span class="inline-block w-1.5 h-1.5 rounded-full ml-0.5" style="background-color: var(--oma-yellow);"></span>
+</a>
+<span class="text-sm font-semibold" style="color: var(--oma-ink);">Royalties</span>
+</header>
+<!-- Main Content Area -->
+<main class="oma-main-canvas min-h-screen">
+<div class="max-w-7xl mx-auto px-6 md:px-10 py-8">
+<!-- Header Row -->
+<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
+<h1 class="text-2xl md:text-3xl font-bold tracking-tight" style="color: var(--oma-ink);">Royalties</h1>
+<div class="flex items-center gap-3">
+<button class="oma-btn-secondary h-10 px-4 text-sm font-semibold inline-flex items-center justify-center" type="button">
+            Accounting Ledger
+          </button>
+<button class="oma-btn-primary h-10 px-4 text-sm font-semibold inline-flex items-center justify-center" onclick="openImportModal()" type="button">
+            Import Statement CSV
+          </button>
+</div>
+</div>
+<!-- Sub-tabs -->
+<div class="flex items-center gap-8 border-b mb-8" role="tablist" style="border-color: var(--oma-border);">
+<button aria-selected="true" class="oma-subtab-active pb-3 text-sm font-semibold transition-colors duration-150" role="tab" type="button">
+          Statements
+        </button>
+<button aria-selected="false" class="oma-subtab-inactive pb-3 text-sm font-medium transition-colors duration-150" role="tab" type="button">
+          Allocations
+        </button>
+<button aria-selected="false" class="oma-subtab-inactive pb-3 text-sm font-medium transition-colors duration-150" role="tab" type="button">
+          Period Reconciliation
+        </button>
+</div>
+<!-- KPI Row -->
+<section aria-label="Royalties Summary" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 mb-8">
+<!-- KPI 1 -->
+<div class="oma-card p-5 flex flex-col justify-between gap-4">
+<div class="flex items-start justify-between">
+<span class="text-sm font-medium" style="color: var(--oma-muted);">Total imported</span>
+<span class="material-symbols-outlined material-symbols-24 text-primary" data-icon="upload_file">upload_file</span>
+</div>
+<div class="text-2xl font-bold tracking-tight" style="color: var(--oma-ink);">€0.00</div>
+</div>
+<!-- KPI 2 -->
+<div class="oma-card p-5 flex flex-col justify-between gap-4">
+<div class="flex items-start justify-between">
+<span class="text-sm font-medium" style="color: var(--oma-muted);">Total allocated</span>
+<span class="material-symbols-outlined material-symbols-24 text-primary" data-icon="account_balance_wallet">account_balance_wallet</span>
+</div>
+<div class="text-2xl font-bold tracking-tight" style="color: var(--oma-ink);">€0.00</div>
+</div>
+<!-- KPI 3 -->
+<div class="oma-card p-5 flex flex-col justify-between gap-4">
+<div class="flex items-start justify-between">
+<span class="text-sm font-medium" style="color: var(--oma-muted);">Contested escrow</span>
+<span class="material-symbols-outlined material-symbols-24 text-primary" data-icon="lock">lock</span>
+</div>
+<div class="text-2xl font-bold tracking-tight" style="color: var(--oma-ink);">€0.00</div>
+</div>
+<!-- KPI 4 -->
+<div class="oma-card p-5 flex flex-col justify-between gap-4">
+<div class="flex items-start justify-between">
+<span class="text-sm font-medium" style="color: var(--oma-muted);">Reconciliation variance</span>
+<span class="material-symbols-outlined material-symbols-24 text-primary" data-icon="fact_check">fact_check</span>
+</div>
+<div class="text-2xl font-bold tracking-tight" style="color: var(--oma-ink);">€0.00</div>
+</div>
+</section>
+<!-- Empty State Card -->
+<section class="oma-card px-6 py-16 md:py-20 flex flex-col items-center justify-center text-center">
+<div class="oma-empty-circle flex items-center justify-center mb-4">
+<span class="material-symbols-outlined material-symbols-24 text-primary" data-icon="receipt_long">receipt_long</span>
+</div>
+<div class="oma-yellow-signal mb-5"></div>
+<h2 class="text-lg font-semibold mb-2" style="color: var(--oma-ink);">No royalty statements imported yet</h2>
+<p class="text-sm max-w-md mb-7 leading-relaxed" style="color: var(--oma-muted);">
+          Upload a DSP or collecting society CSV statement to run penny-exact multi-domain allocations.
+        </p>
+<button class="oma-btn-primary h-10 px-5 text-sm font-semibold inline-flex items-center justify-center gap-1.5" onclick="openImportModal()" type="button">
+<span>Import Statement CSV -&gt;</span>
+</button>
+</section>
+</div>
+</main>
+<script>
+    function openImportModal() {
+      // Lightweight interaction feedback
+      const btn = document.activeElement;
+      if (btn) {
+        btn.style.transform = 'scale(0.98)';
+        setTimeout(() => {
+          btn.style.transform = 'scale(1)';
+        }, 120);
+      }
+    }
+  </script>
+</body></html>

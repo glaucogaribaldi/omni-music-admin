@@ -1,0 +1,26 @@
+{
+  "projectId": "13056823859864000184",
+  "designSystem": "assets/3118594817852026577",
+  "screens": {
+    "04_royalties_empty_and_kpis": {
+      "id": "b81b145859f442acaac0758cbe055b3b",
+      "title": "Royalties / Statements",
+      "url": "https://stitch.google.com/projects/13056823859864000184?node-id=b81b145859f442acaac0758cbe055b3b"
+    },
+    "03_publishing_works": {
+      "id": "bf50174f9f0e497b8401eaf42bf44017",
+      "title": "oma. \u2014 Publishing / Works",
+      "url": "https://stitch.google.com/projects/13056823859864000184?node-id=bf50174f9f0e497b8401eaf42bf44017"
+    },
+    "01_dashboard": {
+      "id": "13040da07f5e44d191d3097647fe5f6c",
+      "title": "oma. \u2014 Dashboard",
+      "url": "https://stitch.google.com/projects/13056823859864000184?node-id=13040da07f5e44d191d3097647fe5f6c"
+    },
+    "02_recordings_inspector": {
+      "id": "ded3be023de44b34a6bd86891f08533f",
+      "title": "Catalogue / Recordings \u2014 Track Inspector",
+      "url": "https://stitch.google.com/projects/13056823859864000184?node-id=ded3be023de44b34a6bd86891f08533f"
+    }
+  }
+}
