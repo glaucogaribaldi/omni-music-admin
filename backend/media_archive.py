@@ -82,10 +82,10 @@ def media_root(db_path):
 
 def archive_one(db, root, row, ftp, base="/www.pianodivino.com/oma"):
     file_id, client, kind, expected_sha = row[0], row[1], row[2], row[3]
-    expected_size = row[4] if len(row) > 4 else source.stat().st_size
     source = Path(root) / file_id
     if not source.exists():
         raise FileNotFoundError(f"Local staging file {source} does not exist.")
+    expected_size = row[4] if len(row) > 4 else source.stat().st_size
 
     # Transition state to 'transferring'
     with db:

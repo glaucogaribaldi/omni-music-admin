@@ -31,6 +31,7 @@ from zav_api import (
     verify_public_copy,
 )
 import hashlib
+import logging
 import os
 import time
 import sqlite3
@@ -39,16 +40,50 @@ from pathlib import Path
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 from decimal import Decimal, ROUND_HALF_UP
 
+logger = logging.getLogger("oma.server")
+
 BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 stage_db_candidate = os.path.join(BASE_DIR, "data", "oma_stage_v3.db")
 default_db = stage_db_candidate if os.path.exists(stage_db_candidate) else os.path.join(BASE_DIR, "data", "oma.db")
 DB_PATH = os.environ.get("OMA_DB_PATH", default_db)
 FRONTEND_DIR = os.path.join(BASE_DIR, "frontend")
 
+MAX_LOGIN_BYTES = 64 * 1024
+MAX_BODY_BYTES = 10 * 1024 * 1024
+MAX_MEDIA_UPLOAD_BYTES = 512 * 1024 * 1024
+BLOCKED_STATIC_EXTENSIONS = frozenset({
+    ".php",
+    ".htaccess",
+    ".env",
+    ".db",
+    ".sqlite",
+    ".sqlite3",
+})
+
+
+def _configure_sqlite_pragmas(conn, mode='ro'):
+    conn.execute("PRAGMA busy_timeout=5000")
+    conn.execute("PRAGMA foreign_keys=ON")
+    if mode in ('rw', 'rwc'):
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
+
+
+def ensure_db_wal(db_path=None):
+    target = Path(db_path or DB_PATH).resolve()
+    if not target.exists():
+        return
+    conn = sqlite3.connect(target.as_uri() + "?mode=rw", uri=True, timeout=5.0)
+    try:
+        _configure_sqlite_pragmas(conn, mode='rw')
+    finally:
+        conn.close()
+
+
 def get_db(mode='ro'):
     db_uri = Path(DB_PATH).resolve().as_uri() + (f"?mode={mode}" if mode in ('ro', 'rw', 'rwc') else "?mode=ro")
-    conn = sqlite3.connect(db_uri, uri=True)
-    conn.execute("PRAGMA foreign_keys=ON")
+    conn = sqlite3.connect(db_uri, uri=True, timeout=5.0)
+    _configure_sqlite_pragmas(conn, mode=mode)
     conn.row_factory = sqlite3.Row
     return conn
 
@@ -179,7 +214,8 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                 self.send_json({'error': str(ve), 'code': 'TENANT_ACCESS_DENIED'}, 403)
                 return
             except sqlite3.Error as se:
-                self.send_json({'error': f'Database authorization failure: {str(se)}', 'code': 'DB_AUTH_ERROR'}, 500)
+                logger.exception("Database authorization failure in do_GET: %s", se)
+                self.send_json({'error': 'Internal database error.', 'code': 'DB_AUTH_ERROR'}, 500)
                 return
             if not client_filter or client_filter == 'ALL':
                 if not user_auth['is_global_admin']:
@@ -1256,10 +1292,30 @@ class OMARequestHandler(BaseHTTPRequestHandler):
         except ValueError:
             self.send_json({"error":"Invalid request size."},400)
             return
+
+        if path == '/api/auth/login':
+            if length > MAX_LOGIN_BYTES:
+                self.send_json({"error": "Login payload too large."}, 413)
+                return
+        elif path == "/api/zav/billing/webhook":
+            if length > 512 * 1024:
+                self.send_json({"error": "Webhook payload too large."}, 413)
+                return
+        elif path == '/api/media':
+            if length > MAX_MEDIA_UPLOAD_BYTES:
+                self.send_json({"error": "Media upload payload too large."}, 413)
+                return
+        elif length > MAX_BODY_BYTES:
+            self.send_json({"error": "Request payload too large."}, 413)
+            return
+
         # 1. Unauthenticated Login Endpoint to issue HMAC-signed session tokens
         if path == '/api/auth/login':
+            conn_l = None
             try:
                 login_body = json.loads(self.rfile.read(length) or b'{}')
+                if not isinstance(login_body, dict):
+                    raise ValueError("Invalid login JSON object.")
                 uid = login_body.get('user_id', '').strip()
                 credential_proof = login_body.get('password', '') or login_body.get('token', '') or login_body.get('credential', '')
                 if not uid or not credential_proof:
@@ -1268,7 +1324,6 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                 conn_l = get_db('ro')
                 from auth import authenticate_credentials
                 user_auth = authenticate_credentials(uid, credential_proof, conn_l)
-                conn_l.close()
                 if not user_auth:
                     self.send_json({'error': 'Invalid credentials or user unauthorized.', 'code': 'INVALID_CREDENTIALS'}, 401)
                     return
@@ -1280,15 +1335,23 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                     'accessible_clients': user_auth['accessible_clients']
                 })
                 return
-            except Exception as e:
-                self.send_json({'error': f'Authentication service error: {str(e)}'}, 500)
+            except (ValueError, UnicodeError):
+                self.send_json({'error': 'Invalid JSON payload.', 'code': 'INVALID_JSON'}, 400)
                 return
+            except sqlite3.Error as se:
+                logger.exception("Database error in /api/auth/login: %s", se)
+                self.send_json({'error': 'Internal database error.', 'code': 'DB_AUTH_ERROR'}, 500)
+                return
+            except Exception as e:
+                logger.exception("Authentication service error in /api/auth/login: %s", e)
+                self.send_json({'error': 'Authentication service error.', 'code': 'AUTH_SERVICE_ERROR'}, 500)
+                return
+            finally:
+                if conn_l is not None:
+                    conn_l.close()
 
         # 1b. HMAC-SHA256 authenticated Sandbox Payment Provider Webhook (no user session cookie; strict HMAC signature)
         if path == "/api/zav/billing/webhook":
-            if length > 512 * 1024:
-                self.send_json({"error": "Webhook payload too large."}, 413)
-                return
             raw_body = self.rfile.read(length)
             from zav_api import handle_sandbox_payment_webhook
             handle_sandbox_payment_webhook(self, raw_body, DB_PATH)
@@ -1322,8 +1385,9 @@ class OMARequestHandler(BaseHTTPRequestHandler):
             self.send_json({'error': str(ve), 'code': 'TENANT_ACCESS_DENIED'}, 403)
             return
         except sqlite3.Error as se:
+            logger.exception("Database authorization failure in do_POST: %s", se)
             conn_auth.close()
-            self.send_json({'error': f'Database authorization failure: {str(se)}', 'code': 'DB_AUTH_ERROR'}, 500)
+            self.send_json({'error': 'Internal database error.', 'code': 'DB_AUTH_ERROR'}, 500)
             return
         finally:
             conn_auth.close()
@@ -1334,7 +1398,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
             return
         write_path = path in ('/api/works', '/api/recordings', '/api/releases', '/api/media', '/api/ern-test')
         if path != '/api/media':
-            if length>2*1024*1024:
+            if length > MAX_BODY_BYTES:
                 self.send_json({"error":"Metadata request is too large."},413)
                 return
             try:
@@ -1346,7 +1410,8 @@ class OMARequestHandler(BaseHTTPRequestHandler):
                 return
         if write_path:
             from publishing import save_work, add_recording
-            conn = sqlite3.connect(Path(DB_PATH).resolve().as_uri() + "?mode=rw", uri=True)
+            conn = sqlite3.connect(Path(DB_PATH).resolve().as_uri() + "?mode=rw", uri=True, timeout=5.0)
+            _configure_sqlite_pragmas(conn, mode='rw')
             try:
                 if path == "/api/media":
                     q = urllib.parse.parse_qs(parsed.query)
@@ -1584,28 +1649,45 @@ class OMARequestHandler(BaseHTTPRequestHandler):
             conn.close()
 
     def serve_static(self, path):
+        frontend_root = Path(FRONTEND_DIR).resolve()
         if path in ("", "/", "/index.html"):
-            file_path = os.path.join(FRONTEND_DIR, "index.html")
+            file_path = frontend_root / "index.html"
         else:
             clean = path.lstrip("/")
-            file_path = os.path.join(FRONTEND_DIR, clean)
-        if not os.path.abspath(file_path).startswith(os.path.abspath(FRONTEND_DIR)) or not os.path.isfile(file_path):
-            file_path = os.path.join(FRONTEND_DIR, "index.html")
-        if not os.path.isfile(file_path):
+            raw_parts = Path(clean).parts
+            if any(part.startswith(".") for part in raw_parts):
+                self.send_json({"error": "Not found"}, 404)
+                return
+            req_name = Path(clean).name.lower()
+            req_ext = Path(clean).suffix.lower()
+            if req_name in (".htaccess", ".env") or req_ext in BLOCKED_STATIC_EXTENSIONS:
+                self.send_json({"error": "Not found"}, 404)
+                return
+            candidate = (frontend_root / clean).resolve()
+            if not candidate.is_relative_to(frontend_root):
+                self.send_json({"error": "Not found"}, 404)
+                return
+            rel_parts = candidate.relative_to(frontend_root).parts
+            if any(part.startswith(".") for part in rel_parts) or candidate.suffix.lower() in BLOCKED_STATIC_EXTENSIONS:
+                self.send_json({"error": "Not found"}, 404)
+                return
+            file_path = candidate if candidate.is_file() else (frontend_root / "index.html")
+        if not file_path.is_file():
             self.send_json({"error": "Frontend non ancora compilato"}, 404)
             return
-        ext = os.path.splitext(file_path)[1].lower()
+        ext = file_path.suffix.lower()
         ctype = {
             ".html": "text/html; charset=utf-8",
             ".js": "application/javascript; charset=utf-8",
             ".css": "text/css; charset=utf-8",
             ".jpg": "image/jpeg",
             ".jpeg": "image/jpeg",
+            ".png": "image/png",
+            ".webp": "image/webp",
             ".json": "application/json; charset=utf-8",
             ".svg": "image/svg+xml"
         }.get(ext, "application/octet-stream")
-        with open(file_path, "rb") as f:
-            data = f.read()
+        data = file_path.read_bytes()
         self.send_response(200)
         self.send_header("Content-Type", ctype)
         self.send_header("Access-Control-Allow-Origin", "*")
@@ -1615,6 +1697,7 @@ class OMARequestHandler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
 if __name__ == "__main__":
+    ensure_db_wal(DB_PATH)
     port = int(os.environ.get("OMA_PORT", "8420"))
     edit_client = os.environ.get("OMA_STAGING_CLIENT")
     if edit_client:
